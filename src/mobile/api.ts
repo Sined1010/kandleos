@@ -75,6 +75,8 @@ async function results(symbol: string): Promise<SavedAnalysis[]> {
   if (!SYMBOL_RE.test(symbol)) return []
   const file = `analyses/${symbol}.json`
   try {
+    // A PC known to be off is not asked: each of its addresses would wait 15 s, and the link's other calls wait behind.
+    if (usePcStatus.getState().state === 'offline') throw new Error('offline')
     // Checked before it is kept: a broken entry from the PC must not break the app on every later start either.
     const list = checkAnalyses(await pc('agents.results', symbol, 15_000), 500)
     await appFiles.write(file, JSON.stringify(list)).catch(() => {})

@@ -304,9 +304,6 @@ export const EN: Record<string, string> = {
   'übliche Schwankung': 'typical swing',
   'auch seltene Ausschläge': 'including rare spikes',
   'Prognose-Anzeige': 'Forecast display',
-  'KI-Prognose mit Chronos-2': 'AI forecast with Chronos-2',
-  'Statistische Prognose aus dem Kursverlauf, lokal auf deinem Rechner berechnet. Keine Anlageberatung.':
-    'Statistical forecast from the price history, computed locally on your computer. Not investment advice.',
   Darstellung: 'Style',
   'Linie (Median)': 'Line (median)',
   Kerzen: 'Candles',
@@ -326,10 +323,7 @@ export const EN: Record<string, string> = {
     'Accuracy of earlier forecasts (the latest grey in the chart): more is more meaningful but takes longer',
   'Automatisch aktualisieren': 'Update automatically',
   'Neu berechnen, sobald eine neue Kerze beginnt': 'Recompute as soon as a new candle begins',
-  'Erweitert · optional': 'Advanced · optional',
   'Umfassende Analyse mit TradingAgents': 'Comprehensive analysis with TradingAgents',
-  'KI-Agenten werten Nachrichten, Zahlen und Stimmung aus und geben Einschätzung und Kursziel. Eigener API-Key oder Ollama nötig.':
-    'AI agents evaluate news, figures and sentiment and give a rating and price target. Requires your own API key or Ollama.',
 
   // Market hours badge
   Geöffnet: 'Open',
@@ -1117,7 +1111,6 @@ export const EN: Record<string, string> = {
   'Handy-Kopplung eingeschaltet (verschlüsselt, nur gekoppelte Geräte, Port {port})': 'Phone pairing turned on (encrypted, paired devices only, port {port})',
   'Die Analyse ist fertig, ließ sich aber nicht laden': 'The analysis is done but could not be loaded',
   'Die Analyse am PC wurde unterbrochen': 'The analysis on the PC was interrupted',
-  'Einrichten geht nur am PC: Prognose-Menü → Umfassende Analyse → Einrichten.': 'Setup is only possible on the PC: forecast menu → Comprehensive analysis → Set up.',
   'Am PC gestartet: Analyse von {symbol} läuft · {time}': 'Started on the PC: analysis of {symbol} running · {time}',
   'Vom Handy gestartet: Analyse von {symbol} läuft · {time}': 'Started from the phone: analysis of {symbol} running · {time}',
   'Die Analyse läuft auf deinem PC. Dafür das Handy mit dem PC koppeln: Menü ⋮ → „Mit PC koppeln“.':
@@ -1275,5 +1268,23 @@ export const EN: Record<string, string> = {
   'Bitte KandleOS aktualisieren. Änderungen werden in dieser Sitzung nicht gespeichert.': 'Please update KandleOS. Changes are not saved in this session.',
   'Nach einem Neustart des Handys laufen sie erst wieder, wenn KandleOS einmal geöffnet wurde; bis dahin prüft Android etwa alle 15 Minuten.':
     'After the phone restarts they only run again once KandleOS has been opened; until then Android checks about every 15 minutes.',
-  'Teilen hat nicht geklappt: {error}': 'Sharing did not work: {error}'
+  'Teilen hat nicht geklappt: {error}': 'Sharing did not work: {error}',
+  'Chronos-2 · statistische Prognose aus dem Kursverlauf, lokal berechnet. Keine Anlageberatung.': 'Chronos-2 · statistical forecast from the price history, computed locally. Not investment advice.',
+  'Analyse': 'Analysis',
+  'Stand': 'Status',
+  'Mehrere KI-Agenten werten Nachrichten, Unternehmenszahlen und Stimmung aus und wägen ab. Dauert einige Minuten.': 'Several AI agents evaluate news, company figures and sentiment and weigh them up. Takes a few minutes.',
+  'Einrichten geht nur am PC: Prognose-Menü → Reiter „Analyse“ → Einrichten.': 'Setup is only possible on the PC: forecast menu → “Analysis” tab → Set up.',
+  'Die Analyse rechnet dein PC. Dafür das Handy einmal mit dem PC koppeln.': 'Your PC runs the analysis. Pair the phone with the PC once for this.',
+  'Koppeln': 'Pair',
+  'PC nicht erreichbar – ist er an und im selben WLAN oder VPN?': 'PC not reachable – is it on and in the same Wi-Fi or VPN?',
+  'Analyse öffnen': 'Open analysis',
+  'Noch nicht eingerichtet.': 'Not set up yet.',
+  'Analyse läuft seit {n} Min.': 'Analysis running for {n} min.',
+  'Ansehen': 'View',
+  'Eingerichtet · {provider}': 'Set up · {provider}',
+  '{model} · {n} Analysten · {r} Debattenrunde(n)': '{model} · {n} analysts · {r} debate round(s)',
+  'Letzte Analyse zu {symbol}: {date} · {rating}': 'Last analysis of {symbol}: {date} · {rating}',
+  'Noch keine Analyse zu {symbol}': 'No analysis of {symbol} yet',
+  'Einrichtung ändern': 'Change setup',
+  'Mit TradingAgents prüfen': 'Check with TradingAgents'
 }

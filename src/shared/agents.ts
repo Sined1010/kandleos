@@ -99,6 +99,25 @@ export function modelsFor(provider: ProviderId, chosen?: { deep: string; quick: 
   return { deep: chosen?.deep || p.deep[0], quick: chosen?.quick || p.quick[0] }
 }
 
+/** What the analysis tab in the forecast menu shows. */
+export type AnalysisLage = 'pair' | 'pcOff' | 'checking' | 'notInstalled' | 'running' | 'noKey' | 'ready'
+
+/** The phone's link to the PC comes first (it runs the analysis); `installed` is undefined while the status loads. */
+export function analysisLage(o: {
+  mobile: boolean
+  pc: 'none' | 'online' | 'offline'
+  installed: boolean | undefined
+  hasKey: boolean
+  running: boolean
+}): AnalysisLage {
+  if (o.mobile && o.pc === 'none') return 'pair'
+  if (o.mobile && o.pc === 'offline') return 'pcOff'
+  if (o.installed === undefined) return 'checking'
+  if (!o.installed) return 'notInstalled'
+  if (o.running) return 'running'
+  return o.hasKey ? 'ready' : 'noKey'
+}
+
 /** Keys KandleOS can store besides the providers' own: FRED (free macro data). */
 export const EXTRA_KEYS = { fred: 'FRED_API_KEY' } as const
 

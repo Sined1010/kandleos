@@ -1197,6 +1197,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         : t('KI-Prognose')
   const settingsMenu = fcMenu && (
     <ForecastSettings
+      symbol={symbol}
+      onSetup={() => setAgentsSetup(true)}
       onClose={() => setFcMenu(false)}
       onOpenAnalysis={() => {
         setQualityOpen(false)
@@ -1214,6 +1216,10 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       onDetails={() => {
         setAgentsOpen(false)
         setQualityOpen(true)
+      }}
+      onOpenAnalysis={() => {
+        setQualityOpen(false)
+        setAgentsOpen(true)
       }}
     />
   )

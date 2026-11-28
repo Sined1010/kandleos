@@ -34,6 +34,9 @@ export default function MobileKiButton(p: {
         aria-disabled={p.disabled || loading}
         className={`flex h-full w-full items-center justify-center gap-1 rounded-[10px] text-sm font-semibold text-white ${
           shown ? 'bg-brand shadow-glow ring-2 ring-white/70' : 'bg-brand'
+        } ${
+          // Its menu is open: a glow without the white ring, which means "forecast shown".
+          p.settings ? 'shadow-[0_0_18px_rgba(99,102,241,0.75)]' : ''
         } ${loading ? 'animate-pulse' : ''} ${p.disabled ? 'opacity-40' : ''} ${p.pcOff && !shown ? 'opacity-40 grayscale' : ''}`}
       >
         <Sparkles size={16} className="text-amber-200" />

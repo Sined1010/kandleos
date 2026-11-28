@@ -49,7 +49,7 @@ const errorText = (e: unknown) => {
 
 ${message}` : message
 }
-const PC_SETUP = msg('Einrichten geht nur am PC: Prognose-Menü → Umfassende Analyse → Einrichten.')
+export const PC_SETUP = msg('Einrichten geht nur am PC: Prognose-Menü → Reiter „Analyse“ → Einrichten.')
 const RUN_TITLE = {
   own: msg('Analyse von {symbol} läuft · {time}'),
   pc: msg('Am PC gestartet: Analyse von {symbol} läuft · {time}'),

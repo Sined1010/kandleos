@@ -1,4 +1,5 @@
 import { ArrowUp, BrainCircuit, ChevronDown, ChevronRight, Gauge, Info, Sparkles, TriangleAlert, X } from 'lucide-react'
+import AnalysisTab from './AnalysisTab'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { forecastCandles, probabilityAbove, Q, trend, type BacktestResult } from '../../../shared/forecast'
@@ -110,7 +111,7 @@ const HEADLINE = {
 }
 
 /** Card under the forecast button: the forecast in plain words, with the backtest below; folds to its headline. */
-export function ForecastSummary({ result, intraday, showCheck, symbol, timeframe, onDetails }: {
+export function ForecastSummary({ result, intraday, showCheck, symbol, timeframe, onDetails, onOpenAnalysis }: {
   result: ForecastResult
   intraday: boolean
   /** Backtest switched on in the settings. */
@@ -119,6 +120,8 @@ export function ForecastSummary({ result, intraday, showCheck, symbol, timeframe
   timeframe: Timeframe
   /** Opens the "Prognose-Qualität" panel. */
   onDetails: () => void
+  /** Opens the TradingAgents analysis panel. */
+  onOpenAnalysis: () => void
 }) {
   // Starts folded each time a forecast is shown.
   const [open, setOpen] = useState(false)
@@ -204,6 +207,15 @@ export function ForecastSummary({ result, intraday, showCheck, symbol, timeframe
               {t('Was bedeutet das?')}
             </button>
           </div>
+          {/* After the whole summary: a second opinion from the AI agents on this value. */}
+          <button
+            onClick={onOpenAnalysis}
+            className="mt-2 flex w-full items-center gap-1.5 border-t border-line pt-1.5 text-left font-semibold text-indigo-300 hover:text-white"
+          >
+            <BrainCircuit size={13} className="shrink-0" />
+            <span className="flex-1">{t('Mit TradingAgents prüfen')}</span>
+            <ChevronRight size={13} className="shrink-0" />
+          </button>
         </>
       )}
     </div>
@@ -399,7 +411,31 @@ function ForecastHelp({ onClose }: { onClose: () => void }) {
 }
 
 /** What a forecast shows and how it is computed; display changes only redraw, the others recompute. */
-export function ForecastSettings({ onClose, onOpenAnalysis }: { onClose: () => void; onOpenAnalysis: () => void }) {
+export function ForecastSettings({ symbol, onClose, onOpenAnalysis, onSetup }: {
+  symbol: string
+  onClose: () => void
+  onOpenAnalysis: () => void
+  onSetup: () => void
+}) {
+  const [tab, setTab] = useState<'forecast' | 'analysis'>('forecast')
+  // "KI-Prognose" wears the KI button's look, so the menu reads as that button's; "Analyse" stays calmer.
+  const tabButton = (id: 'forecast' | 'analysis') => (
+    <button
+      role="tab"
+      aria-selected={tab === id}
+      onClick={() => setTab(id)}
+      className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 font-semibold ${IS_MOBILE ? 'min-h-11' : 'py-1.5'} ${
+        tab !== id
+          ? 'text-muted hover:text-white'
+          : id === 'forecast'
+            ? 'bg-brand text-white shadow-glow'
+            : 'bg-indigo-950/70 text-indigo-100 ring-1 ring-indigo-300/35'
+      }`}
+    >
+      {id === 'forecast' ? <Sparkles size={14} className="text-amber-200" /> : <BrainCircuit size={14} />}
+      {id === 'forecast' ? t('KI-Prognose') : t('Analyse')}
+    </button>
+  )
   const view = useStore((s) => s.forecastView)
   const set = useStore((s) => s.setForecastView)
   const run = useStore((s) => s.forecastRun)
@@ -440,16 +476,35 @@ export function ForecastSettings({ onClose, onOpenAnalysis }: { onClose: () => v
         aria-label={t('Prognose-Anzeige')}
         onPointerDown={(e) => e.stopPropagation()}
         // On the phone the watchlist sheet covers the bottom of the screen; the menu must end above it.
-        className={`absolute right-0 top-full ${IS_MOBILE ? 'z-40' : 'z-30'} mt-2 ${IS_MOBILE ? 'max-h-[calc(100dvh-20rem)]' : 'max-h-[calc(100vh-9rem)]'} w-64 overflow-y-auto rounded-xl border border-line bg-panel/95 p-2 text-xs shadow-2xl shadow-black/50 backdrop-blur`}
+        className={`absolute right-0 top-full ${IS_MOBILE ? 'z-40' : 'z-30'} mt-2 ${IS_MOBILE ? 'max-h-[calc(100dvh-20rem)]' : 'max-h-[calc(100vh-9rem)]'} flex w-64 flex-col rounded-xl border border-line bg-panel/95 text-xs shadow-2xl shadow-black/50 backdrop-blur`}
       >
+        {/* Points up at the button that opened the menu: the slider button on the PC, the KI button on the phone. */}
+        <div className={`absolute -top-1.5 ${IS_MOBILE ? 'right-[19px]' : 'right-3'} h-3 w-3 rotate-45 border-l border-t border-indigo-300/60 bg-panel`} />
+        {/* The tabs stay put while the content scrolls; the menu always opens on the forecast. */}
+        <div role="tablist" className="relative mx-2 mt-2 flex gap-0.5 rounded-lg bg-bg p-0.5 ring-1 ring-line">
+          {tabButton('forecast')}
+          {tabButton('analysis')}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        {tab === 'analysis' ? (
+          <AnalysisTab
+            symbol={symbol}
+            onOpenAnalysis={() => {
+              onOpenAnalysis()
+              onClose()
+            }}
+            onSetup={() => {
+              onSetup()
+              onClose()
+            }}
+            onClose={onClose}
+          />
+        ) : (
+        <>
         {/* What the forecast is, before its display options. */}
-        <div className="flex items-start gap-2 px-1 pb-1 pt-1">
-          <Sparkles size={14} className="mt-0.5 shrink-0 text-amber-200" />
-          <span className="flex-1">
-            <span className="font-semibold text-slate-200">{t('KI-Prognose mit Chronos-2')}</span>
-            <span className="block text-[11px] leading-snug text-muted">
-              {t('Statistische Prognose aus dem Kursverlauf, lokal auf deinem Rechner berechnet. Keine Anlageberatung.')}
-            </span>
+        <div className="flex items-start gap-2 px-1 pb-1">
+          <span className="flex-1 text-[11px] leading-snug text-muted">
+            {t('Chronos-2 · statistische Prognose aus dem Kursverlauf, lokal berechnet. Keine Anlageberatung.')}
           </span>
           <button
             onClick={() => setHelp(true)}
@@ -554,25 +609,9 @@ export function ForecastSettings({ onClose, onOpenAnalysis }: { onClose: () => v
         >
           {t('Archiv löschen')}
         </button>}
-        {/* Separates the Chronos-2 settings above from the TradingAgents analysis below. */}
-        <div className="mx-1 mt-2 h-px bg-line" />
-        <p className={heading}>{t('Erweitert · optional')}</p>
-        <button
-          onClick={() => {
-            onOpenAnalysis()
-            onClose()
-          }}
-          className="flex w-full items-start gap-2 rounded-md px-1 py-1.5 text-left hover:bg-bg"
-        >
-          <BrainCircuit size={14} className="mt-0.5 shrink-0 text-accent" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-slate-200">{t('Umfassende Analyse mit TradingAgents')}</span>
-            <span className="block text-[11px] leading-snug text-muted">
-              {t('KI-Agenten werten Nachrichten, Zahlen und Stimmung aus und geben Einschätzung und Kursziel. Eigener API-Key oder Ollama nötig.')}
-            </span>
-          </span>
-          <ChevronRight size={14} className="mt-0.5 shrink-0 text-muted" />
-        </button>
+        </>
+        )}
+        </div>
       </div>
     </>
   )

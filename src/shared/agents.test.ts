@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { agentsTicker, checkAgentsConfig, decisionOf, doneFromBridge, keyEnvFor, parseDecision, parseStructured, stageOf, structuredFromBridge } from './agents.ts'
+import { agentsTicker, analysisLage, checkAgentsConfig, decisionOf, doneFromBridge, keyEnvFor, parseDecision, parseStructured, stageOf, structuredFromBridge } from './agents.ts'
 
 // Shapes as TradingAgents 0.7.1 renders them (agents/schemas.py), German body text, English labels.
 const DECISION = `**Rating**: Overweight
@@ -135,4 +135,16 @@ test('doneFromBridge cuts a long rating and huge reports to what a backup and th
   const d = doneFromBridge({ rating: '<think>' + 'x'.repeat(100) + '</think> BUY', reports: { market: 'y'.repeat(600_000) } })
   assert.equal(d.rating.length, 40)
   assert.equal(d.reports.market.length, 500_000)
+})
+
+test('analysisLage picks what the analysis tab shows, phone link first', () => {
+  const base = { mobile: true, pc: 'online' as const, installed: true, hasKey: true, running: false }
+  assert.equal(analysisLage({ ...base, pc: 'none' }), 'pair')
+  assert.equal(analysisLage({ ...base, pc: 'offline', running: true }), 'pcOff')
+  assert.equal(analysisLage({ ...base, installed: undefined }), 'checking')
+  assert.equal(analysisLage({ ...base, installed: false }), 'notInstalled')
+  assert.equal(analysisLage({ ...base, running: true, hasKey: false }), 'running')
+  assert.equal(analysisLage({ ...base, hasKey: false }), 'noKey')
+  assert.equal(analysisLage(base), 'ready')
+  assert.equal(analysisLage({ ...base, mobile: false, pc: 'none' }), 'ready')
 })
