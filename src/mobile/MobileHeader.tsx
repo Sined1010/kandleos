@@ -33,6 +33,9 @@ export default function MobileHeader(p: { drawing: boolean; onDraw(): void; onMe
   const quote = useQuotes((s) => s.quotes[symbol])
   const { currency, timeZone } = metaFor(useChartMeta(), symbol)
   const pc = usePcStatus((s) => s.state)
+  // Alpaca rejecting the key, Yahoo refusing every symbol, or offline (stocks.ts stockQuotes), as the PC's source badge.
+  const source = useStore((s) => s.stockSource) ?? 'none'
+  const stockError = useQuotes((s) => (source === 'none' ? null : s.stockError))
   const unseen = useUnseen(symbol).length
   const [grid, setGrid] = useState<number | null>(null)
   const [indicators, setIndicators] = useState<number | null>(null)
@@ -85,6 +88,11 @@ export default function MobileHeader(p: { drawing: boolean; onDraw(): void; onMe
                 className={`shrink-0 px-1 font-semibold ${pc === 'online' ? 'text-up' : 'text-muted'}`}
               >
                 · PC
+              </button>
+            )}
+            {stockError && (
+              <button onClick={() => notice(stockError)} aria-label={t('Kursfehler: {error}', { error: stockError })} className="shrink-0 px-1 font-semibold text-down">
+                · {t('Kursfehler')}
               </button>
             )}
           </div>

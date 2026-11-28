@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { setHttp } from './http.ts'
+import { netError, setHttp } from './http.ts'
+import { t } from '../shared/i18n.ts'
 import { finnhubCheck, setStockSource, stockQuotes } from './stocks.ts'
 
 const KEY = 'abcdefghij1234567890'
@@ -46,4 +47,12 @@ test('one unknown symbol is no source error: only Yahoo refusing (429, 5xx) or n
   assert.equal((await stockQuotes(['NOSUCH'])).error, null)
   setHttp(async () => reply(503, {}))
   assert.ok((await stockQuotes(['AAPL'])).error)
+})
+
+test('the phone offline counts as a source error too (its native HTTP fails without an answer)', async () => {
+  setHttp(async () => {
+    throw netError('Unable to resolve host "query1.finance.yahoo.com"')
+  })
+  setStockSource('yahoo')
+  assert.equal((await stockQuotes(['SAP.DE'])).error, t('Keine Internetverbindung'))
 })

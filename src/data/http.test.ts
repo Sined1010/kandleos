@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { fetchHttp } from './http.ts'
+import { t } from '../shared/i18n.ts'
+import { fetchHttp, netError } from './http.ts'
 
 async function serve(handler: (req: IncomingMessage, res: import('node:http').ServerResponse) => void) {
   const server = createServer(handler)
@@ -66,4 +67,28 @@ test('fetchHttp gives up after the time limit', async () => {
   } finally {
     await s.close()
   }
+})
+
+test('a request without any answer fails like fetch: TypeError, a timeout as TimeoutError, offline in plain words', () => {
+  const offline = netError('Unable to resolve host "query1.finance.yahoo.com": No address associated with hostname')
+  assert.equal(offline.name, 'TypeError')
+  assert.equal(offline.message, t('Keine Internetverbindung'))
+  assert.equal(netError('socket timeout').name, 'TimeoutError')
+  const other = netError('SSL handshake aborted')
+  assert.equal(other.name, 'TypeError')
+  assert.equal(other.message, 'SSL handshake aborted')
+})
+
+test('a failed request is never silent and a slow server is no missing internet (Capacitor sends the Java class as code)', () => {
+  const empty = netError('')
+  assert.equal(empty.name, 'TypeError')
+  assert.equal(empty.message, t('Keine Antwort vom Server'))
+  const slow = netError('failed to connect to query1.finance.yahoo.com/1.2.3.4 (port 443) after 10000ms', 'SocketTimeoutException')
+  assert.equal(slow.name, 'TimeoutError')
+  assert.equal(slow.message, t('Keine Antwort vom Server'))
+  assert.equal(netError('', 'UnknownHostException').message, t('Keine Internetverbindung'))
+})
+
+test('a 4xx without a body (Android: FileNotFoundException) is an answer, not the source failing', () => {
+  assert.equal(netError('https://query1.finance.yahoo.com/v8/finance/chart/NOSUCH', 'FileNotFoundException').name, 'Error')
 })

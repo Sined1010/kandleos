@@ -1039,6 +1039,7 @@ export const EN: Record<string, string> = {
   'Neuer Ordner …': 'New folder …',
   'Anlegen': 'Create',
   'Keine Internetverbindung': 'No internet connection',
+  'Keine Antwort vom Server': 'No answer from the server',
   'Änderungen konnten nicht gespeichert werden ({error}). Ist der Speicher des Handys voll?':
     'Changes could not be saved ({error}). Is the phone storage full?',
   'Port {port} ist belegt': 'Port {port} is in use',
@@ -1056,6 +1057,8 @@ export const EN: Record<string, string> = {
   'Beim Anmelden starten (im Infobereich)': 'Start at login (in the notification area)',
   'Mit Windows starten (im Infobereich)': 'Start with Windows (in the notification area)',
   'PC erreichbar': 'PC reachable',
+  Kursfehler: 'Price error',
+  'Kursfehler: {error}': 'Price error: {error}',
   'PC aus': 'PC off',
   'PC nicht erreichbar, oder der Code ist abgelaufen bzw. schon benutzt. Ist das Handy im selben WLAN oder im VPN? Blockt eine Firewall am PC (z. B. Portmaster) die Verbindung?':
     'PC not reachable, or the code has expired or was already used. Is the phone on the same Wi-Fi or in the VPN? Is a firewall on the PC (e.g. Portmaster) blocking the connection?',
