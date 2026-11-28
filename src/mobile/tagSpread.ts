@@ -1,6 +1,14 @@
 const GAP = 17 // tag height plus 1 px: closer tags are pushed apart, as the chart does with its own labels
 const TAG_HALF = 8.5 // half the tag height (17 px)
 
+/**
+ * Top-to-bottom order of tags: by pane, then by price (higher on top). Not by their rounded pixel: two prices less than
+ * a pixel apart (last price and after hours) would tie and swap places as the chart moves.
+ */
+export function byScreen(a: { pane: number; price: number }, b: { pane: number; price: number }): number {
+  return a.pane - b.pane || b.price - a.price
+}
+
 /** Spreads sorted tag positions (top to bottom) so none overlaps the one above it. */
 export function spread(ys: number[]): number[] {
   const out: number[] = []

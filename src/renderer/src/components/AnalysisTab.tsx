@@ -5,7 +5,7 @@ import { locale, t } from '../../../shared/i18n'
 import { usePcStatus } from '../lib/pcStatus'
 import { IS_MOBILE } from '../lib/platform'
 import { useStore } from '../store/useStore'
-import { PC_SETUP } from './AgentsPanel'
+import { PC_SETUP, useRun } from './AgentsPanel'
 
 type Status = Awaited<ReturnType<typeof window.api.agents.status>>
 type Saved = Awaited<ReturnType<typeof window.api.agents.results>>
@@ -23,6 +23,8 @@ export default function AnalysisTab({ symbol, onOpenAnalysis, onSetup, onClose }
 }) {
   const config = useStore((s) => s.agentsConfig)
   const pcState = usePcStatus((s) => s.state)
+  // A run this window started: also while it still prepares (daily forecast, model download), before the PC knows it.
+  const own = useRun((s) => s.running)
   const [status, setStatus] = useState<Status | null>(null)
   const [keys, setKeys] = useState<Record<string, boolean>>({})
   const [saved, setSaved] = useState<Saved>([])
@@ -67,7 +69,7 @@ export default function AnalysisTab({ symbol, onOpenAnalysis, onSetup, onClose }
     pc: pcState,
     installed: status?.installed,
     hasKey: !provider.keyEnv || !!keys[provider.id],
-    running: !!job?.running
+    running: !!own || !!job?.running
   })
   const last = saved[0]
   const lastLine = (
@@ -128,7 +130,8 @@ export default function AnalysisTab({ symbol, onOpenAnalysis, onSetup, onClose }
       </>
     )
   else if (lage === 'running') {
-    const min = job?.running ? Math.max(1, Math.round((job.now - job.running.started) / 60000)) : 1
+    const ms = own ? Date.now() - own.started : job?.running ? job.now - job.running.started : 0
+    const min = Math.max(1, Math.round(ms / 60000))
     body = (
       <>
         <p className="text-slate-200">{t('Analyse läuft seit {n} Min.', { n: min })}</p>

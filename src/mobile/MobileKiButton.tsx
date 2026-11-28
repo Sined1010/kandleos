@@ -35,8 +35,9 @@ export default function MobileKiButton(p: {
         className={`flex h-full w-full items-center justify-center gap-1 rounded-[10px] text-sm font-semibold text-white ${
           shown ? 'bg-brand shadow-glow ring-2 ring-white/70' : 'bg-brand'
         } ${
-          // Its menu is open: a glow without the white ring, which means "forecast shown".
-          p.settings ? 'shadow-[0_0_18px_rgba(99,102,241,0.75)]' : ''
+          // Its menu is open: an outline set apart from the button (not the white ring, which means "forecast shown"; not a
+          // shadow, which shadow-glow would override); it still shows on a greyed-out button.
+          p.settings ? 'outline outline-2 outline-offset-2 outline-indigo-300' : ''
         } ${loading ? 'animate-pulse' : ''} ${p.disabled ? 'opacity-40' : ''} ${p.pcOff && !shown ? 'opacity-40 grayscale' : ''}`}
       >
         <Sparkles size={16} className="text-amber-200" />

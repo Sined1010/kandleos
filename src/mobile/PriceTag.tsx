@@ -1,6 +1,6 @@
 import { MismatchDirection, type IChartApi, type ISeriesApi, type MouseEventParams, type SeriesType, type Time } from 'lightweight-charts'
 import { useEffect, useRef, useState } from 'react'
-import { coveredTicks, spread } from './tagSpread'
+import { byScreen, coveredTicks, spread } from './tagSpread'
 
 /**
  * One rounded tag on a price axis. Without `price` it shows the series' latest value; `series` defaults to the candles
@@ -11,7 +11,7 @@ export type Tag = { price?: number; series?: ISeriesApi<SeriesType>; color: stri
 
 type Cross = { y: number; price: string; x?: number; time?: string }
 // Everything a tag shows, taken in the same frame, so a tag added mid-list never shows another tag's value for a frame.
-type Placed = { y: number; text: string; tag: Tag; i: number }
+type Placed = { y: number; text: string; tag: Tag; i: number; pane: number; price: number }
 
 // The axis numbers each series' price scale last drew. The library keeps them to itself; they pass through the series'
 // tick formatter, which is where `noteTicks` catches them.
@@ -89,12 +89,12 @@ export default function PriceTags({ chart, series, tags, right = 0, crossColor }
           const pane = s.getPane().paneIndex()
           const y = s.priceToCoordinate(price)
           if (y === null || y < 0 || y > (panes[pane]?.getHeight() ?? 0)) return []
-          return [{ i, y: Math.round(tops[pane] + y), text: s.priceFormatter().format(price), tag: g }]
+          return [{ i, y: Math.round(tops[pane] + y), text: s.priceFormatter().format(price), tag: g, pane, price }]
         } catch {
           return []
         }
       })
-      raw.sort((a, b) => a.y - b.y)
+      raw.sort(byScreen)
       const moved = spread(raw.map((p) => p.y))
       const at = raw.map((p, k) => ({ ...p, y: moved[k] }))
       // Axis numbers per pane, from the series whose formatter the pane's scale uses (the first one that noted any).

@@ -147,7 +147,7 @@ interface Running {
 
 // A run outlives the panel: a tab or language switch rebuilds the chart and this panel while the paid run goes on.
 // `cancelled` is set by "Abbrechen" and checked before the agents start (main has nothing to stop while the forecast runs).
-const useRun = create<{ running: Running | null; cancelled: boolean; error: string }>(() => ({ running: null, cancelled: false, error: '' }))
+export const useRun = create<{ running: Running | null; cancelled: boolean; error: string }>(() => ({ running: null, cancelled: false, error: '' }))
 const setRunning = (next: Running | null | ((r: Running | null) => Running | null)) =>
   useRun.setState((s) => ({ running: typeof next === 'function' ? next(s.running) : next }))
 const setError = (error: string) => useRun.setState({ error })
