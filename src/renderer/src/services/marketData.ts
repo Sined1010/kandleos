@@ -16,7 +16,7 @@ import {
 } from '../../../shared/types'
 import { ipcError } from '../lib/format'
 import { pollErrors } from '../lib/pollErrors'
-import { socket } from './socket'
+import { BINANCE_WATCH, socket } from './socket'
 
 const BINANCE = 'https://api.binance.com/api/v3'
 const BINANCE_WS = 'wss://stream.binance.com:9443'
@@ -119,7 +119,7 @@ export function watchCandles(symbol: string, tf: Timeframe, onBar: (c: Candle) =
   const url = `${BINANCE_WS}/ws/${symbol.toLowerCase()}@kline_${BINANCE_TF[tf]}`
   const toBar = (k: any): Candle => ({ time: k.t / 1000, open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v })
   const months = combined(tf)
-  if (!months) return socket(url, ({ k }) => onBar(toBar(k)), (_ws, again) => again && onReconnect?.())
+  if (!months) return socket(url, ({ k }) => onBar(toBar(k)), (_ws, again) => again && onReconnect?.(), undefined, BINANCE_WATCH)
   // The stream only updates the running month; the period's earlier months come from one REST call.
   // Until they are in, nothing is sent: a period built from the current month alone would be wrong.
   const bars = new Map<number, Candle>()
@@ -150,7 +150,9 @@ export function watchCandles(symbol: string, tf: Timeframe, onBar: (c: Candle) =
     (_ws, again) => {
       if (!seeded) void seed()
       if (again) onReconnect?.()
-    }
+    },
+    undefined,
+    BINANCE_WATCH
   )
 }
 
@@ -198,8 +200,12 @@ export function watchQuotes(
   if (crypto.length) {
     const streams = crypto.map((s) => `${s.toLowerCase()}@ticker`).join('/')
     cleanups.push(
-      socket(`${BINANCE_WS}/stream?streams=${streams}`, ({ data: d }) =>
-        onQuote(d.s, { price: +d.c, changePct: +d.P, time: d.E / 1000 })
+      socket(
+        `${BINANCE_WS}/stream?streams=${streams}`,
+        ({ data: d }) => onQuote(d.s, { price: +d.c, changePct: +d.P, time: d.E / 1000 }),
+        undefined,
+        undefined,
+        BINANCE_WATCH
       )
     )
   }
