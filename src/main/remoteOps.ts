@@ -2,7 +2,7 @@
 // forecast archive and TradingAgents. A fixed list; everything else (setup, LLM keys, clearing the archive) is
 // refused. The callees check their inputs as they do for the window's IPC.
 import { isinValid } from '../data/isin.ts'
-import { modelsFor, type ProviderId } from '../shared/agents.ts'
+import { modelsFor, serverUrlFor, type ProviderId } from '../shared/agents.ts'
 import { t } from '../shared/i18n.ts'
 import { TF_SECONDS, type Timeframe } from '../shared/types.ts'
 
@@ -16,6 +16,7 @@ interface PcAgentsConfig {
   analysts?: unknown
   debateRounds?: unknown
   ollamaUrl?: string
+  lmstudioUrl?: string
 }
 
 export interface RemoteDeps {
@@ -96,7 +97,7 @@ export function createRemoteOps(deps: RemoteDeps): (op: string, args: unknown, d
     'agents.keys': () => deps.agents.keys(),
     'agents.config': () => deps.agents.config(),
     'agents.start': (req, device) => {
-      // The phone picks only the value and its forecast. Provider, models (paid calls) and the Ollama address are
+      // The phone picks only the value and its forecast. Provider, models (paid calls) and the local server address are
       // the PC's own settings, as the window would run them; runAgents checks the result as usual.
       const c = deps.agents.config() as PcAgentsConfig | null
       if (!c?.provider) throw new Error(t('Die umfassende Analyse ist noch nicht eingerichtet'))
@@ -111,7 +112,7 @@ export function createRemoteOps(deps: RemoteDeps): (op: string, args: unknown, d
           quickModel: models.quick,
           analysts: c.analysts,
           debateRounds: c.debateRounds,
-          ...(c.provider === 'ollama' && { ollamaUrl: c.ollamaUrl })
+          ...serverUrlFor({ ...c, provider: c.provider })
         },
         device
       )

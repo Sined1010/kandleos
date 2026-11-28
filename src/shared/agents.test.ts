@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { agentsTicker, analysisLage, checkAgentsConfig, decisionOf, doneFromBridge, keyEnvFor, parseDecision, parseStructured, stageOf, structuredFromBridge } from './agents.ts'
+import { agentsTicker, analysisLage, bridgeLlm, serverUrlFor, MODEL_RE, modelNames, serverRoot, SERVER_URL_RE, checkAgentsConfig, decisionOf, doneFromBridge, keyEnvFor, parseDecision, parseStructured, stageOf, structuredFromBridge } from './agents.ts'
 
 // Shapes as TradingAgents 0.7.1 renders them (agents/schemas.py), German body text, English labels.
 const DECISION = `**Rating**: Overweight
@@ -129,6 +129,10 @@ test('checkAgentsConfig takes over only known settings of the right kind', () =>
   assert.deepEqual(checkAgentsConfig({ provider: 'evil', models: { ollama: { deep: 1 }, evil: { deep: 'a', quick: 'b' } }, analysts: 'market', debateRounds: 9, ollamaUrl: 5 }), { models: {} })
   assert.deepEqual(checkAgentsConfig(null), {})
   assert.deepEqual(checkAgentsConfig([]), {})
+  const lm = { provider: 'lmstudio', lmstudioUrl: 'http://localhost:1234' }
+  assert.deepEqual(checkAgentsConfig(lm), lm)
+  assert.deepEqual(checkAgentsConfig({ lmstudioUrl: 'x'.repeat(201) }), {})
+  assert.deepEqual(checkAgentsConfig({ lmstudioUrl: 1234 }), {})
 })
 
 test('doneFromBridge cuts a long rating and huge reports to what a backup and the phone take back', () => {
@@ -147,4 +151,46 @@ test('analysisLage picks what the analysis tab shows, phone link first', () => {
   assert.equal(analysisLage({ ...base, hasKey: false }), 'noKey')
   assert.equal(analysisLage(base), 'ready')
   assert.equal(analysisLage({ ...base, mobile: false, pc: 'none' }), 'ready')
+})
+
+test('local server addresses: host and port, optionally /v1, nothing else', () => {
+  for (const ok of ['http://localhost:1234', 'http://localhost:1234/', 'http://localhost:1234/v1', 'http://127.0.0.1:1234/v1/', 'http://pc.local:11434'])
+    assert.ok(SERVER_URL_RE.test(ok), ok)
+  for (const bad of ['http://localhost:1234/v2', 'http://localhost:1234/v1/models', 'ftp://x:1', 'http://a b:1'])
+    assert.ok(!SERVER_URL_RE.test(bad), bad)
+  assert.equal(serverRoot('http://localhost:1234/v1/'), 'http://localhost:1234')
+  assert.equal(serverRoot('http://localhost:1234/'), 'http://localhost:1234')
+})
+
+test('bridgeLlm sends LM Studio as the generic OpenAI-compatible endpoint, with a default address', () => {
+  assert.deepEqual(bridgeLlm('lmstudio', { lmstudioUrl: 'http://localhost:4321/v1' }), { provider: 'openai_compatible', env: { TRADINGAGENTS_LLM_BACKEND_URL: 'http://localhost:4321/v1' } })
+  assert.deepEqual(bridgeLlm('lmstudio', {}), { provider: 'openai_compatible', env: { TRADINGAGENTS_LLM_BACKEND_URL: 'http://localhost:1234/v1' } })
+  assert.deepEqual(bridgeLlm('ollama', { ollamaUrl: 'http://localhost:11434/' }), { provider: 'ollama', env: { OLLAMA_BASE_URL: 'http://localhost:11434/v1' } })
+  assert.deepEqual(bridgeLlm('anthropic', { lmstudioUrl: 'http://x:1' }), { provider: 'anthropic', env: {} })
+})
+
+test('modelNames reads both list formats and drops anything else', () => {
+  assert.deepEqual(modelNames('ollama', { models: [{ name: 'qwen3:latest' }, { name: 5 }] }), ['qwen3:latest'])
+  assert.deepEqual(modelNames('lmstudio', { data: [{ id: 'qwen/qwen3-30b-a3b' }, { id: 'm@q4_k_m' }, {}] }), ['qwen/qwen3-30b-a3b', 'm@q4_k_m'])
+  assert.deepEqual(modelNames('lmstudio', null), [])
+  assert.ok(MODEL_RE.test('qwen3-30b-a3b@q4_k_m') && !MODEL_RE.test('a b'))
+})
+
+test('serverUrlFor sends the chosen local server address with a run, from the PC window and from the phone alike', () => {
+  const urls = { ollamaUrl: 'http://localhost:11434', lmstudioUrl: 'http://192.168.1.5:4321' }
+  assert.deepEqual(serverUrlFor({ provider: 'lmstudio', ...urls }), { lmstudioUrl: 'http://192.168.1.5:4321' })
+  assert.deepEqual(serverUrlFor({ provider: 'ollama', ...urls }), { ollamaUrl: 'http://localhost:11434' })
+  // An emptied field or settings from before the field: no address, the run takes LM Studio's default (bridgeLlm).
+  assert.deepEqual(serverUrlFor({ provider: 'lmstudio', lmstudioUrl: '' }), {})
+  assert.deepEqual(serverUrlFor({ provider: 'lmstudio' }), {})
+  assert.deepEqual(serverUrlFor({ provider: 'anthropic', ...urls }), {})
+})
+
+test('LM Studio model suggestions leave out embedding models, which cannot run an analysis', () => {
+  const body = { data: [{ id: 'text-embedding-nomic-embed-text-v1.5' }, { id: 'qwen/qwen3-30b-a3b' }, { id: 'nomic-ai/nomic-embed-text' }] }
+  assert.deepEqual(modelNames('lmstudio', body), ['qwen/qwen3-30b-a3b'])
+})
+
+test('serverUrlFor leaves an emptied Ollama field out too, so TradingAgents takes its own default', () => {
+  assert.deepEqual(serverUrlFor({ provider: 'ollama', ollamaUrl: '' }), {})
 })

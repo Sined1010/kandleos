@@ -55,8 +55,8 @@ export const EN: Record<string, string> = {
     'Hugging Face – one-time download of the forecast model on the first click on “Forecast”',
   'Nur wenn du die': 'Only when you set up and start the',
   'umfassende Analyse mit TradingAgents': 'comprehensive analysis with TradingAgents',
-  'einrichtest und startest: Beim Einrichten lädt KandleOS Python und TradingAgents von GitHub und dem Python-Paketindex (PyPI). Bei jeder Analyse gehen das Symbol und die gesammelten Markt-, Nachrichten- und Unternehmensdaten an den von dir gewählten KI-Anbieter (Anthropic, OpenAI, Google, DeepSeek oder Alibaba; mit Ollama bleibt die KI auf deinem Rechner). Die Daten holt TradingAgents u. a. von Yahoo Finance, SEC EDGAR, Reddit, StockTwits, Polymarket und – mit eigenem Key – FRED. Deine API-Keys werden verschlüsselt gespeichert und nur an das lokale Analyseprogramm übergeben.':
-    'does more data leave your computer. During setup, KandleOS downloads Python and TradingAgents from GitHub and the Python Package Index (PyPI). With each analysis, the symbol and the collected market, news and company data go to the AI provider you chose (Anthropic, OpenAI, Google, DeepSeek or Alibaba; with Ollama the AI stays on your computer). TradingAgents gets its data from Yahoo Finance, SEC EDGAR, Reddit, StockTwits, Polymarket and – with your own key – FRED, among others. Your API keys are stored encrypted and only passed to the local analysis program.',
+  'einrichtest und startest: Beim Einrichten lädt KandleOS Python und TradingAgents von GitHub und dem Python-Paketindex (PyPI). Bei jeder Analyse gehen das Symbol und die gesammelten Markt-, Nachrichten- und Unternehmensdaten an den von dir gewählten KI-Anbieter (Anthropic, OpenAI, Google, DeepSeek oder Alibaba; mit Ollama oder LM Studio bleibt die KI auf deinem Rechner). Die Daten holt TradingAgents u. a. von Yahoo Finance, SEC EDGAR, Reddit, StockTwits, Polymarket und – mit eigenem Key – FRED. Deine API-Keys werden verschlüsselt gespeichert und nur an das lokale Analyseprogramm übergeben.':
+    'does more data leave your computer. During setup, KandleOS downloads Python and TradingAgents from GitHub and the Python Package Index (PyPI). With each analysis, the symbol and the collected market, news and company data go to the AI provider you chose (Anthropic, OpenAI, Google, DeepSeek or Alibaba; with Ollama or LM Studio the AI stays on your computer). TradingAgents gets its data from Yahoo Finance, SEC EDGAR, Reddit, StockTwits, Polymarket and – with your own key – FRED, among others. Your API keys are stored encrypted and only passed to the local analysis program.',
   'Datenquellen und Marken': 'Data sources and trademarks',
   'Kursdaten stammen von den genannten Anbietern und unterliegen deren Nutzungsbedingungen. Charts: TradingView Lightweight Charts™, Copyright (c) 2025 TradingView, Inc. (Apache-2.0),':
     'Price data comes from the providers named above and is subject to their terms of use. Charts: TradingView Lightweight Charts™, Copyright (c) 2025 TradingView, Inc. (Apache-2.0),',
@@ -89,8 +89,8 @@ export const EN: Record<string, string> = {
     'Your account at the provider is out of credit or its quota is used up.',
   'Der Anbieter ist ausgelastet oder das Anfragelimit ist erreicht. Später erneut versuchen.':
     'The provider is overloaded or the rate limit was reached. Try again later.',
-  'Der KI-Dienst ist nicht erreichbar (bei Ollama: läuft es?).':
-    'The AI service cannot be reached (with Ollama: is it running?).',
+  'Der KI-Dienst ist nicht erreichbar (bei Ollama oder LM Studio: läuft der Server?).':
+    'The AI service cannot be reached (with Ollama or LM Studio: is the server running?).',
   'Das gewählte Modell gibt es beim Anbieter nicht. Bitte in „Einrichten“ ändern.':
     'The chosen model does not exist at the provider. Please change it under “Set up”.',
   'Umfassende Analyse': 'Comprehensive analysis',
@@ -143,8 +143,8 @@ export const EN: Record<string, string> = {
   'Einige Minuten': 'A few minutes',
   Kosten: 'Cost',
   'Kostenlos, läuft lokal': 'Free, runs locally',
-  'Eigener API-Key (kostet je Analyse) oder lokal mit Ollama':
-    'Your own API key (costs per analysis) or locally with Ollama',
+  'Eigener API-Key (kostet je Analyse) oder lokal mit Ollama oder LM Studio':
+    'Your own API key (costs per analysis) or locally with Ollama or LM Studio',
   'Ein Team aus KI-Agenten analysiert {symbol}': 'A team of AI agents analyses {symbol}',
   'Wie in einem Analystenhaus prüfen mehrere spezialisierte KI-Agenten die Aktie oder Kryptowährung, diskutieren das Für und Wider und schreiben einen ausführlichen Bericht mit Einschätzung. Grundlage ist das Open-Source-Projekt TradingAgents.':
     'Like in a research firm, several specialised AI agents examine the stock or cryptocurrency, debate the pros and cons and write a detailed report with a rating. It is based on the open-source project TradingAgents.',
@@ -158,7 +158,7 @@ export const EN: Record<string, string> = {
   'Einen API-Key': 'An API key',
   'von Anthropic (Claude), OpenAI, Google, DeepSeek oder Alibaba (Qwen). Jede Analyse kostet dort Guthaben, weil viele Modellaufrufe nötig sind.':
     'from Anthropic (Claude), OpenAI, Google, DeepSeek or Alibaba (Qwen). Each analysis uses credit there, because it needs many model calls.',
-  'Oder Ollama': 'Or Ollama',
+  'Oder Ollama bzw. LM Studio': 'Or Ollama or LM Studio',
   'für KI auf dem eigenen Rechner: kostenlos und offline, aber langsamer und mit schwächeren Ergebnissen; braucht einen leistungsstarken PC.':
     'for AI on your own computer: free and offline, but slower and with weaker results; needs a powerful PC.',
   'Einmalig rund 350 MB': 'A one-time download',
@@ -197,6 +197,13 @@ export const EN: Record<string, string> = {
     'Each analysis uses credit at the provider (many model calls).',
   'Ollama-Adresse': 'Ollama address',
   'Prüfe Ollama …': 'Checking Ollama …',
+  'LM Studio-Adresse': 'LM Studio address',
+  'Prüfe LM Studio …': 'Checking LM Studio …',
+  'LM Studio antwortet nicht. In LM Studio den lokalen Server starten (Bereich „Developer“) und ein Modell laden.':
+    'LM Studio does not answer. Start the local server in LM Studio (“Developer” section) and load a model.',
+  'LM Studio läuft, {n} Modell(e) verfügbar. Kostenlos und offline, aber deutlich langsamer und schwächer als Cloud-Modelle.':
+    'LM Studio is running, {n} model(s) available. Free and offline, but much slower and weaker than cloud models.',
+  'LM Studio läuft, aber es ist noch kein Modell geladen.': 'LM Studio is running, but no model is loaded yet.',
   'Ollama antwortet nicht. Installieren von ollama.com, starten und ein Modell laden (z. B. „ollama pull qwen3“).':
     'Ollama is not responding. Install it from ollama.com, start it and pull a model (e.g. “ollama pull qwen3”).',
   'Ollama läuft, {n} Modell(e) geladen. Kostenlos und offline, aber deutlich langsamer und schwächer als Cloud-Modelle.':
@@ -520,7 +527,8 @@ export const EN: Record<string, string> = {
   'Gesamte Historie': 'All history',
 
   // Comprehensive analysis: providers, analysts and stages
-  'Lokal (Ollama)': 'Local (Ollama)',
+  'Ollama (lokal)': 'Ollama (local)',
+  'LM Studio (lokal)': 'LM Studio (local)',
   'Markt & Technik': 'Market & technicals',
   Fundamentaldaten: 'Fundamentals',
   'Analysten sammeln Daten': 'Analysts gather data',
@@ -1286,5 +1294,6 @@ export const EN: Record<string, string> = {
   'Letzte Analyse zu {symbol}: {date} · {rating}': 'Last analysis of {symbol}: {date} · {rating}',
   'Noch keine Analyse zu {symbol}': 'No analysis of {symbol} yet',
   'Einrichtung ändern': 'Change setup',
-  'Mit TradingAgents prüfen': 'Check with TradingAgents'
+  'Mit TradingAgents prüfen': 'Check with TradingAgents',
+  'Adresse ungültig, Beispiel: {url}': 'Invalid address, for example: {url}'
 }

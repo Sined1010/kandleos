@@ -5,7 +5,7 @@ import { isCrypto, type Quote, type StockSource, type Timeframe } from '../../..
 import { drawingsKey, reloadDrawings, withoutAlarmEnds, type SavedChart } from '../lib/charts'
 import { rangeById, type RangeId } from '../lib/ranges'
 import { moveSymbolTo, type WatchSort } from '../lib/watchlist'
-import type { AnalystId, ProviderId } from '../../../shared/agents'
+import { LMSTUDIO_URL, OLLAMA_URL, type AnalystId, type ProviderId } from '../../../shared/agents'
 import { t, type Lang } from '../../../shared/i18n'
 import { alarmClock, checkAlarm, dropAlarmsOf, dropAlarmsOfTab, isArmed, mergeTriggered, newLineAlarm, restartLine, type Alarm, type NativeTrigger } from '../../../shared/alarms'
 import { endAhead, lineMoved, lineParts } from '../../../shared/lineAlarm'
@@ -81,6 +81,8 @@ export interface AgentsConfig {
   analysts: AnalystId[]
   debateRounds: number
   ollamaUrl: string
+  /** LM Studio's local server (shared/agents.ts LMSTUDIO_URL by default). */
+  lmstudioUrl: string
 }
 
 /** One chart tab; the active one is mirrored in the store's symbol, timeframe and range. */
@@ -384,7 +386,8 @@ export const useStore = create<State>()(
         models: {},
         analysts: ['market', 'social', 'news', 'fundamentals'],
         debateRounds: 1,
-        ollamaUrl: 'http://localhost:11434'
+        ollamaUrl: OLLAMA_URL,
+        lmstudioUrl: LMSTUDIO_URL
       },
       setAgentsConfig: (patch) => set((s) => ({ agentsConfig: { ...s.agentsConfig, ...patch } })),
       language: 'en',

@@ -1,6 +1,6 @@
 import { Check, Download, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { ANALYSTS, modelsFor, PROVIDERS, providerById } from '../../../shared/agents'
+import { ANALYSTS, LMSTUDIO_URL, modelsFor, OLLAMA_URL, PROVIDERS, providerById, SERVER_URL_RE } from '../../../shared/agents'
 import { t } from '../../../shared/i18n'
 import { ipcError } from '../lib/format'
 import { useStore } from '../store/useStore'
@@ -87,8 +87,18 @@ export default function AgentsSetup({ onClose }: { onClose: () => void }) {
   const [setup, setSetup] = useState<Setup | null>(null)
   const [setupError, setSetupError] = useState('')
   const [keys, setKeys] = useState<Record<string, boolean>>({})
-  const [ollama, setOllama] = useState<string[] | null | undefined>(undefined)
   const provider = providerById(config.provider)
+  const lm = config.provider === 'lmstudio'
+  const localUrl = lm ? config.lmstudioUrl : config.ollamaUrl
+  const example = lm ? LMSTUDIO_URL : OLLAMA_URL
+  // An emptied field runs with the server's default address (shared/agents.ts serverUrlFor), so the check asks there.
+  const askUrl = localUrl || example
+  const badUrl = !SERVER_URL_RE.test(askUrl)
+  // The local server's answer, kept with what was asked: after switching provider or address the old list never shows.
+  const [answer, setAnswer] = useState<{ asked: string; models: string[] | null } | null>(null)
+  const asked = `${config.provider}|${askUrl}`
+  // Models the local server (Ollama or LM Studio) offers; undefined while asking, null without an answer.
+  const local = answer?.asked === asked ? answer.models : undefined
   const models = modelsFor(config.provider, config.models[config.provider])
 
   // Once per opening: the caller passes a new onClose on every chart render (several a second on a busy chart),
@@ -104,18 +114,13 @@ export default function AgentsSetup({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  // Which models the local Ollama has pulled, to offer them by name.
+  // Which models the local server offers, to offer them by name.
   useEffect(() => {
-    if (config.provider !== 'ollama') return
-    setOllama(undefined)
-    // A slow answer for the previous address must not fill in its models for the new one.
-    let live = true
-    const timer = setTimeout(() => window.api.agents.ollamaModels(config.ollamaUrl).then((m) => live && setOllama(m)), 400)
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [config.provider, config.ollamaUrl])
+    const p = config.provider
+    if ((p !== 'ollama' && p !== 'lmstudio') || badUrl) return
+    const timer = setTimeout(() => window.api.agents.localModels(p, askUrl).then((models) => setAnswer({ asked, models })), 400)
+    return () => clearTimeout(timer)
+  }, [config.provider, askUrl, badUrl, asked])
 
   const install = async () => {
     setSetupError('')
@@ -143,7 +148,7 @@ export default function AgentsSetup({ onClose }: { onClose: () => void }) {
   }
   const setModel = (tier: 'deep' | 'quick', value: string) =>
     setConfig({ models: { ...config.models, [config.provider]: { ...models, [tier]: value.trim() } } })
-  const suggestions = (tier: 'deep' | 'quick') => [...new Set([...(ollama ?? []), ...provider[tier]])]
+  const suggestions = (tier: 'deep' | 'quick') => [...new Set([...(local ?? []), ...provider[tier]])]
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" {...backdropClose(onClose)}>
@@ -253,24 +258,34 @@ export default function AgentsSetup({ onClose }: { onClose: () => void }) {
             />
           ) : (
             <div className="mb-2">
-              <label className="mb-1 block text-xs text-muted" htmlFor="ollama-url">
-                {t('Ollama-Adresse')}
+              <label className="mb-1 block text-xs text-muted" htmlFor="local-url">
+                {lm ? t('LM Studio-Adresse') : t('Ollama-Adresse')}
               </label>
               <input
-                id="ollama-url"
-                value={config.ollamaUrl}
-                onChange={(e) => setConfig({ ollamaUrl: e.target.value.trim() })}
+                id="local-url"
+                value={localUrl}
+                onChange={(e) => setConfig(lm ? { lmstudioUrl: e.target.value.trim() } : { ollamaUrl: e.target.value.trim() })}
                 spellCheck={false}
                 className={field}
               />
               <p className="mt-1 text-[11px] leading-snug text-muted">
-                {ollama === undefined
-                  ? t('Prüfe Ollama …')
-                  : ollama === null
-                    ? t('Ollama antwortet nicht. Installieren von ollama.com, starten und ein Modell laden (z. B. „ollama pull qwen3“).')
-                    : ollama.length
-                      ? t('Ollama läuft, {n} Modell(e) geladen. Kostenlos und offline, aber deutlich langsamer und schwächer als Cloud-Modelle.', { n: ollama.length })
-                      : t('Ollama läuft, aber es ist noch kein Modell geladen („ollama pull qwen3“).')}
+                {badUrl
+                  ? t('Adresse ungültig, Beispiel: {url}', { url: example })
+                  : lm
+                  ? local === undefined
+                    ? t('Prüfe LM Studio …')
+                    : local === null
+                      ? t('LM Studio antwortet nicht. In LM Studio den lokalen Server starten (Bereich „Developer“) und ein Modell laden.')
+                      : local.length
+                        ? t('LM Studio läuft, {n} Modell(e) verfügbar. Kostenlos und offline, aber deutlich langsamer und schwächer als Cloud-Modelle.', { n: local.length })
+                        : t('LM Studio läuft, aber es ist noch kein Modell geladen.')
+                  : local === undefined
+                    ? t('Prüfe Ollama …')
+                    : local === null
+                      ? t('Ollama antwortet nicht. Installieren von ollama.com, starten und ein Modell laden (z. B. „ollama pull qwen3“).')
+                      : local.length
+                        ? t('Ollama läuft, {n} Modell(e) geladen. Kostenlos und offline, aber deutlich langsamer und schwächer als Cloud-Modelle.', { n: local.length })
+                        : t('Ollama läuft, aber es ist noch kein Modell geladen („ollama pull qwen3“).')}
               </p>
             </div>
           )}

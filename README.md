@@ -56,7 +56,7 @@ https://github.com/user-attachments/assets/08937b61-0954-4af9-a7fc-89ec120ba1f5
 - **Forecast quality:** up to 30 backtests per forecast (older candles are loaded for them) show how often the price stayed inside
   the 90 % range and whether "higher price" calls were right. A local forecast archive settles your own forecasts once their time
   has passed and keeps a running track record per symbol and candle size
-- **Optional in-depth analysis with [TradingAgents](https://github.com/TauricResearch/TradingAgents):** AI agents using your own API keys, or fully local with Ollama.
+- **Optional in-depth analysis with [TradingAgents](https://github.com/TauricResearch/TradingAgents):** AI agents using your own API keys, or fully local with Ollama or LM Studio.
   The market analyst gets the daily Chronos-2 forecast with its track record, and the report compares the agents' decision with it
 - **Insider deals in the chart:** buys and sells by board members (BaFin for German stocks, Finnhub for US stocks) as markers
   at their candle and as a list in the Events tab, with clusters, the delay until publication and a short context per deal.
@@ -157,7 +157,7 @@ otherwise in a file readable only by you).
 - **TradingAgents analysis (optional):** when you set it up, KandleOS downloads Python (via
   [uv](https://github.com/astral-sh/uv)) and TradingAgents into its own data folder, with all dependencies pinned
   by hash. Each analysis sends the symbol and the collected market and news data to the AI provider you choose,
-  unless you use Ollama locally.
+  unless you use Ollama or LM Studio locally.
 
 ## Privacy
 

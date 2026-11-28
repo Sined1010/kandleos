@@ -9,7 +9,7 @@ import {
   installAgents,
   keyStatus,
   listAnalyses,
-  ollamaModels,
+  localModels,
   removeAgents,
   runAgents,
   setKey
@@ -263,7 +263,7 @@ ipcMain.handle('agents:run', (e, req) => runAgents(req, (ev) => !e.sender.isDest
 ipcMain.handle('agents:cancel', () => cancelAgents())
 ipcMain.handle('agents:job', () => agentsJob())
 ipcMain.handle('agents:results', (_e, symbol) => listAnalyses(symbol))
-ipcMain.handle('agents:ollama-models', (_e, url) => ollamaModels(url))
+ipcMain.handle('agents:local-models', (_e, provider, url) => localModels(provider, url))
 
 function createWindow(): void {
   const hidden = hiddenStart()

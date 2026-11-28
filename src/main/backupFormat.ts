@@ -136,10 +136,12 @@ export function parseBackup(text: string): Backup {
   if (cleanStore) {
     const { finnhubKey: _, ...state } = cleanStore.state
     // A foreign backup could send the next analysis (also one started from the phone) to its own server: only an
-    // Ollama on this computer comes along, any other address is entered again by hand.
+    // Ollama or LM Studio on this computer comes along, any other address is entered again by hand.
     const agents = state.agentsConfig
-    if (isObj(agents) && typeof agents.ollamaUrl === 'string' && !LOCAL_URL.test(agents.ollamaUrl)) {
-      const { ollamaUrl: _u, ...rest } = agents
+    if (isObj(agents)) {
+      const rest = { ...agents }
+      for (const key of ['ollamaUrl', 'lmstudioUrl'])
+        if (typeof rest[key] === 'string' && !LOCAL_URL.test(rest[key] as string)) delete rest[key]
       state.agentsConfig = rest
     }
     cleanStore = { state, version: cleanStore.version }

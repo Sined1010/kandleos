@@ -233,7 +233,7 @@ export async function createMobileApi(): Promise<Api> {
       },
       job: () => (pc('agents.job') as Promise<{ running: AgentsJob | null; last: AgentsEnd | null; now: number }>).catch(() => ({ running: null, last: null, now: Date.now() })),
       results: (symbol) => results(symbol),
-      ollamaModels: async () => null
+      localModels: async () => null
     },
     // Phone access is the PC's side of the link; the phone pairs through src/mobile/link.ts instead.
     link: {

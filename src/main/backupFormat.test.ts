@@ -102,3 +102,11 @@ test('a backup cannot point the analysis at a foreign Ollama server; the local d
   assert.equal(url('http://localhost:11434'), 'http://localhost:11434')
   assert.equal(url('http://127.0.0.1:11434'), 'http://127.0.0.1:11434')
 })
+
+test('a backup cannot point the analysis at a foreign LM Studio server either', () => {
+  const store = (lmstudioUrl: string) => ({ state: { agentsConfig: { provider: 'lmstudio', lmstudioUrl } }, version: 8 })
+  const url = (v: string) => (parseBackup(backup({ store: store(v) }))?.store?.state.agentsConfig as { lmstudioUrl?: string } | undefined)?.lmstudioUrl
+  assert.equal(url('http://evil:1234'), undefined)
+  assert.equal(url('http://localhost:1234'), 'http://localhost:1234')
+  assert.equal(url('http://localhost:1234/v1'), 'http://localhost:1234/v1')
+})

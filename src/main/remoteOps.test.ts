@@ -89,6 +89,18 @@ test('agents.start runs with the PC settings, taking only value and forecast fro
   assert.equal(reqs.length, 1)
 })
 
+test('agents.start sends the LM Studio address from the PC, never from the phone', async () => {
+  const reqs: unknown[] = []
+  const config = { provider: 'lmstudio', models: {}, analysts: ['market'], debateRounds: 1, lmstudioUrl: 'http://localhost:4321' }
+  const agents = { ...deps().agents, config: () => config, start: async (req: unknown) => (reqs.push(req), { started: 1 }) }
+  const phone = { symbol: 'AAPL', lmstudioUrl: 'http://evil:1', ollamaUrl: 'http://evil:2' }
+  await createRemoteOps(deps({ agents }))('agents.start', phone, 'phone-1')
+  // Settings from before this field: no address, the run falls back to LM Studio's default (shared/agents.ts bridgeLlm).
+  await createRemoteOps(deps({ agents: { ...agents, config: () => ({ ...config, lmstudioUrl: undefined }) } }))('agents.start', phone, 'phone-1')
+  const base = { symbol: 'AAPL', chronos: undefined, provider: 'lmstudio', deepModel: 'qwen/qwen3-30b-a3b', quickModel: 'qwen/qwen3-30b-a3b', analysts: ['market'], debateRounds: 1 }
+  assert.deepEqual(reqs, [{ ...base, lmstudioUrl: 'http://localhost:4321' }, base])
+})
+
 test('archive.add takes a phone forecast only when it starts in the past and ends within its horizon', async () => {
   const added: unknown[] = []
   const op = createRemoteOps(deps({ archive: { add: async (e) => (added.push(e), true), summary: async () => ({}) } }))

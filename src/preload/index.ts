@@ -102,7 +102,7 @@ const api = {
     /** The run going on now (also one a phone started) and how the last one ended. */
     job: (): Promise<{ running: AgentsJob | null; last: AgentsEnd | null; now: number }> => ipcRenderer.invoke('agents:job'),
     results: (symbol: string): Promise<SavedAnalysis[]> => ipcRenderer.invoke('agents:results', symbol),
-    ollamaModels: (url: string): Promise<string[] | null> => ipcRenderer.invoke('agents:ollama-models', url)
+    localModels: (provider: 'ollama' | 'lmstudio', url: string): Promise<string[] | null> => ipcRenderer.invoke('agents:local-models', provider, url)
   },
   /** Phone access (main/link.ts): switch, pairing QR, paired phones. Device keys never come back to the window. */
   link: {

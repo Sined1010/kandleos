@@ -1,7 +1,7 @@
 import { BrainCircuit, Check, Circle, Loader2, Settings2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { decisionOf, modelsFor, providerById, RATINGS, STAGES, stageOf, type Decision, type Rating } from '../../../shared/agents'
+import { decisionOf, modelsFor, providerById, serverUrlFor, RATINGS, STAGES, stageOf, type Decision, type Rating } from '../../../shared/agents'
 import { compareWithChronos, readWeighting, type ChronosSkip, type ChronosSnapshot } from '../../../shared/chronosLink'
 import { dailyForecast } from '../services/dailyForecast'
 import { locale, msg, t } from '../../../shared/i18n'
@@ -39,7 +39,7 @@ const HINTS: [RegExp, string][] = [
   [/authentication|401|invalid.*(api.?key|x-api-key)|incorrect api key/i, msg('Der API-Key wurde vom Anbieter abgelehnt. Bitte in „Einrichten“ prüfen.')],
   [/402|insufficient|credit|billing|quota/i, msg('Beim Anbieter fehlt Guthaben oder das Kontingent ist aufgebraucht.')],
   [/429|rate.?limit|overloaded/i, msg('Der Anbieter ist ausgelastet oder das Anfragelimit ist erreicht. Später erneut versuchen.')],
-  [/connect(ion)? ?(error|refused)|11434|ECONNREFUSED/i, msg('Der KI-Dienst ist nicht erreichbar (bei Ollama: läuft es?).')],
+  [/connect(ion)? ?(error|refused)|11434|:1234\b|ECONNREFUSED/i, msg('Der KI-Dienst ist nicht erreichbar (bei Ollama oder LM Studio: läuft der Server?).')],
   [/model.*(not.?found|does not exist)|404/i, msg('Das gewählte Modell gibt es beim Anbieter nicht. Bitte in „Einrichten“ ändern.')]
 ]
 const errorText = (e: unknown) => {
@@ -290,7 +290,7 @@ export default function AgentsPanel({ open, setupOpen, symbol, price, onClose, o
         analysts: config.analysts,
         debateRounds: config.debateRounds,
         chronos,
-        ...(config.provider === 'ollama' && { ollamaUrl: config.ollamaUrl })
+        ...serverUrlFor(config)
       })
       // The list itself is read again once the run has ended (above).
       if (result.symbol === symbolRef.current) {
@@ -567,7 +567,7 @@ const COMPARE: [string, string, string][] = [
   [msg('Methode'), msg('Statistisches Modell (Chronos-2) aus dem Kursverlauf'), msg('Sprachmodelle lesen Daten, Nachrichten und Zahlen')],
   [msg('Ergebnis'), msg('Kursverlauf mit Wahrscheinlichkeitsfächer'), msg('Einschätzung, Kursziel, Trade-Plan und Berichte')],
   [msg('Dauer'), msg('Sekunden'), msg('Einige Minuten')],
-  [msg('Kosten'), msg('Kostenlos, läuft lokal'), msg('Eigener API-Key (kostet je Analyse) oder lokal mit Ollama')]
+  [msg('Kosten'), msg('Kostenlos, läuft lokal'), msg('Eigener API-Key (kostet je Analyse) oder lokal mit Ollama oder LM Studio')]
 ]
 
 /** What the optional comprehensive analysis is, before anything is downloaded. */
@@ -633,7 +633,7 @@ function Intro({ symbol, supported, onSetup }: { symbol: string; supported: bool
           {t('von Anthropic (Claude), OpenAI, Google, DeepSeek oder Alibaba (Qwen). Jede Analyse kostet dort Guthaben, weil viele Modellaufrufe nötig sind.')}
         </li>
         <li>
-          <span className="text-slate-300">{t('Oder Ollama')}</span>{' '}
+          <span className="text-slate-300">{t('Oder Ollama bzw. LM Studio')}</span>{' '}
           {t('für KI auf dem eigenen Rechner: kostenlos und offline, aber langsamer und mit schwächeren Ergebnissen; braucht einen leistungsstarken PC.')}
         </li>
         <li>

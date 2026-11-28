@@ -6,7 +6,23 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { agentsTicker, ANALYSTS, doneFromBridge, keyEnvFor, PROVIDERS, stageOf, structuredFromBridge, type ProviderId, type Structured } from '../shared/agents'
+import {
+  agentsTicker,
+  ANALYSTS,
+  bridgeLlm,
+  doneFromBridge,
+  keyEnvFor,
+  MODEL_RE,
+  modelNames,
+  modelsPath,
+  PROVIDERS,
+  serverRoot,
+  SERVER_URL_RE,
+  stageOf,
+  structuredFromBridge,
+  type ProviderId,
+  type Structured
+} from '../shared/agents'
 import { chronosBlock, chronosOrSkip, type ChronosSkip, type ChronosSnapshot } from '../shared/chronosLink'
 import { getLang, t } from '../shared/i18n'
 import { SYMBOL_RE } from '../shared/types'
@@ -221,6 +237,7 @@ export interface AgentsRequest {
   analysts: string[]
   debateRounds: number
   ollamaUrl?: string
+  lmstudioUrl?: string
   /** The daily Chronos-2 forecast (its block goes to the market analyst), or why there is none. */
   chronos?: ChronosSnapshot | ChronosSkip
 }
@@ -256,23 +273,23 @@ export interface SavedAnalysis {
 
 function checkRequest(req: unknown): AgentsRequest {
   const r = req as AgentsRequest
-  const model = /^[\w.:/-]{1,80}$/
   const ok =
     r &&
     typeof r.symbol === 'string' &&
     SYMBOL_RE.test(r.symbol) &&
     PROVIDERS.some((p) => p.id === r.provider) &&
     typeof r.deepModel === 'string' &&
-    model.test(r.deepModel) &&
+    MODEL_RE.test(r.deepModel) &&
     typeof r.quickModel === 'string' &&
-    model.test(r.quickModel) &&
+    MODEL_RE.test(r.quickModel) &&
     Array.isArray(r.analysts) &&
     r.analysts.length > 0 &&
     r.analysts.every((a) => ANALYSTS.some(([id]) => id === a)) &&
     Number.isInteger(r.debateRounds) &&
     r.debateRounds >= 1 &&
     r.debateRounds <= 3 &&
-    (r.ollamaUrl === undefined || (typeof r.ollamaUrl === 'string' && /^https?:\/\/[\w.-]+(:\d+)?\/?$/.test(r.ollamaUrl)))
+    (r.ollamaUrl === undefined || (typeof r.ollamaUrl === 'string' && SERVER_URL_RE.test(r.ollamaUrl))) &&
+    (r.lmstudioUrl === undefined || (typeof r.lmstudioUrl === 'string' && SERVER_URL_RE.test(r.lmstudioUrl)))
   if (!ok) throw new Error(t('Ungültige Anfrage für die Analyse'))
   // An unusable forecast does not refuse the analysis; it runs without Chronos and says so.
   const chronos = r.chronos === undefined ? undefined : chronosOrSkip(r.chronos)
@@ -369,7 +386,12 @@ async function runChecked(req: AgentsRequest, onEvent: (e: AgentsEvent) => void,
   env.LANGSMITH_TRACING = env.LANGCHAIN_TRACING_V2 = 'false'
   if (keyEnv) env[keyEnv] = keys[req.provider]
   if (keys.fred) env.FRED_API_KEY = keys.fred
-  if (req.provider === 'ollama' && req.ollamaUrl) env.OLLAMA_BASE_URL = req.ollamaUrl.replace(/\/?$/, '').replace(/(\/v1)?$/, '/v1')
+  const llm = bridgeLlm(req.provider, req)
+  Object.assign(env, llm.env)
+  // TradingAgents would send this key from the user's environment to a local (or foreign) OpenAI-compatible server.
+  // Empty, not deleted: TradingAgents loads a .env found above its folder, which fills in only unset variables;
+  // an empty key makes it send its placeholder.
+  env.OPENAI_COMPATIBLE_API_KEY = ''
 
   const result = await new Promise<{ rating: string; reports: Record<string, string>; stats: SavedAnalysis['stats']; structured?: unknown }>(
     (resolve, reject) => {
@@ -417,7 +439,7 @@ async function runChecked(req: AgentsRequest, onEvent: (e: AgentsEvent) => void,
           ticker,
           assetType,
           date,
-          provider: req.provider,
+          provider: llm.provider,
           deepModel: req.deepModel,
           quickModel: req.quickModel,
           analysts: req.analysts,
@@ -496,13 +518,15 @@ export async function listAnalyses(symbol: unknown): Promise<SavedAnalysis[]> {
   }
 }
 
-/** Models a local Ollama has pulled, or null when it does not answer. */
-export async function ollamaModels(url: unknown): Promise<string[] | null> {
-  if (typeof url !== 'string' || !/^https?:\/\/[\w.-]+(:\d+)?\/?$/.test(url)) return null
+/** Models a local Ollama has pulled or LM Studio offers, or null when it does not answer. */
+export async function localModels(provider: unknown, url: unknown): Promise<string[] | null> {
+  if (provider !== 'ollama' && provider !== 'lmstudio') return null
+  if (typeof url !== 'string' || !SERVER_URL_RE.test(url)) return null
   try {
-    const res = await fetch(`${url.replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(3000) })
-    const d = await res.json()
-    return (d.models ?? []).map((m: { name: string }) => m.name)
+    const res = await fetch(serverRoot(url) + modelsPath(provider), { signal: AbortSignal.timeout(3000) })
+    // Another server at that address answers, but not with a model list.
+    if (!res.ok) return null
+    return modelNames(provider, await res.json())
   } catch {
     return null
   }

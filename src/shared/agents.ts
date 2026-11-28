@@ -4,7 +4,7 @@ import type { AgentsConfig } from '../renderer/src/store/useStore.ts'
 import { msg } from './i18n.ts'
 import { cryptoQuoteAsset, isCrypto, isObj } from './types.ts'
 
-export type ProviderId = 'anthropic' | 'openai' | 'google' | 'deepseek' | 'qwen' | 'ollama'
+export type ProviderId = 'anthropic' | 'openai' | 'google' | 'deepseek' | 'qwen' | 'ollama' | 'lmstudio'
 
 export interface Provider {
   id: ProviderId
@@ -61,10 +61,18 @@ export const PROVIDERS: Provider[] = [
   },
   {
     id: 'ollama',
-    label: msg('Lokal (Ollama)'),
+    label: msg('Ollama (lokal)'),
     keyEnv: null,
     quick: ['qwen3:latest', 'gpt-oss:latest', 'glm-4.7-flash:latest'],
     deep: ['glm-4.7-flash:latest', 'gpt-oss:latest', 'qwen3:latest']
+  },
+  {
+    id: 'lmstudio',
+    label: msg('LM Studio (lokal)'),
+    keyEnv: null,
+    // IDs as LM Studio lists them; the setup offers the ones actually downloaded.
+    quick: ['qwen/qwen3-30b-a3b', 'openai/gpt-oss-20b', 'google/gemma-3-12b'],
+    deep: ['qwen/qwen3-30b-a3b', 'openai/gpt-oss-20b', 'google/gemma-3-12b']
   }
 ]
 
@@ -90,6 +98,7 @@ export function checkAgentsConfig(v: unknown): Partial<AgentsConfig> {
   if (Array.isArray(c.analysts) && c.analysts.length && c.analysts.every((a) => ANALYSTS.some(([id]) => id === a))) out.analysts = c.analysts as AnalystId[]
   if (Number.isInteger(c.debateRounds) && (c.debateRounds as number) >= 1 && (c.debateRounds as number) <= 3) out.debateRounds = c.debateRounds as number
   if (typeof c.ollamaUrl === 'string' && c.ollamaUrl.length <= 200) out.ollamaUrl = c.ollamaUrl
+  if (typeof c.lmstudioUrl === 'string' && c.lmstudioUrl.length <= 200) out.lmstudioUrl = c.lmstudioUrl
   return out
 }
 
@@ -97,6 +106,49 @@ export function checkAgentsConfig(v: unknown): Partial<AgentsConfig> {
 export function modelsFor(provider: ProviderId, chosen?: { deep: string; quick: string }) {
   const p = providerById(provider)
   return { deep: chosen?.deep || p.deep[0], quick: chosen?.quick || p.quick[0] }
+}
+
+/** Where LM Studio's and Ollama's local servers listen unless the user changed it. */
+export const LMSTUDIO_URL = 'http://localhost:1234'
+export const OLLAMA_URL = 'http://localhost:11434'
+/** A local model server's address as typed: host, optional port, optional trailing /v1 (as LM Studio shows it). */
+export const SERVER_URL_RE = /^https?:\/\/[\w.-]+(:\d+)?(\/v1)?\/?$/
+/** Model names a run may use; LM Studio's variants carry an @ (model@q4_k_m). */
+export const MODEL_RE = /^[\w.:/@-]{1,80}$/
+
+/** The address without trailing slash and without /v1. */
+export const serverRoot = (url: string): string => url.replace(/\/+$/, '').replace(/\/v1$/, '')
+
+/** Where a local server lists its models. */
+export const modelsPath = (provider: 'ollama' | 'lmstudio'): string => (provider === 'ollama' ? '/api/tags' : '/v1/models')
+
+/** Model names from a local server's list: Ollama /api/tags → models[].name, LM Studio /v1/models → data[].id. */
+export function modelNames(provider: 'ollama' | 'lmstudio', body: unknown): string[] {
+  const list = (body as Record<string, unknown> | null)?.[provider === 'ollama' ? 'models' : 'data']
+  if (!Array.isArray(list)) return []
+  return list.flatMap((m) => {
+    const name = (m as Record<string, unknown> | null)?.[provider === 'ollama' ? 'name' : 'id']
+    // LM Studio lists its built-in embedding model too; it cannot answer the agents.
+    return typeof name === 'string' && !(provider === 'lmstudio' && /embed/i.test(name)) ? [name] : []
+  })
+}
+
+/** The local server address a run takes along (PC window and phone alike); none when unset, so the default applies. */
+export function serverUrlFor(c: { provider: ProviderId; ollamaUrl?: string; lmstudioUrl?: string }): { ollamaUrl?: string; lmstudioUrl?: string } {
+  if (c.provider === 'ollama' && c.ollamaUrl) return { ollamaUrl: c.ollamaUrl }
+  if (c.provider === 'lmstudio' && c.lmstudioUrl) return { lmstudioUrl: c.lmstudioUrl }
+  return {}
+}
+
+/**
+ * Provider name and extra environment for the Python bridge. TradingAgents knows LM Studio as its generic
+ * OpenAI-compatible endpoint, which has no address of its own: without one the default is used.
+ */
+export function bridgeLlm(provider: ProviderId, urls: { ollamaUrl?: string; lmstudioUrl?: string }): { provider: string; env: Record<string, string> } {
+  if (provider === 'lmstudio')
+    return { provider: 'openai_compatible', env: { TRADINGAGENTS_LLM_BACKEND_URL: serverRoot(urls.lmstudioUrl || LMSTUDIO_URL) + '/v1' } }
+  if (provider === 'ollama' && urls.ollamaUrl) return { provider, env: { OLLAMA_BASE_URL: serverRoot(urls.ollamaUrl) + '/v1' } }
+  return { provider, env: {} }
 }
 
 /** What the analysis tab in the forecast menu shows. */
