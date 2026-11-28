@@ -1108,6 +1108,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         background: { color: THEME.bg },
         textColor: THEME.text,
         fontSize: 11,
+        // Allowed by the library's licence: About links to tradingview.com and shows the NOTICE text.
+        attributionLogo: false,
         panes: { separatorColor: LINE, separatorHoverColor: THEME.brandFrom + '55' }
       },
       grid: { vertLines: { color: THEME.grid }, horzLines: { color: THEME.grid } },

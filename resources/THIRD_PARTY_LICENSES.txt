@@ -4,7 +4,9 @@ KandleOS enthält die folgenden Open-Source-Komponenten. Ihre Lizenztexte stehen
 
 Weitere Bestandteile:
 - Electron und Chromium: Lizenzen in LICENSE.electron.txt und LICENSES.chromium.html im Programmordner.
-- TradingView Lightweight Charts™ (Apache-2.0), Copyright TradingView, Inc. – https://www.tradingview.com/
+- TradingView Lightweight Charts™ (Apache-2.0). NOTICE:
+  TradingView Lightweight Charts™
+  Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/
 - Prognosemodell Amazon Chronos-2 (Apache-2.0, https://huggingface.co/amazon/chronos-2) als ONNX-Export
   von sktime (https://huggingface.co/sktime/chronos2-onnx). Es ist nicht im Installer enthalten, sondern
   wird beim ersten Start einer Prognose heruntergeladen.

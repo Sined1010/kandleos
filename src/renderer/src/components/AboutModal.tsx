@@ -101,7 +101,7 @@ export default function AboutModal({ onClose }: { onClose: () => void }) {
 
         <h3 className={h}>{t('Datenquellen und Marken')}</h3>
         <p>
-          {t('Kursdaten stammen von den genannten Anbietern und unterliegen deren Nutzungsbedingungen. Charts: TradingView Lightweight Charts™ (Apache-2.0),')}{' '}
+          {t('Kursdaten stammen von den genannten Anbietern und unterliegen deren Nutzungsbedingungen. Charts: TradingView Lightweight Charts™, Copyright (c) 2025 TradingView, Inc. (Apache-2.0),')}{' '}
           <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer" className={link}>
             tradingview.com
           </a>
