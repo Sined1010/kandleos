@@ -173,12 +173,18 @@ public final class AlarmStore {
         return ids;
     }
 
+    /**
+     * For the whole process: the instant-alarm service asks every 15 s, a refusing source gets a pause. Time since
+     * boot, not the wall clock: setting the clock back must not stretch the pause.
+     */
+    private static final SourcePause PAUSE = new SourcePause(android.os.SystemClock::elapsedRealtime);
+
     /** One pass over all armed alarms; returns how many are still armed. Shared by worker and service. */
     public static int checkAll(Context c) {
         AlarmStore store = new AlarmStore(c);
         JSONArray armed = store.armed();
         Set<String> done = new HashSet<>();
-        BarCache cache = new BarCache((source, symbol, from) -> AlarmFetch.bars(c, source, symbol, from));
+        BarCache cache = new BarCache((source, symbol, from) -> PAUSE.fetch(source, () -> AlarmFetch.bars(c, source, symbol, from)));
         for (int i = 0; i < armed.length(); i++) {
             JSONObject a = armed.optJSONObject(i);
             if (a == null) continue;

@@ -445,7 +445,7 @@ export async function stockQuotes(symbols: unknown): Promise<{ quotes: Record<st
   let error: string | null = null
   if (!Array.isArray(symbols)) return { quotes: out, error }
   const alpaca = symbols.filter((s) => typeof s === 'string' && SYMBOL_RE.test(s) && viaAlpaca(s))
-  // shortcut: with the Yahoo extra its symbols are polled at Alpaca's 5 s pace; throttle here if Yahoo starts refusing.
+  // With the Yahoo extra its symbols come in their own, slower poll group (renderer lib/pollPace.ts).
   const yahoo = yahooOn() ? symbols.filter((s) => !alpaca.includes(s)) : []
   let yahooError: string | undefined
   await Promise.all([

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { t } from '../shared/i18n.ts'
-import { fetchHttp, netError } from './http.ts'
+import { fetchHttp, http, netError, setHttp } from './http.ts'
 
 async function serve(handler: (req: IncomingMessage, res: import('node:http').ServerResponse) => void) {
   const server = createServer(handler)
@@ -91,4 +91,129 @@ test('a failed request is never silent and a slow server is no missing internet 
 
 test('a 4xx without a body (Android: FileNotFoundException) is an answer, not the source failing', () => {
   assert.equal(netError('https://query1.finance.yahoo.com/v8/finance/chart/NOSUCH', 'FileNotFoundException').name, 'Error')
+})
+
+test('"too many requests" (429) pauses that server, 30 s doubling up to 5 min, until it answers normally again', async () => {
+  const asked: string[] = []
+  let status = 429
+  setHttp(async (url) => {
+    asked.push(new URL(url).host)
+    return { status, ok: status === 200, json: async () => ({}), text: async () => '', setCookies: [] }
+  })
+  const real = Date.now
+  let now = 1_000_000
+  Date.now = () => now
+  try {
+    const yahoo = 'https://query1.finance.yahoo.com/v8/finance/chart/AAPL'
+    assert.equal((await http(yahoo, { timeoutMs: 1 })).status, 429)
+    // Paused: answered here with 429, without asking; another server is not held up.
+    assert.equal((await http(yahoo, { timeoutMs: 1 })).status, 429)
+    await http('https://data.alpaca.markets/v2/x', { timeoutMs: 1 })
+    assert.deepEqual(asked, ['query1.finance.yahoo.com', 'data.alpaca.markets'])
+    now += 30_000
+    await http(yahoo, { timeoutMs: 1 }) // asked again, refused again: now 60 s
+    now += 59_000
+    await http(yahoo, { timeoutMs: 1 })
+    assert.equal(asked.filter((h) => h.startsWith('query1')).length, 2)
+    now += 1_000
+    status = 200
+    assert.equal((await http(yahoo, { timeoutMs: 1 })).status, 200)
+    status = 429
+    await http(yahoo, { timeoutMs: 1 }) // a fresh refusal starts at 30 s again
+    now += 30_000
+    await http(yahoo, { timeoutMs: 1 })
+    assert.equal(asked.filter((h) => h.startsWith('query1')).length, 5)
+    for (let i = 0; i < 10; i++) {
+      now += 300_000
+      await http(yahoo, { timeoutMs: 1 })
+    }
+    // Capped at 5 min: every 5 min it is asked once.
+    assert.equal(asked.filter((h) => h.startsWith('query1')).length, 15)
+  } finally {
+    Date.now = real
+    setHttp(fetchHttp)
+  }
+})
+
+test('a slow answer to a request sent before the 429 does not lift the new pause', async () => {
+  const asked: string[] = []
+  setHttp(async (url) => {
+    asked.push(url)
+    if (url.endsWith('slow')) await new Promise((r) => setTimeout(r, 20))
+    const status = url.endsWith('slow') ? 200 : 429
+    return { status, ok: status === 200, json: async () => ({}), text: async () => '', setCookies: [] }
+  })
+  try {
+    const y = 'https://query1.finance.yahoo.com/'
+    await Promise.all([http(y + 'slow', { timeoutMs: 1 }), http(y + 'fast', { timeoutMs: 1 })])
+    assert.equal((await http(y + 'next', { timeoutMs: 1 })).status, 429)
+    assert.equal(asked.length, 2)
+  } finally {
+    setHttp(fetchHttp)
+  }
+})
+
+test('the pause counts per key: a new Finnhub or Alpaca key is asked at once', async () => {
+  let asked = 0
+  setHttp(async () => {
+    asked++
+    return { status: 429, ok: false, json: async () => ({}), text: async () => '', setCookies: [] }
+  })
+  try {
+    const f = 'https://finnhub.io/api/v1/quote?symbol=AAPL'
+    await http(f, { headers: { 'X-Finnhub-Token': 'key-a' }, timeoutMs: 1 })
+    await http(f, { headers: { 'X-Finnhub-Token': 'key-a' }, timeoutMs: 1 })
+    await http(f, { headers: { 'X-Finnhub-Token': 'key-b' }, timeoutMs: 1 })
+    await http('https://data.alpaca.markets/v2/x', { headers: { 'APCA-API-KEY-ID': 'a' }, timeoutMs: 1 })
+    await http('https://data.alpaca.markets/v2/x', { headers: { 'APCA-API-KEY-ID': 'b' }, timeoutMs: 1 })
+    assert.equal(asked, 4)
+  } finally {
+    setHttp(fetchHttp)
+  }
+})
+
+test('a clock set back does not stretch the pause', async () => {
+  let asked = 0
+  setHttp(async () => {
+    asked++
+    return { status: 429, ok: false, json: async () => ({}), text: async () => '', setCookies: [] }
+  })
+  const real = Date.now
+  let now = 10_000_000
+  Date.now = () => now
+  try {
+    const y = 'https://query1.finance.yahoo.com/x'
+    await http(y, { timeoutMs: 1 })
+    now -= 3_600_000
+    await http(y, { timeoutMs: 1 })
+    assert.equal(asked, 2)
+  } finally {
+    Date.now = real
+    setHttp(fetchHttp)
+  }
+})
+
+test('a pause long over starts again at 30 s, not at its old doubled length', async () => {
+  let asked = 0
+  setHttp(async () => {
+    asked++
+    return { status: 429, ok: false, json: async () => ({}), text: async () => '', setCookies: [] }
+  })
+  const real = Date.now
+  let now = 10_000_000
+  Date.now = () => now
+  try {
+    const y = 'https://query1.finance.yahoo.com/x'
+    await http(y, { timeoutMs: 1 }) // 30 s
+    now += 30_000
+    await http(y, { timeoutMs: 1 }) // 60 s
+    now += 3_600_000
+    await http(y, { timeoutMs: 1 }) // hours later: 30 s again
+    now += 30_000
+    await http(y, { timeoutMs: 1 })
+    assert.equal(asked, 4)
+  } finally {
+    Date.now = real
+    setHttp(fetchHttp)
+  }
 })

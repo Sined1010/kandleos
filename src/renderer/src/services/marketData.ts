@@ -16,6 +16,7 @@ import {
 } from '../../../shared/types'
 import { ipcError } from '../lib/format'
 import { pollErrors } from '../lib/pollErrors'
+import { pollGroups } from '../lib/pollPace'
 import { BINANCE_WATCH, socket } from './socket'
 
 const BINANCE = 'https://api.binance.com/api/v3'
@@ -165,13 +166,15 @@ export interface FeedStatus {
 
 /**
  * Live quotes: Binance ticker for crypto; for stocks polling of the chosen source via IPC (Alpaca every 5 s,
- * its free real-time IEX prices; Yahoo every 15 s), plus Finnhub trades with a valid key.
+ * its free real-time IEX prices; Yahoo every 15 s, slower for long lists: lib/pollPace.ts), plus Finnhub trades
+ * with a valid key.
  * `onStatus` reports the Finnhub connection, `onStockError` why the stock source sent nothing, for the status badge.
  */
 export function watchQuotes(
   symbols: string[],
   finnhubKey: string,
   source: StockSource | null,
+  yahooExtra: boolean,
   onQuote: (s: string, q: Quote) => void,
   onStatus: (s: FeedStatus) => void,
   onStockError: (e: string | null) => void
@@ -229,14 +232,16 @@ export function watchQuotes(
       })
       .catch((e) => active && onStockError(stockError.report(group, ipcError(e))))
   const startPolling = (list = stocks, ms = source === 'alpaca' ? 5_000 : 15_000) => {
-    if (!list.length) return
-    const group = ++groups
-    stockError.start(group)
-    // The slow group once right away: until each group has answered, the first poll's error stays (pollErrors), and
-    // a minute is long for it. The fast ones answer within seconds; asking them now would ask every stock twice.
-    if (ms > 15_000) poll(list, group)
-    const id = setInterval(() => poll(list, group), ms)
-    cleanups.push(() => clearInterval(id))
+    for (const g of pollGroups(list, ms, source, yahooExtra)) {
+      const group = ++groups
+      stockError.start(group)
+      // The slow group once right away: until each group has answered, the first poll's error stays (pollErrors), and
+      // a minute is long for it. The fast ones answer within seconds; asking them now would ask every stock twice.
+      // By the pace asked for: a Yahoo group slowed for its length would ask every value twice at the start.
+      if (ms > 15_000) poll(g.list, group)
+      const id = setInterval(() => poll(g.list, group), g.ms)
+      cleanups.push(() => clearInterval(id))
+    }
   }
   let fellBack = false
   const openFinnhub = () =>

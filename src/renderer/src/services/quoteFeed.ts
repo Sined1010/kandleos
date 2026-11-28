@@ -20,7 +20,6 @@ export function useQuoteFeed(): void {
   useEffect(() => {
     // A new source starts without the old error; the next poll tells.
     setStockError(null)
-    return watchQuotes(feed.split(','), finnhubKey, stockSource, setQuote, setFeedStatus, setStockError)
-    // yahooExtra: main routes by it, so the first poll after switching must see it.
+    return watchQuotes(feed.split(','), finnhubKey, stockSource, yahooExtra, setQuote, setFeedStatus, setStockError)
   }, [feed, finnhubKey, stockSource, yahooExtra])
 }
