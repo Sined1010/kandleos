@@ -76,3 +76,22 @@ export function createPress(o: {
     }
   }
 }
+
+/**
+ * A backdrop (message, menu) closes only on a click whose press began on it. A tap fires on lifting the finger and
+ * may open the backdrop right there; Android's click for that same tap then lands on it and would close it at once.
+ */
+export function createBackdrop() {
+  let down = false
+  return {
+    down(onBackdrop: boolean) {
+      down = onBackdrop
+    },
+    /** True when this click closes the backdrop. */
+    click(onBackdrop: boolean) {
+      const close = down && onBackdrop
+      down = false
+      return close
+    }
+  }
+}

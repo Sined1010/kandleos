@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createPress } from './pressLogic.ts'
+import { createBackdrop, createPress } from './pressLogic.ts'
 
 /** A press with a manual clock: `later()` runs the pending long-press timer. */
 function setup() {
@@ -127,4 +127,15 @@ test('a context menu after the long press already fired does nothing', () => {
   later()
   press.contextMenu()
   assert.deepEqual(log, ['long'])
+})
+
+test('a backdrop ignores the click of the tap that opened it, but closes on a press of its own', () => {
+  const backdrop = createBackdrop()
+  // The tap went down on the button; its click lands on the backdrop that the tap just showed.
+  assert.equal(backdrop.click(true), false)
+  backdrop.down(true)
+  assert.equal(backdrop.click(true), true)
+  // A press inside the dialog that ends on the backdrop does not close it either.
+  backdrop.down(false)
+  assert.equal(backdrop.click(true), false)
 })

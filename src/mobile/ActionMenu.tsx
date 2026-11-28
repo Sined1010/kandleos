@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { t } from '../shared/i18n'
+import { createBackdrop } from './pressLogic'
 import { useBack } from './useBack'
 
 export interface ActionItem {
@@ -19,12 +20,17 @@ export default function ActionMenu({ title, items, onClose }: { title: string; i
   useBack('action-menu', true, onClose)
   const [dy, setDy] = useState(0) // how far the finger pulled the menu down
   const drag = useRef<{ y: number; t: number; on: boolean } | null>(null)
+  const [backdrop] = useState(createBackdrop)
   const end = () => {
     drag.current = null
     setDy(0)
   }
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50"
+      onPointerDown={(e) => backdrop.down(e.target === e.currentTarget)}
+      onClick={(e) => backdrop.click(e.target === e.currentTarget) && onClose()}
+    >
       <div
         className="touch-none rounded-t-2xl border-t border-line bg-panel pb-[max(env(safe-area-inset-bottom),12px)] pt-2 shadow-2xl"
         style={{ transform: `translateY(${dy}px)`, transition: drag.current?.on ? 'none' : 'transform 180ms ease-out' }}

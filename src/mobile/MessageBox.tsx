@@ -1,6 +1,8 @@
 import { Sparkles } from 'lucide-react'
+import { useState } from 'react'
 import { create } from 'zustand'
 import { t } from '../shared/i18n'
+import { createBackdrop } from './pressLogic'
 import { useBack } from './useBack'
 
 /** A message in KandleOS style instead of the grey system dialog (phone and PC); `ok` set = a question with Cancel. */
@@ -25,10 +27,15 @@ export default function MessageBox() {
     useBox.setState({ box: null })
     box?.done(yes)
   }
+  const [backdrop] = useState(createBackdrop)
   useBack('message', !!box, () => close(false))
   if (!box) return null
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 px-4" onClick={() => close(false)}>
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 px-4"
+      onPointerDown={(e) => backdrop.down(e.target === e.currentTarget)}
+      onClick={(e) => backdrop.click(e.target === e.currentTarget) && close(false)}
+    >
       <div
         role="alertdialog"
         aria-modal="true"
