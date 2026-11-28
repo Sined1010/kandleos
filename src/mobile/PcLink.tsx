@@ -158,7 +158,7 @@ export default function PcLink() {
           <span className={`h-2 w-2 rounded-full ${state === 'online' ? 'bg-up' : 'bg-muted'}`} />
           <span className="text-slate-200">{pcName}</span>
           <span className="text-muted">
-            {state === 'online' ? (syncFailed === 'format' ? t('erreichbar · kein Abgleich: KandleOS auf PC und Handy aktualisieren') : syncFailed ? t('erreichbar · Abgleich fehlgeschlagen') : t('erreichbar')) : lastSeen ? t('PC aus · zuletzt {when}', { when: new Date(lastSeen).toLocaleString() }) : t('PC aus')}
+            {state === 'online' ? (syncFailed === 'pc' ? t('erreichbar · kein Abgleich: KandleOS am PC aktualisieren') : syncFailed === 'phone' ? t('erreichbar · kein Abgleich: KandleOS-App am Handy aktualisieren') : syncFailed ? t('erreichbar · Abgleich fehlgeschlagen') : t('erreichbar')) : lastSeen ? t('PC aus · zuletzt {when}', { when: new Date(lastSeen).toLocaleString() }) : t('PC aus')}
           </span>
           <button
             type="button"

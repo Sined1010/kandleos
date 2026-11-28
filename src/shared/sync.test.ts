@@ -13,6 +13,7 @@ import {
   receiveSync,
   sliceOf,
   stampChanges,
+  staleSide,
   SYNC_FORMAT,
   unitsOf,
   type SyncSlice
@@ -548,4 +549,28 @@ test('capTabs takes the line alarms of a closed tab with it', () => {
   })
   const out = applyUnits(s, unitsOf(s), unitsOf(capTabs(s, 3, 'x')))
   assert.equal(out.alarms.some((a) => a.id === 'la'), false)
+})
+
+test('a refused sync says which side is older: the PC names its format, a PC that does not is 1.0.0 or before', () => {
+  const sent = unitsOf(slice({ drawings: {} }))
+  const older = checkSyncRequest({ format: SYNC_FORMAT - 1, units: sent, stamps: {}, phoneNow: 1, baseId: null })!
+  const newer = checkSyncRequest({ format: SYNC_FORMAT + 1, units: sent, stamps: {}, phoneNow: 1, baseId: null })!
+  const refusal = (fn: () => unknown) => {
+    try {
+      fn()
+    } catch (e) {
+      return (e as Error).message
+    }
+    assert.fail('not refused')
+  }
+  // This PC refusing an older or a newer phone (the phone compares with its own format).
+  assert.equal(staleSide(refusal(() => answerSync(slice(), emptySync(), 'dev', older, 1, labels)), older.format), 'phone')
+  assert.equal(staleSide(refusal(() => answerSync(slice(), emptySync(), 'dev', newer, 1, labels)), newer.format), 'pc')
+  // A PC too old to check answers with its own format; this phone refuses it.
+  const old = { format: SYNC_FORMAT - 1, units: {}, stamps: {}, pcNow: 1, baseId: 'b' }
+  assert.equal(staleSide(refusal(() => receiveSync(slice(), emptySync(), 'pc', sent, old, 1))), 'pc')
+  // PCs up to 1.0.0 refuse without a number, and one older still with 'bad-request'.
+  assert.equal(staleSide('sync-format'), 'pc')
+  assert.equal(staleSide('bad-request'), 'pc')
+  assert.equal(staleSide('store-stopped'), null)
 })

@@ -4,6 +4,7 @@ import { App as CapApp } from '@capacitor/app'
 import { usePcStatus } from '../renderer/src/lib/pcStatus'
 import { saveAlpacaKeys } from '../data/alpaca'
 import type { PairingCode, SourceKeys } from '../shared/link'
+import { staleSide } from '../shared/sync'
 import type { StockSource } from '../shared/types'
 import { resetSync, startStamping, syncWithPc } from '../renderer/src/services/sync'
 import { useStore } from '../renderer/src/store/useStore'
@@ -65,8 +66,8 @@ export async function hello(): Promise<void> {
     const msg = (e as Error).message
     if (/removed|not-paired/.test(msg)) usePcStatus.setState({ state: 'none' })
     // Answered hello, then the sync failed (window busy, bad reply): the PC is there, the sync is what went wrong.
-    // 'bad-request': this phone builds its requests itself, so a PC refusing one is an older version (it does not know pin:<symbol>).
-    else if (reached && msg !== 'offline') usePcStatus.setState({ syncFailed: /sync-format|bad-request/.test(msg) ? 'format' : true })
+    // A format refusal says which app is older (staleSide), so the user knows which one to update.
+    else if (reached && msg !== 'offline') usePcStatus.setState({ syncFailed: staleSide(msg) ?? true })
     else usePcStatus.setState({ state: 'offline', pcName: p.pcName })
   }
 }

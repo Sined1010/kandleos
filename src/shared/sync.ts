@@ -398,8 +398,9 @@ const MAX_VALUE = 300_000
 /**
  * What the units may hold. A device drops units it cannot check (a drawing tool, candle size or alarm field only a
  * newer version knows), and the merge would then delete them on the other device too. So both sides refuse to sync
- * when their formats differ ('sync-format'); builds from before this field count as 1. Raise it whenever the checks
- * behind sliceOf (checkDrawing, TIMEFRAMES, RANGES, alarms, tabs, charts) accept something new.
+ * when their formats differ; builds from before this field count as 1. Raise it whenever the checks behind sliceOf
+ * (checkDrawing, TIMEFRAMES, RANGES, alarms, tabs, charts) accept something new. Keep the refusal text
+ * 'sync-format:<SYNC_FORMAT>': phones read from it which side is older (staleSide).
  */
 // 2: pinned watchlist symbols (pin:<symbol>, order:pins); a format-1 device would drop them and unpin everywhere.
 // 3: anchored VWAP drawings (avwap) and the squeeze, ADX and volume-profile indicators.
@@ -407,6 +408,19 @@ const MAX_VALUE = 300_000
 //    Also position boxes (drawing `long`/`short`, alarm `box`, `cancelledAt`), added before format 4 was released.
 export const SYNC_FORMAT = 4
 const formatOf = (v: Record<string, unknown>): number => (typeof v.format === 'number' && Number.isFinite(v.format) ? v.format : 1)
+
+/**
+ * Phone: which side needs an update after the PC refused the sync. Refusals name the PC's format ('sync-format:5');
+ * PCs up to 1.0.0 refuse without it ('sync-format', or 'bad-request' from 0.7.0, which does not know pin:<symbol>
+ * units), and they are all older. null: not a format refusal.
+ * shortcut: a same-version PC refusing an oversized request ('bad-request') also reads as 'pc'; tell it apart if that
+ * ever happens outside tests.
+ */
+export function staleSide(error: string, own = SYNC_FORMAT): 'pc' | 'phone' | null {
+  const m = /sync-format(?::(\d+))?|bad-request/.exec(error)
+  if (!m) return null
+  return m[1] !== undefined && Number(m[1]) > own ? 'phone' : 'pc'
+}
 
 export interface SyncRequest {
   /** SYNC_FORMAT of the phone. */
@@ -459,7 +473,7 @@ export function answerSync(
   now: number,
   labels: { fromPhone: string; clash: string }
 ): { slice: SyncSlice; sync: SyncState; reply: SyncReply } {
-  if (req.format !== SYNC_FORMAT) throw new Error('sync-format')
+  if (req.format !== SYNC_FORMAT) throw new Error(`sync-format:${SYNC_FORMAT}`)
   const pcUnits = unitsOf(pc)
   const pcStamps = stampChanges(st.seen, pcUnits, st.stamps, now)
   // phone clock + offset = PC clock (the request is a few ms old; that is far below any edit gap that matters).
@@ -489,7 +503,7 @@ export function answerSync(
  */
 export function receiveSync(phone: SyncSlice, st: SyncState, pcId: string, sent: Units, reply: SyncReply, now: number): { slice: SyncSlice; sync: SyncState } {
   // An older PC does not check the phone's format; its merge already dropped what it cannot read, so nothing is applied.
-  if (reply.format !== SYNC_FORMAT) throw new Error('sync-format')
+  if (reply.format !== SYNC_FORMAT) throw new Error(`sync-format:${reply.format}`)
   const current = unitsOf(phone)
   const offset = reply.pcNow - now
   const stamps: Stamps = {}
