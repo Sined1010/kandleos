@@ -20,6 +20,8 @@ export interface KandleNativePlugin {
   /** Background check "analysis done?" for a run this phone started on the PC (AnalysisWorker.java). */
   watchAnalysis(o: { symbol: string; started: number }): Promise<void>
   unwatchAnalysis(): Promise<void>
+  /** Empties a text clipboard after pairing with a pasted code (it holds the pairing secret). */
+  clearClipboard(): Promise<void>
 }
 export type NativeAlarm = {
   id: string
@@ -71,6 +73,7 @@ class KandleNativeWeb extends WebPlugin implements KandleNativePlugin {
   }
   async watchAnalysis() {}
   async unwatchAnalysis() {}
+  async clearClipboard() {}
 }
 
 export const KandleNative = registerPlugin<KandleNativePlugin>('KandleNative', { web: () => new KandleNativeWeb() })

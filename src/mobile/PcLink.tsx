@@ -4,6 +4,7 @@ import { t } from '../shared/i18n'
 import { decodePairing } from '../shared/link'
 import Layer from './Layer'
 import { pairWith, unpair, usePcStatus } from './link'
+import { KandleNative } from './native'
 import { ask } from './MessageBox'
 
 const button = 'rounded-lg px-4 py-3 text-sm text-white ring-1 ring-line active:bg-line disabled:opacity-40'
@@ -38,13 +39,15 @@ function PairPage({ onDone }: { onDone(): void }) {
   // Android's WebView shows a grey placeholder until the first frame; the view stays hidden (space kept) until then.
   const [live, setLive] = useState(false)
 
-  const tryCode = async (text: string) => {
+  const tryCode = async (text: string, pasted = false) => {
     const code = decodePairing(text.trim())
     if (!code) return setError(t('Das ist kein KandleOS-Kopplungscode.'))
     setBusy(true)
     setError('')
     try {
       await pairWith(code)
+      // The pasted code holds the pairing secret: it should not stay on the clipboard.
+      if (pasted) void KandleNative.clearClipboard().catch(() => {})
       onDone()
     } catch (e) {
       setError(message(e))
@@ -125,7 +128,7 @@ function PairPage({ onDone }: { onDone(): void }) {
         spellCheck={false}
         className="mb-2 w-full rounded-lg bg-panel p-2 font-mono text-xs outline-none ring-1 ring-line focus:ring-accent"
       />
-      <button type="button" disabled={busy || !pasted.trim()} onClick={() => tryCode(pasted)} className={button}>
+      <button type="button" disabled={busy || !pasted.trim()} onClick={() => tryCode(pasted, true)} className={button}>
         {busy ? t('Kopple …') : t('Code einfügen und koppeln')}
       </button>
       {error && <p className="mt-3 text-down">{error}</p>}

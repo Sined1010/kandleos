@@ -132,6 +132,22 @@ public class KandleNativePlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * After pairing with a pasted code: the code carries the pairing secret, so it should not stay on the clipboard.
+     * Only the clip's type is looked at, not its text: reading it would show Android 12+'s "pasted from your clipboard".
+     * shortcut: text copied after the code (seconds earlier) is cleared too; compare the text if users mind the notice.
+     */
+    @PluginMethod
+    public void clearClipboard(PluginCall call) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+        android.content.ClipDescription d = cm == null ? null : cm.getPrimaryClipDescription();
+        if (d != null && d.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_PLAIN)) {
+            if (Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip();
+            else cm.setPrimaryClip(android.content.ClipData.newPlainText("", ""));
+        }
+        call.resolve();
+    }
+
     @PermissionCallback
     private void notifyAnswered(PluginCall call) {
         JSObject ret = new JSObject();
