@@ -28,7 +28,7 @@ public final class AlarmStore {
         knotPrefs = c.getApplicationContext().getSharedPreferences("kandleos_alarm_knots", Context.MODE_PRIVATE);
     }
 
-    /** Armed alarms: {id, symbol, op, price, checkedUntil, source, providerSymbol}. */
+    /** Armed alarms: {id, symbol, op, price, createdAt, checkedUntil, source, providerSymbol}. */
     public JSONArray armed() {
         synchronized (LOCK) {
             try {
@@ -84,8 +84,12 @@ public final class AlarmStore {
         }
     }
 
-    /** Stops checking an alarm whose line table ran out; the app decides what that means when it opens. */
-    public void drop(String id) {
+    /**
+     * Stops checking an alarm whose line table ran out; the app decides what that means when it opens. {@code checked}
+     * is the alarm as the pass read it: one armed again or moved meanwhile is a new round and stays (with its table).
+     */
+    public void drop(JSONObject checked) {
+        String id = checked.optString("id");
         synchronized (LOCK) {
             try {
                 JSONArray armed = new JSONArray(prefs.getString("armed", "[]"));
@@ -93,6 +97,7 @@ public final class AlarmStore {
                 for (int i = 0; i < armed.length(); i++) {
                     JSONObject a = armed.getJSONObject(i);
                     if (!a.getString("id").equals(id)) next.put(a);
+                    else if (!sameRound(a.optLong("createdAt", 0), checked.optLong("createdAt", 0))) return;
                 }
                 prefs.edit().putString("armed", next.toString()).commit();
                 knotPrefs.edit().remove(KNOTS + id).commit();
@@ -108,15 +113,16 @@ public final class AlarmStore {
 
     /**
      * After a check: fired alarms leave the armed list and wait for the app; others remember how far they got.
-     * Returns false when the alarm is no longer armed (fired elsewhere, or removed by the app meanwhile): then
-     * nothing is recorded and nobody should be notified.
+     * {@code checked} is the alarm as the pass read it. Returns false when it is no longer armed in that round (fired
+     * elsewhere, removed, or armed again by the app meanwhile): then nothing is recorded and nobody should be notified.
      */
-    public boolean record(String id, long checkedUntil, boolean fired, double price) {
-        return record(id, checkedUntil, fired, price, -1);
+    public boolean record(JSONObject checked, long checkedUntil, boolean fired, double price) {
+        return record(checked, checkedUntil, fired, price, -1);
     }
 
     /** Like above; a box alarm also keeps when its entry was first touched ({@code entryAt} >= 0), and reports it. */
-    public boolean record(String id, long checkedUntil, boolean fired, double price, long entryAt) {
+    public boolean record(JSONObject checked, long checkedUntil, boolean fired, double price, long entryAt) {
+        String id = checked.optString("id");
         synchronized (LOCK) {
             try {
                 JSONArray armed = new JSONArray(prefs.getString("armed", "[]"));
@@ -126,6 +132,8 @@ public final class AlarmStore {
                     JSONObject a = armed.getJSONObject(i);
                     if (!a.getString("id").equals(id)) next.put(a);
                     else {
+                        // Armed again or moved while the pass ran: the old round's bars say nothing about the new one.
+                        if (!sameRound(a.optLong("createdAt", 0), checked.optLong("createdAt", 0))) return false;
                         found = true;
                         if (entryAt >= 0 && !a.has("entryAt")) a.put("entryAt", entryAt);
                         if (!fired) next.put(a.put("checkedUntil", Math.max(a.optLong("checkedUntil"), checkedUntil)));
@@ -147,6 +155,16 @@ public final class AlarmStore {
                 return false;
             }
         }
+    }
+
+    /**
+     * Whether the stored alarm is still the round a pass checked: arming again gives it a new start (createdAt). An app
+     * before 1.0.1 sends no start; both sides read 0 then, as before this check.
+     */
+    // shortcut: one-second starts, and the app's clock can stay on an old quote time for a while; a re-arm in the same
+    // second as the round before passes as that round (the behaviour before this check). A round id if that ever bites.
+    static boolean sameRound(long storedStart, long checkedStart) {
+        return storedStart == checkedStart;
     }
 
     /** Hands the background triggers to the app and forgets them. */
@@ -205,11 +223,11 @@ public final class AlarmStore {
                 double price = a.getDouble("price");
                 long at = AlarmCheck.hit(a.getString("op"), price, from, false, bars);
                 if (at >= 0) {
-                    if (store.record(a.getString("id"), at, true, price))
+                    if (store.record(a, at, true, price))
                         Notifier.show(c, Notifier.idOf(a.getString("id")), a.optString("title", a.getString("symbol")), c.getString(R.string.alarm_body));
                 } else {
                     // The newest bar may still move, so it is looked at again next time.
-                    if (!bars.isEmpty()) store.record(a.getString("id"), bars.get(bars.size() - 1).time, false, price);
+                    if (!bars.isEmpty()) store.record(a, bars.get(bars.size() - 1).time, false, price);
                 }
             } catch (Exception e) {
                 // offline, source error or a broken entry: tried again next time
@@ -260,7 +278,7 @@ public final class AlarmStore {
         for (JSONObject x : p == null ? new JSONObject[] {a} : new JSONObject[] {a, p}) {
             double[][] k = store.knotsOf(x.getString("id"));
             // No readable table, or checked past its end: nothing left to check against (as in checkLine).
-            if (k == null || startOf(x) > (long) k[0][k[0].length - 1]) store.drop(x.getString("id"));
+            if (k == null || startOf(x) > (long) k[0][k[0].length - 1]) store.drop(x);
             else sides.add(new Side(x, k));
         }
         if (sides.isEmpty()) return;
@@ -287,20 +305,20 @@ public final class AlarmStore {
             for (Side s : sides) {
                 if (!part.equals(s.a.optString("part"))) continue;
                 double price = AlarmCheck.linePrice(s.kt, s.kp, s.scan[0]);
-                if (!store.record(s.id, s.scan[0], true, price, seen)) return;
+                if (!store.record(s.a, s.scan[0], true, price, seen)) return;
                 // shortcut: no "same candle" note in the background check; add a third text if users ask for it.
                 String body = seen < 0 && s.a.has("bodyNoEntry") ? s.a.getString("bodyNoEntry") : s.a.getString("body");
                 Notifier.show(c, Notifier.idOf(s.id), s.a.optString("title", s.a.getString("symbol")),
                         body.replace("{price}", AlarmCheck.formatPrice(price, Locale.getDefault())));
             }
-            for (Side s : sides) if (!part.equals(s.a.optString("part"))) store.drop(s.id);
+            for (Side s : sides) if (!part.equals(s.a.optString("part"))) store.drop(s.a);
             return;
         }
         if (bars.isEmpty()) return;
         long last = bars.get(bars.size() - 1).time;
         for (Side s : sides) {
-            if (last > s.kt[s.kt.length - 1]) store.drop(s.id);
-            else store.record(s.id, last, false, s.a.getDouble("price"), seen);
+            if (last > s.kt[s.kt.length - 1]) store.drop(s.a);
+            else store.record(s.a, last, false, s.a.getDouble("price"), seen);
         }
     }
 
@@ -309,28 +327,28 @@ public final class AlarmStore {
         double[][] k = store.knotsOf(id);
         // No readable table: nothing to check against, so it must not keep the checks running.
         if (k == null) {
-            store.drop(id);
+            store.drop(a);
             return;
         }
         long[] kt = new long[k[0].length];
         for (int i = 0; i < kt.length; i++) kt[i] = (long) k[0][i];
         double[] kp = k[1];
         if (from > kt[kt.length - 1]) {
-            store.drop(id);
+            store.drop(a);
             return;
         }
         List<AlarmCheck.Bar> bars = cache.bars(a.getString("source"), a.getString("providerSymbol"), from);
         long at = AlarmCheck.hitLine(a.getString("op"), from, bars, kt, kp);
         if (at >= 0) {
             double price = AlarmCheck.linePrice(kt, kp, at);
-            if (store.record(id, at, true, price)) {
+            if (store.record(a, at, true, price)) {
                 String body = a.getString("body").replace("{price}", AlarmCheck.formatPrice(price, Locale.getDefault()));
                 Notifier.show(c, Notifier.idOf(id), a.optString("title", a.getString("symbol")), body);
             }
         } else if (!bars.isEmpty()) {
             long last = bars.get(bars.size() - 1).time;
-            if (last > kt[kt.length - 1]) store.drop(id);
-            else store.record(id, last, false, a.getDouble("price"));
+            if (last > kt[kt.length - 1]) store.drop(a);
+            else store.record(a, last, false, a.getDouble("price"));
         }
     }
 }

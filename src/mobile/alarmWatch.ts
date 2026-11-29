@@ -47,7 +47,8 @@ async function syncNative(): Promise<void> {
   const alarms: NativeAlarm[] = armed().flatMap((a) => {
     const p = planAlarm(a, { stockSource: s.stockSource, yahooExtra: s.yahooExtra, alpacaKeys })
     if ('skip' in p) return []
-    const base = { id: a.id, symbol: a.symbol, title: alarmTitle(a), op: a.op, price: a.price, checkedUntil: a.checkedUntil ?? a.createdAt, ...p }
+    // createdAt: the round; arming again changes it, so a pass that read the old round books nothing (AlarmStore.record).
+    const base = { id: a.id, symbol: a.symbol, title: alarmTitle(a), op: a.op, price: a.price, createdAt: a.createdAt, checkedUntil: a.checkedUntil ?? a.createdAt, ...p }
     if (!a.line) return [base]
     // Line alarms: the table the background check reads, and the text it fills in ({price} = where it was touched).
     const table = knotsFor(a, s.drawings, now)

@@ -27,6 +27,8 @@ export type NativeAlarm = {
   title: string
   op: 'above' | 'below'
   price: number
+  /** Start of the alarm's current round (arming again changes it; AlarmStore.record compares it). */
+  createdAt: number
   checkedUntil: number
   /** Line alarms: where the line runs (shared/lineAlarm.ts) and the notification text with `{price}` to fill in. */
   knots?: Knot[]
