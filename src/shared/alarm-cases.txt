@@ -1,0 +1,83 @@
+# Alarm rules that run twice: in TypeScript (PC and the open phone app) and in Java (Android background check,
+# android/app/src/main/java/.../AlarmCheck.java). Both test suites read this file (src/shared/alarmCases.test.ts,
+# android/app/src/test/java/.../AlarmCasesTest.java) and fail on a function name they do not know, a wrong number of
+# inputs or a rule without a case. CI (GitHub) runs the TypeScript side only: after changing this file or AlarmCheck.java
+# run the Java side too (in android/: gradlew testDebugUnitTest).
+#
+# One case per line: <function> <inputs> => <expected>. Times in seconds.
+#   bars  t/high/low,t/high/low    knots  t:price,t:price    none or empty  -
+#
+# hit <above|below> <price> <checked from> <armed|triggered> <bars> => <time of the bar that reached it>
+hit above 230 100 armed 200/229/225,300/231/226,400/235/230 => 300
+hit below 225.5 100 armed 200/229/225,300/231/226,400/235/230 => 200
+hit above 230 450 armed 200/229/225,300/231/226,400/235/230 => -
+hit above 230 301 armed 200/229/225,300/231/226,400/235/230 => 400
+hit above 230 100 triggered 200/229/225,300/231/226,400/235/230 => -
+hit above 230 300 armed 300/230/229 => 300
+hit above 230 100 armed - => -
+
+# linePrice <knots> <time> => <price, straight between points; - outside the table>
+linePrice 100:210,1100:220 500 => 214
+linePrice 100:210,1100:220 99 => -
+linePrice 100:210,1100:220 1101 => -
+linePrice 100:210,1100:220 100 => 210
+linePrice 100:210,1100:220 1100 => 220
+linePrice 100:210,600:215,1100:205 600 => 215
+linePrice 100:210,600:215,1100:205 850 => 210
+linePrice 500:42 500 => 42
+linePrice 500:42 501 => -
+linePrice - 500 => -
+
+# hitLine <above|below> <checked from> <knots> <bars> => <time>: against the line where it is at that bar
+hitLine above 100 100:210,1100:220 200/210.5/209,500/214.2/212,2000/300/100 => 500
+hitLine above 600 100:210,1100:220 200/210.5/209,500/214.2/212,2000/300/100 => -
+hitLine below 100 100:210,1100:220 300/216/211.9 => 300
+hitLine above 0 100:210,1100:220 50/999/1 => -
+
+# boxScan <above|below> <checked from> <price> <entry> <wait|-> <near|-> <stored entry> <bars> => <hit> <entry seen>
+# A box's target or stop: from the bar that touches the entry on, when the pair waits for it; a near side not in that bar.
+boxScan below 100 58 60 wait - - 200/57/55,300/58.5/57 => - -
+boxScan below 100 58 60 wait - - 200/57/55,300/58.5/57,400/60.2/59,500/59/57.9 => 500 400
+boxScan above 100 56 53 - - - 200/55/54,300/56.1/55 => 300 -
+boxScan above 100 56 53 - - 150 200/55/54,300/56.1/55 => 300 150
+boxScan below 100 58 60 wait near - 200/60.1/57.5 => - 200
+boxScan below 100 58 60 wait near - 200/60.1/57.5,300/59/57.9 => 300 200
+boxScan below 100 58 60 wait - - 200/60.1/57.5 => 200 200
+# A stored entry from the bar read again stays the entry bar; one from inside a later bar does not open earlier bars.
+boxScan below 200 58 60 wait near 200 200/60.1/57.5 => - 200
+boxScan below 100 58 60 wait near 250 150/58.2/55,200/60.1/57.5 => - 200
+boxScan below 200 58 60 wait near 150 200/59/57.5 => 200 150
+
+# pairWinner <target hit> <stop hit> => <target|stop|->: the earlier bar, the stop on a tie
+pairWinner - - => -
+pairWinner 5 7 => target
+pairWinner 7 - => target
+pairWinner 7 7 => stop
+pairWinner - 3 => stop
+
+# entrySeen <entry of each side> <deciding hit> => <earliest entry that still counts>: up to the end of the hit's
+# 5-minute bar (hit + 299 s), a later one is too late for this trade
+entrySeen -,30 20 => 30
+entrySeen 30,15 20 => 15
+entrySeen 20,- 20 => 20
+entrySeen -,- 20 => -
+entrySeen 319,- 20 => 319
+entrySeen 320,- 20 => -
+entrySeen 400,330 20 => -
+
+# formatPrice <price> <en-US|de-DE> => <text>: 2 decimals, 4 below 10, 6 below 1
+formatPrice 232.7 en-US => 232.70
+formatPrice 0.12345678 en-US => 0.123457
+formatPrice 5.12341 en-US => 5.1234
+formatPrice 1234.5 en-US => 1,234.50
+formatPrice 1234.5 de-DE => 1.234,50
+formatPrice 0.5 de-DE => 0,50
+formatPrice 64000 de-DE => 64.000,00
+# Half way rounds up, as the app shows it: also where binary stores a hair below (10.135 is 10.13499…).
+formatPrice 10.125 en-US => 10.13
+formatPrice 10.135 en-US => 10.14
+formatPrice 0.1234565 en-US => 0.123457
+
+# notificationId <alarm id (a UUID)> => <Android notification id: the first 7 hex digits>
+notificationId 0f3a9b2c-1d4e-4f5a-8b6c-7d8e9f0a1b2c => 15968690
+notificationId ffffffff-ffff-4fff-bfff-ffffffffffff => 268435455

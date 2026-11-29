@@ -28,7 +28,10 @@ public final class Notifier {
         return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    /** Same number as src/mobile/alarmWatch.ts notificationId: one notification per alarm, wherever it fired. */
+    /**
+     * Same number as src/mobile/alarmPlan.ts notificationId (cases in src/shared/alarm-cases.txt): one notification per
+     * alarm, wherever it fired.
+     */
     public static int idOf(String alarmId) {
         return Integer.parseInt(alarmId.replace("-", "").substring(0, 7), 16);
     }

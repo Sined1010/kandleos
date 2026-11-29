@@ -25,7 +25,6 @@ public final class AlarmFetch {
 
     static List<AlarmCheck.Bar> bars(Context c, String source, String symbol, long fromSec) throws Exception {
         String sym = URLEncoder.encode(symbol, "UTF-8");
-        // Yahoo: only the bars since the last check, not days of them every 15 s; at most 59 days (its 5-minute limit is 60).
         long now = System.currentTimeMillis() / 1000;
         switch (source) {
             case "binance": {
@@ -42,7 +41,7 @@ public final class AlarmFetch {
                 // Yahoo rejects requests without a browser-like user agent (as in src/data/stocks.ts). Regular session
                 // only, like the app's catch-up and its live check against the regular price.
                 JSONObject r = new JSONObject(get("https://query1.finance.yahoo.com/v8/finance/chart/" + sym
-                        + "?interval=5m&period1=" + Math.max(fromSec, now - 59 * 86400) + "&period2=" + now, headers("User-Agent", "Mozilla/5.0")))
+                        + "?interval=5m&period1=" + yahooStart(fromSec, now) + "&period2=" + now, headers("User-Agent", "Mozilla/5.0")))
                         .getJSONObject("chart").getJSONArray("result").getJSONObject(0);
                 JSONArray ts = r.optJSONArray("timestamp");
                 JSONObject q = r.getJSONObject("indicators").getJSONArray("quote").getJSONObject(0);
@@ -73,6 +72,14 @@ public final class AlarmFetch {
             default:
                 return new ArrayList<>();
         }
+    }
+
+    /**
+     * Where Yahoo's 5-minute bars are asked from: only the bars since the last check, not days of them every 15 s, and at
+     * most 59 days back (Yahoo keeps them for 60).
+     */
+    static long yahooStart(long fromSec, long nowSec) {
+        return Math.max(fromSec, nowSec - 59 * 86400);
     }
 
     /**

@@ -47,4 +47,13 @@ public class AlarmFetchTest {
             // stopped at the limit
         }
     }
+
+    @Test
+    public void yahooIsAskedFromTheLastCheckButAtMost59DaysBack() {
+        long now = at("2026-11-29T12:00:00Z");
+        assertEquals(now - 3600, AlarmFetch.yahooStart(now - 3600, now));
+        // Yahoo keeps 5-minute bars for 60 days; an older start (an alarm left alone for months) asks for 59.
+        assertEquals(now - 59 * 86400, AlarmFetch.yahooStart(now - 90 * 86400L, now));
+        assertEquals(now - 59 * 86400, AlarmFetch.yahooStart(now - 59 * 86400, now));
+    }
 }

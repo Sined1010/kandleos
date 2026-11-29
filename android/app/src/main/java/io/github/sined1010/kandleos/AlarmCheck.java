@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Same rules as src/shared/alarms.ts hit() and src/shared/lineAlarm.ts linePrice(): keep both in step. Times in
- * seconds. A line alarm comes with a table of points (the app works out where the line runs); this only reads it.
+ * Same rules as src/shared/alarms.ts hit(), src/shared/lineAlarm.ts linePrice() and src/shared/boxAlarm.ts: keep both in
+ * step; both are tested against src/shared/alarm-cases.txt. Times in seconds. A line alarm comes with a table of points (the app works out where the line runs); this only reads it.
  */
 public final class AlarmCheck {
     private AlarmCheck() {}
@@ -88,10 +88,13 @@ public final class AlarmCheck {
         return Math.min(a, b);
     }
 
-    /** The earliest entry touch of the box's sides up to `until` (the deciding hit), -1 for none (alarmCore.ts catchUpBox). */
-    public static long entryUntil(long[] entries, long until) {
+    /**
+     * The earliest entry touch of the box's sides that still counts for the deciding hit at {@code hit}: up to the end
+     * of the hit's 5-minute bar, a later touch is too late for this trade. -1 for none (boxAlarm.ts entrySeen).
+     */
+    public static long entrySeen(long[] entries, long hit) {
         long seen = -1;
-        for (long e : entries) if (e >= 0 && e <= until) seen = seen < 0 ? e : Math.min(seen, e);
+        for (long e : entries) if (e >= 0 && e < hit + 300) seen = seen < 0 ? e : Math.min(seen, e);
         return seen;
     }
 
@@ -107,6 +110,9 @@ public final class AlarmCheck {
         NumberFormat f = NumberFormat.getNumberInstance(locale);
         f.setMinimumFractionDigits(2);
         f.setMaximumFractionDigits(p < 1 ? 6 : p < 10 ? 4 : 2);
-        return f.format(p);
+        // As the app's toLocaleString: half way rounds up, and on the shortest decimal form of the number (10.135, not the
+        // 10.13499… binary stores); Java's default rounds the binary value to the even digit.
+        f.setRoundingMode(java.math.RoundingMode.HALF_UP);
+        return f.format(java.math.BigDecimal.valueOf(p));
     }
 }

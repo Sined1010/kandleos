@@ -41,6 +41,14 @@ android {
         includeInApk = false
         includeInBundle = false
     }
+    // The alarm rules are checked against cases shared with the TypeScript tests; a change to the file reruns them.
+    testOptions {
+        unitTests.all {
+            def cases = file('../../src/shared/alarm-cases.txt')
+            inputs.file(cases)
+            systemProperty 'alarmCases', cases.absolutePath
+        }
+    }
     buildTypes {
         // Own app id, so test builds install next to the released app instead of replacing it (and its data).
         debug {

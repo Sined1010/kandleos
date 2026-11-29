@@ -69,6 +69,18 @@ export const partnerOf = (a: Alarm, alarms: Alarm[]): Alarm | undefined =>
     ? alarms.find((x) => x.id !== a.id && isPair(x) && x.line!.key === a.line!.key && x.line!.drawing === a.line!.drawing && x.line!.part !== a.line!.part)
     : undefined
 
+/** The catch-up's bars are 5 minutes long (alarmCore.ts loadBars). */
+const BAR = 300
+
+/**
+ * The earliest entry touch of a box's sides that still counts for the deciding hit at `hit`: up to the end of the hit's
+ * bar, a later touch is too late for this trade (AlarmCheck.java entrySeen; cases in alarm-cases.txt).
+ */
+export function entrySeen(entries: (number | undefined)[], hit: number): number | undefined {
+  const counted = entries.filter((t): t is number => t !== undefined && t < hit + BAR)
+  return counted.length ? Math.min(...counted) : undefined
+}
+
 /** Which side decided: the earlier bar, the stop on a tie (the order inside one bar is unknown). */
 export function pairWinner(target: { time: number } | null, stop: { time: number } | null): 'target' | 'stop' | null {
   if (!target) return stop ? 'stop' : null

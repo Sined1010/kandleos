@@ -1,6 +1,9 @@
 import type { Alarm } from '../shared/alarms.ts'
 import { isCrypto, stockRoute, type StockSource } from '../shared/types.ts'
 
+/** Android wants an int id per notification; one per alarm, so a repeat replaces instead of stacking (Notifier.idOf). */
+export const notificationId = (id: string) => parseInt(id.replace(/-/g, '').slice(0, 7), 16)
+
 /** Where the background check asks for an alarm's bars (Android: AlarmFetch.java). */
 export type AlarmSource = { source: 'binance' | 'yahoo' | 'alpaca'; providerSymbol: string }
 

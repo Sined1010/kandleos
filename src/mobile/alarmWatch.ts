@@ -6,12 +6,10 @@ import { knotsFor } from '../renderer/src/lib/lineAlarms'
 import { alarmBody, alarmTitle } from '../renderer/src/services/alarmWatch'
 import { fetchCandles } from '../renderer/src/services/marketData'
 import { storeStopped, useQuotes, useStore } from '../renderer/src/store/useStore'
-import { planAlarm } from './alarmPlan'
+import { notificationId, planAlarm } from './alarmPlan'
 import { KandleNative, type NativeAlarm } from './native'
 
 const armed = () => useStore.getState().alarms.filter(isArmed)
-/** Android wants an int id per notification; one per alarm, so a repeat replaces instead of stacking. */
-export const notificationId = (id: string) => parseInt(id.replace(/-/g, '').slice(0, 7), 16)
 /** The "reached" notification, whichever device saw the price. */
 export const notifyAlarm = (a: Alarm, note?: AlarmNote) =>
   KandleNative.showNotification({ id: notificationId(a.id), title: alarmTitle(a), body: alarmBody(a, undefined, note) }).catch(() => {})

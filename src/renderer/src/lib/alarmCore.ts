@@ -1,7 +1,7 @@
 // Checking price alarms while KandleOS is open, the same on PC and phone. What differs (where alarms live, how to
 // load bars, how to notify, the phone's background check) comes in as `deps`, so this file runs without the window.
 import { checkedAfter, hit, isArmed, type Alarm } from '../../../shared/alarms.ts'
-import { pairWinner, partnerOf, scanBox, settlePairs } from '../../../shared/boxAlarm.ts'
+import { entrySeen, pairWinner, partnerOf, scanBox, settlePairs } from '../../../shared/boxAlarm.ts'
 import type { Knot } from '../../../shared/lineAlarm.ts'
 
 /** Extra line for a position box's notification: entry never touched, or target and stop in one bar. */
@@ -24,8 +24,6 @@ export interface AlarmDeps {
 /** Seconds since a box's last check after which a live price no longer decides it alone (catch-up runs every 5 min). */
 const BOX_TICK_GAP = 15 * 60
 
-/** The catch-up's bars are 5 minutes long (loadBars). */
-const BAR = 300
 const earliest = (times: (number | undefined)[]): number | undefined => {
   const known = times.filter((t): t is number => t !== undefined)
   return known.length ? Math.min(...known) : undefined
@@ -99,7 +97,7 @@ export function createAlarmWatch(deps: AlarmDeps) {
       const [w, r] = won === fresh.line!.part ? [fresh, mine] : [other!, theirs as typeof mine]
       // Either side may have seen the entry (they can be armed at different times); one touched after the hit bar is
       // too late. A live price inside that bar (later than its open) still counts.
-      const seen = earliest([mine.entryAt, theirs.entryAt].filter((t) => t !== undefined && t < r.hit!.time + BAR))
+      const seen = entrySeen([mine.entryAt, theirs.entryAt], r.hit!.time)
       const note: AlarmNote | undefined = target && stop && target.time === stop.time ? 'same-bar' : seen === undefined ? 'no-entry' : undefined
       return fire(w, r.hit!, seen, note)
     }
