@@ -127,13 +127,19 @@ const SHAPE: Record<PatternId, (c: Candle[], i: number) => boolean> = {
     const [a, b] = [c[i - 1], c[i]]
     return real(a, b) && green(a) && strong(a) && red(b) && inside(b, a) && body(b) <= 0.5 * body(a)
   },
+  // The star starts beyond the first close; no gap needed, its near end at most a tenth of the first body inside (24/7
+  // markets open a hair off the last close, a stock gapping back into or past the first body makes no star).
   morningStar: (c, i) => {
     const [a, b, d] = [c[i - 2], c[i - 1], c[i]]
-    return real(a, b, d) && red(a) && strong(a) && body(b) <= 0.3 * body(a) && green(d) && d.close >= (a.open + a.close) / 2
+    return (
+      real(a, b, d) && red(a) && strong(a) && body(b) <= 0.3 * body(a) && Math.min(b.open, b.close) <= a.close + 0.1 * body(a) && green(d) && d.close >= (a.open + a.close) / 2
+    )
   },
   eveningStar: (c, i) => {
     const [a, b, d] = [c[i - 2], c[i - 1], c[i]]
-    return real(a, b, d) && green(a) && strong(a) && body(b) <= 0.3 * body(a) && red(d) && d.close <= (a.open + a.close) / 2
+    return (
+      real(a, b, d) && green(a) && strong(a) && body(b) <= 0.3 * body(a) && Math.max(b.open, b.close) >= a.close - 0.1 * body(a) && red(d) && d.close <= (a.open + a.close) / 2
+    )
   },
   threeSoldiers: (c, i) => {
     const [a, b, d] = [c[i - 2], c[i - 1], c[i]]

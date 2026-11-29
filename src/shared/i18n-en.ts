@@ -433,10 +433,10 @@ export const EN: Record<string, string> = {
     'A big green candle wraps the body of the red candle before it. After a fall this can mean buyers are getting stronger again.',
   'Eine große rote Kerze umschließt den Körper der grünen Kerze davor. Nach einem Anstieg kann das bedeuten, dass Verkäufer wieder stärker werden.':
     'A big red candle wraps the body of the green candle before it. After a rise this can mean sellers are getting stronger again.',
-  'Eine große rote Kerze, eine kleine Kerze, dann eine grüne bis über die Mitte der ersten. Nach einem Rückgang kann das eine Wende nach oben andeuten.':
-    'A big red candle, a small candle, then a green one closing above the middle of the first. After a fall this can hint at a turn upwards.',
-  'Eine große grüne Kerze, eine kleine Kerze, dann eine rote bis unter die Mitte der ersten. Nach einem Anstieg kann das eine Wende nach unten andeuten.':
-    'A big green candle, a small candle, then a red one closing below the middle of the first. After a rise this can hint at a turn downwards.',
+  'Eine große rote Kerze, eine kleine Kerze an ihrem unteren Ende oder tiefer, dann eine grüne bis über die Mitte der ersten. Nach einem Rückgang kann das eine Wende nach oben andeuten.':
+    'A big red candle, a small candle at its lower end or below, then a green one closing above the middle of the first. After a fall this can hint at a turn upwards.',
+  'Eine große grüne Kerze, eine kleine Kerze an ihrem oberen Ende oder höher, dann eine rote bis unter die Mitte der ersten. Nach einem Anstieg kann das eine Wende nach unten andeuten.':
+    'A big green candle, a small candle at its upper end or above, then a red one closing below the middle of the first. After a rise this can hint at a turn downwards.',
   'Eine kleine grüne Kerze liegt ganz im Körper der großen roten davor. Nach einem Rückgang kann das bedeuten, dass der Druck nachlässt.':
     'A small green candle sits inside the body of the big red one before it. After a fall this can mean the pressure is easing.',
   'Eine kleine rote Kerze liegt ganz im Körper der großen grünen davor. Nach einem Anstieg kann das bedeuten, dass der Schwung nachlässt.':

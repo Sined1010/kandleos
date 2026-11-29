@@ -79,6 +79,24 @@ test('morning star needs no gap, but the third bar must close past the middle of
   assert.equal(has([...down(6), a, b, bar(95, 96.7, 94.9, 96.5)], 'morningStar'), false)
 })
 
+test('the star starts beyond the close of the first bar or at most a tenth of its body inside', () => {
+  const a = bar(99, 99.2, 94.8, 95)
+  const third = bar(95.5, 98.2, 95.4, 98)
+  // near end 0.15 of the 4-point body inside: no star (a gap up into the first body, as with stocks)
+  assert.equal(has([...down(6), a, bar(95.6, 96, 95.5, 95.9), third], 'morningStar'), false)
+  // 0.075 inside, as a 24/7 market opens a hair off the last close: still a star
+  assert.equal(has([...down(6), a, bar(95.3, 95.8, 95.2, 95.6), third], 'morningStar'), true)
+  // a gap up above the whole first body is the opposite of a star
+  assert.equal(has([...down(6), a, bar(99.5, 100, 99.3, 99.8), third], 'morningStar'), false)
+  // evening star mirrored
+  const g = bar(101, 105.2, 100.8, 105)
+  const fall = bar(104.3, 104.4, 101.8, 102)
+  assert.equal(has([...up(6), g, bar(104.1, 104.5, 104, 104.4), fall], 'eveningStar'), false)
+  assert.equal(has([...up(6), g, bar(104.4, 104.8, 104.3, 104.7), fall], 'eveningStar'), true)
+  // a gap down far below the first body (MSFT 25.10.2022) is no star
+  assert.equal(has([...up(6), g, bar(96.2, 96.6, 96, 96.4), bar(96.3, 96.5, 95, 95.2)], 'eveningStar'), false)
+})
+
 test('evening star after a rise only', () => {
   const three = [bar(101, 105.2, 100.8, 105), bar(105.2, 106, 104.8, 105.5), bar(105, 105.1, 101.8, 102)]
   assert.equal(has([...up(6), ...three], 'eveningStar'), true)
