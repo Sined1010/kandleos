@@ -41,6 +41,10 @@ import {
 import { bafinDeals, setCsvLoader } from '../data/events/bafin'
 import { symbolEvents } from '../data/events/symbolEvents'
 
+// The installed app takes no remote control: Chromium opens a DevTools port for these switches, and the Electron
+// fuses stop only --inspect. Exiting here, before ready, never opens it (tried). The source checkout keeps them for tests.
+if (app.isPackaged && ['remote-debugging-port', 'remote-debugging-pipe'].some((s) => app.commandLine.hasSwitch(s))) app.exit(1)
+
 useAlpacaKeyStore(alpacaKeysFromDisk, saveAlpacaKeysToDisk)
 
 // Pin the data folder: the installed app is named "KandleOS", the source checkout "kandleos", and on Linux
