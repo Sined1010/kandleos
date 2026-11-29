@@ -20,7 +20,7 @@ public final class AlarmStore {
     private static final Object LOCK = new Object();
     private final SharedPreferences prefs;
     // Line tables in a file of their own: SharedPreferences rewrites a whole file on every commit, and record() commits
-    // the armed list on every pass (every 15 s in instant mode).
+    // the armed list whenever a pass saw a newer bar (up to every 15 s in instant mode).
     private final SharedPreferences knotPrefs;
 
     public AlarmStore(Context c) {
@@ -41,8 +41,8 @@ public final class AlarmStore {
 
     /**
      * From the app; alarms that already fired here but were not collected yet stay out, so none fires twice. A line
-     * alarm's table ("knots", up to a year of points) goes to its own entry: record() rewrites the armed list on every
-     * pass, every 15 s in instant mode.
+     * alarm's table ("knots", up to a year of points) goes to its own entry: record() rewrites the armed list whenever a
+     * pass saw a newer bar, up to every 15 s in instant mode.
      */
     public void setArmed(JSONArray list, boolean instant) {
         synchronized (LOCK) {
@@ -128,6 +128,8 @@ public final class AlarmStore {
                 JSONArray armed = new JSONArray(prefs.getString("armed", "[]"));
                 JSONArray next = new JSONArray();
                 boolean found = false;
+                // Nothing new (no fresh bar since the last pass): no write, instant mode passes every 15 s.
+                boolean changed = fired;
                 for (int i = 0; i < armed.length(); i++) {
                     JSONObject a = armed.getJSONObject(i);
                     if (!a.getString("id").equals(id)) next.put(a);
@@ -135,11 +137,19 @@ public final class AlarmStore {
                         // Armed again or moved while the pass ran: the old round's bars say nothing about the new one.
                         if (!sameRound(a.optLong("createdAt", 0), checked.optLong("createdAt", 0))) return false;
                         found = true;
-                        if (entryAt >= 0 && !a.has("entryAt")) a.put("entryAt", entryAt);
-                        if (!fired) next.put(a.put("checkedUntil", Math.max(a.optLong("checkedUntil"), checkedUntil)));
+                        if (entryAt >= 0 && !a.has("entryAt")) {
+                            a.put("entryAt", entryAt);
+                            changed = true;
+                        }
+                        if (!fired) {
+                            long was = a.optLong("checkedUntil");
+                            if (checkedUntil > was) changed = true;
+                            next.put(a.put("checkedUntil", Math.max(was, checkedUntil)));
+                        }
                     }
                 }
                 if (!found) return false;
+                if (!changed) return true;
                 SharedPreferences.Editor e = prefs.edit().putString("armed", next.toString());
                 if (fired) {
                     JSONArray t = new JSONArray(prefs.getString("triggered", "[]"));
