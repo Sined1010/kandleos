@@ -163,10 +163,17 @@ test('local server addresses: host and port, optionally /v1, nothing else', () =
 })
 
 test('bridgeLlm sends LM Studio as the generic OpenAI-compatible endpoint, with a default address', () => {
-  assert.deepEqual(bridgeLlm('lmstudio', { lmstudioUrl: 'http://localhost:4321/v1' }), { provider: 'openai_compatible', env: { TRADINGAGENTS_LLM_BACKEND_URL: 'http://localhost:4321/v1' } })
-  assert.deepEqual(bridgeLlm('lmstudio', {}), { provider: 'openai_compatible', env: { TRADINGAGENTS_LLM_BACKEND_URL: 'http://localhost:1234/v1' } })
-  assert.deepEqual(bridgeLlm('ollama', { ollamaUrl: 'http://localhost:11434/' }), { provider: 'ollama', env: { OLLAMA_BASE_URL: 'http://localhost:11434/v1' } })
-  assert.deepEqual(bridgeLlm('anthropic', { lmstudioUrl: 'http://x:1' }), { provider: 'anthropic', env: {} })
+  const lm = bridgeLlm('lmstudio', { lmstudioUrl: 'http://localhost:4321/v1' })
+  assert.equal(lm.provider, 'openai_compatible')
+  assert.equal(lm.env.TRADINGAGENTS_LLM_BACKEND_URL, 'http://localhost:4321/v1')
+  assert.equal(bridgeLlm('lmstudio', {}).env.TRADINGAGENTS_LLM_BACKEND_URL, 'http://localhost:1234/v1')
+  const ollama = bridgeLlm('ollama', { ollamaUrl: 'http://localhost:11434/' })
+  assert.equal(ollama.provider, 'ollama')
+  assert.equal(ollama.env.OLLAMA_BASE_URL, 'http://localhost:11434/v1')
+  assert.equal(bridgeLlm('ollama', {}).env.OLLAMA_BASE_URL, undefined)
+  const cloud = bridgeLlm('anthropic', { lmstudioUrl: 'http://x:1' })
+  assert.equal(cloud.provider, 'anthropic')
+  assert.ok(Object.values(cloud.env).every((v) => v === ''), 'a cloud run sets no address')
 })
 
 test('modelNames reads both list formats and drops anything else', () => {
@@ -193,4 +200,23 @@ test('LM Studio model suggestions leave out embedding models, which cannot run a
 
 test('serverUrlFor leaves an emptied Ollama field out too, so TradingAgents takes its own default', () => {
   assert.deepEqual(serverUrlFor({ provider: 'ollama', ollamaUrl: '' }), {})
+})
+
+test('bridgeLlm blanks TradingAgents routing from the user environment or a .env, so no run goes elsewhere', () => {
+  const routing = [
+    'TRADINGAGENTS_LLM_PROVIDER',
+    'TRADINGAGENTS_DEEP_THINK_LLM',
+    'TRADINGAGENTS_QUICK_THINK_LLM',
+    'TRADINGAGENTS_DEEP_THINK_PROVIDER',
+    'TRADINGAGENTS_QUICK_THINK_PROVIDER',
+    'TRADINGAGENTS_DEEP_THINK_BACKEND_URL',
+    'TRADINGAGENTS_QUICK_THINK_BACKEND_URL'
+  ]
+  for (const p of ['anthropic', 'ollama', 'lmstudio'] as const) {
+    const { env } = bridgeLlm(p, {})
+    for (const k of routing) assert.equal(env[k], '', `${p}: ${k}`)
+  }
+  assert.equal(bridgeLlm('anthropic', {}).env.TRADINGAGENTS_LLM_BACKEND_URL, '')
+  assert.equal(bridgeLlm('ollama', { ollamaUrl: 'http://localhost:11434' }).env.TRADINGAGENTS_LLM_BACKEND_URL, '')
+  assert.equal(bridgeLlm('lmstudio', {}).env.TRADINGAGENTS_LLM_BACKEND_URL, 'http://localhost:1234/v1')
 })

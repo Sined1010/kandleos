@@ -145,10 +145,15 @@ export function serverUrlFor(c: { provider: ProviderId; ollamaUrl?: string; lmst
  * OpenAI-compatible endpoint, which has no address of its own: without one the default is used.
  */
 export function bridgeLlm(provider: ProviderId, urls: { ollamaUrl?: string; lmstudioUrl?: string }): { provider: string; env: Record<string, string> } {
-  if (provider === 'lmstudio')
-    return { provider: 'openai_compatible', env: { TRADINGAGENTS_LLM_BACKEND_URL: serverRoot(urls.lmstudioUrl || LMSTUDIO_URL) + '/v1' } }
-  if (provider === 'ollama' && urls.ollamaUrl) return { provider, env: { OLLAMA_BASE_URL: serverRoot(urls.ollamaUrl) + '/v1' } }
-  return { provider, env: {} }
+  // Where TradingAgents sends the data, also set per model tier, from the user's environment or a .env it finds above
+  // its folder (TradingAgents' own CLI writes one): emptied, as TradingAgents skips empty values and the .env fills only
+  // unset ones. Otherwise a run picked as "local" could go to a cloud provider, or a cloud key to a foreign address.
+  const env: Record<string, string> = {}
+  for (const k of ['LLM_PROVIDER', 'DEEP_THINK_LLM', 'QUICK_THINK_LLM', 'DEEP_THINK_PROVIDER', 'QUICK_THINK_PROVIDER', 'DEEP_THINK_BACKEND_URL', 'QUICK_THINK_BACKEND_URL', 'LLM_BACKEND_URL'])
+    env['TRADINGAGENTS_' + k] = ''
+  if (provider === 'lmstudio') return { provider: 'openai_compatible', env: { ...env, TRADINGAGENTS_LLM_BACKEND_URL: serverRoot(urls.lmstudioUrl || LMSTUDIO_URL) + '/v1' } }
+  if (provider === 'ollama' && urls.ollamaUrl) return { provider, env: { ...env, OLLAMA_BASE_URL: serverRoot(urls.ollamaUrl) + '/v1' } }
+  return { provider, env }
 }
 
 /** What the analysis tab in the forecast menu shows. */
