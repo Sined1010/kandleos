@@ -93,6 +93,8 @@ export const EN: Record<string, string> = {
     'The AI service cannot be reached (with Ollama or LM Studio: is the server running?).',
   'Das gewählte Modell gibt es beim Anbieter nicht. Bitte in „Einrichten“ ändern.':
     'The chosen model does not exist at the provider. Please change it under “Set up”.',
+  'Das Modell hat zu wenig Kontext für diese Analyse. In LM Studio bzw. Ollama die Kontextlänge erhöhen (mindestens etwa 64.000) oder ein Modell mit größerem Kontext wählen.':
+    'The model has too little context for this analysis. Raise the context length in LM Studio or Ollama (at least about 64,000) or choose a model with a larger context.',
   'Umfassende Analyse': 'Comprehensive analysis',
   'mit TradingAgents · {symbol}': 'with TradingAgents · {symbol}',
   Einrichten: 'Set up',

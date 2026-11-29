@@ -36,6 +36,8 @@ const TABS = [
 
 // The common failures in plain words; the technical message follows for details.
 const HINTS: [RegExp, string][] = [
+  // First: its token counts ("45859 tokens") could hold a 401/429/404 and match a rule below.
+  [/context[ _]?(size|length|window)|exceed_context|n_ctx|prompt is too long|token count.*exceeds/i, msg('Das Modell hat zu wenig Kontext für diese Analyse. In LM Studio bzw. Ollama die Kontextlänge erhöhen (mindestens etwa 64.000) oder ein Modell mit größerem Kontext wählen.')],
   [/authentication|401|invalid.*(api.?key|x-api-key)|incorrect api key/i, msg('Der API-Key wurde vom Anbieter abgelehnt. Bitte in „Einrichten“ prüfen.')],
   [/402|insufficient|credit|billing|quota/i, msg('Beim Anbieter fehlt Guthaben oder das Kontingent ist aufgebraucht.')],
   [/429|rate.?limit|overloaded/i, msg('Der Anbieter ist ausgelastet oder das Anfragelimit ist erreicht. Später erneut versuchen.')],
