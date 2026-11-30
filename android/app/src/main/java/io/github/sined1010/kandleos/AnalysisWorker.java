@@ -108,7 +108,8 @@ public class AnalysisWorker extends Worker {
             case "Hold": return c.getString(R.string.rating_hold);
             case "Underweight": return c.getString(R.string.rating_underweight);
             case "Sell": return c.getString(R.string.rating_sell);
-            default: return r;
+            // TradingAgents writes REVIEW (or anything else) when it found no clear verdict; as in the app.
+            default: return c.getString(R.string.rating_none);
         }
     }
 

@@ -21,6 +21,8 @@ const RATING: Record<Rating, [label: string, style: string]> = {
   Underweight: [msg('Untergewichten'), 'bg-down/25 text-down ring-1 ring-down/60'],
   Sell: [msg('Verkaufen'), 'bg-down text-white']
 }
+/** A saved run's rating as shown in lists: TradingAgents writes REVIEW (or anything else) when it found no clear verdict. */
+export const ratingLabel = (r: string): string => t(Object.hasOwn(RATING, r) ? RATING[r as Rating][0] : 'Ohne klares Urteil')
 const ACTION = { Buy: msg('Kaufen'), Hold: msg('Halten'), Sell: msg('Verkaufen') } as const
 
 const TABS = [
@@ -462,7 +464,7 @@ export default function AgentsPanel({ open, setupOpen, symbol, price, onClose, o
                 {saved.map((a) => (
                   <option key={a.id} value={a.id}>
                     {new Date(a.createdAt).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' })} ·{' '}
-                    {t(providerById(a.provider).label)} · {Object.hasOwn(RATING, a.rating) ? t(RATING[a.rating as Rating][0]) : a.rating}
+                    {t(providerById(a.provider).label)} · {ratingLabel(a.rating)}
                   </option>
                 ))}
               </select>

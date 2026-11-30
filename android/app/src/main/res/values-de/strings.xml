@@ -18,4 +18,5 @@
     <string name="rating_hold">Halten</string>
     <string name="rating_underweight">Untergewichten</string>
     <string name="rating_sell">Verkaufen</string>
+    <string name="rating_none">Ohne klares Urteil</string>
 </resources>

@@ -5,7 +5,7 @@ import { locale, t } from '../../../shared/i18n'
 import { usePcStatus } from '../lib/pcStatus'
 import { IS_MOBILE } from '../lib/platform'
 import { useStore } from '../store/useStore'
-import { PC_SETUP, useRun } from './AgentsPanel'
+import { PC_SETUP, ratingLabel, useRun } from './AgentsPanel'
 
 type Status = Awaited<ReturnType<typeof window.api.agents.status>>
 type Saved = Awaited<ReturnType<typeof window.api.agents.results>>
@@ -78,7 +78,7 @@ export default function AnalysisTab({ symbol, onOpenAnalysis, onSetup, onClose }
         ? t('Letzte Analyse zu {symbol}: {date} · {rating}', {
             symbol,
             date: new Date(last.createdAt).toLocaleDateString(locale()),
-            rating: last.rating
+            rating: ratingLabel(last.rating)
           })
         : t('Noch keine Analyse zu {symbol}', { symbol })}
     </p>
