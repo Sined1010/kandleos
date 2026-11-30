@@ -55,4 +55,5 @@ test('privacy: no spell checker on the desktop, in the window and the session (i
   const main = read('src/main/index.ts')
   assert.match(main, /spellcheck:\s*false/)
   assert.match(main, /session\.defaultSession\.setSpellCheckerEnabled\(false\)/)
+  assert.match(main, /session\.defaultSession\.setSpellCheckerLanguages\(\[\]\)/)
 })

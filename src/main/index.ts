@@ -359,6 +359,8 @@ else {
   app.whenReady().then(() => {
     // The spell checker's dictionaries belong to the session, not the window: off here too (see webPreferences).
     session.defaultSession.setSpellCheckerEnabled(false)
+    // Turning it off alone still let Linux fetch a dictionary from Google at start; with no language there is none to fetch.
+    session.defaultSession.setSpellCheckerLanguages([])
     // KandleOS needs no camera, microphone, location, notifications etc.; refuse every such request.
     // The one exception is fullscreen, for the chart's fullscreen mode.
     session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(permission === 'fullscreen'))
