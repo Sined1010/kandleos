@@ -1,0 +1,9 @@
+- AI menu with a second tab for the full analysis
+- LM Studio as a local AI provider (update the phone too)
+- Phone shows price errors in the header
+- Sync message says which side to update
+- Fewer requests to Yahoo, pause after "too many requests"
+- Background alarms: no hit from an earlier arming
+- Frozen crypto prices after sleep fixed
+- Morning/Evening Star no longer found on stock price gaps
+- Clear hint when a local AI model's context is too small
