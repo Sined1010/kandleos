@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, net, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, net, session, shell } from 'electron'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,7 +27,8 @@ import { quietConsole } from './quietConsole'
 import { alpacaHasKeys, setAlpacaKeys, useAlpacaKeyStore } from '../data/alpaca'
 import { alpacaKeysFromDisk, finnhubKey, saveAlpacaKeysToDisk, saveFinnhubKey } from './keys'
 import { addFirewallRule, hasFirewallRule, otherFirewalls } from './firewall'
-import { cancelPairing, configureLink, linkStatus, removeDevice, resumeLink, setLinkEnabled, setVpnHost, startPairing } from './link'
+import { cancelPairing, configureLink, isCurrentPairing, linkStatus, removeDevice, resumeLink, setLinkEnabled, setVpnHost, startPairing } from './link'
+import { decodePairing } from '../shared/link'
 import { hiddenStart, keepRunning, notify, setAutostart, showWindow, syncTray } from './tray'
 import {
   companyInfo,
@@ -136,7 +137,18 @@ ipcMain.handle('link:set-enabled', async (_e, on) => {
   return status
 })
 ipcMain.handle('link:start-pairing', () => startPairing())
-ipcMain.handle('link:cancel-pairing', (_e, code) => cancelPairing(code))
+ipcMain.handle('link:copy-pairing', async (_e, code) => {
+  if (isCurrentPairing(code)) await clipboard.writeText(code)
+})
+ipcMain.handle('link:cancel-pairing', async (_e, code) => {
+  cancelPairing(code)
+  // A copied code holds the pairing secret; once the wizard closes it should not stay on the clipboard (any code).
+  try {
+    if (decodePairing(await clipboard.readText())) clipboard.clear()
+  } catch {
+    // No readable clipboard (e.g. some Linux setups): the code is dead already, it was only tidying up.
+  }
+})
 ipcMain.handle('link:remove', (_e, id) => removeDevice(id))
 ipcMain.handle('link:set-vpn-host', (_e, host) => setVpnHost(host))
 ipcMain.handle('link:firewall', () => hasFirewallRule())

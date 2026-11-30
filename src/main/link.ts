@@ -217,8 +217,12 @@ export function startPairing(): string {
 
 /** The wizard closed: its code stops working at once, not after 5 minutes. Only that code, never a newer one. */
 export function cancelPairing(code: unknown): void {
-  if (pairing && typeof code === 'string' && decodePairing(code)?.key === pairing.key) pairing = null
+  if (isCurrentPairing(code)) pairing = null
 }
+
+/** The code the wizard shows right now: the only one "Copy code" puts on the clipboard. */
+export const isCurrentPairing = (code: unknown): code is string =>
+  !!pairing && typeof code === 'string' && decodePairing(code)?.key === pairing.key
 
 const KEEP_REMOVED = 20
 export async function removeDevice(id: unknown): Promise<LinkStatus> {

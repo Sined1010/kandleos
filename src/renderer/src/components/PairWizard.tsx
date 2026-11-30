@@ -35,6 +35,8 @@ export default function PairWizard({ onClose, onStatus }: { onClose: () => void;
   const [now, setNow] = useState(Date.now())
   const [until, setUntil] = useState<number | null>(null)
   const [others, setOthers] = useState<string[] | null>(null)
+  // The code last copied: a new code shows "Copy code" again.
+  const [copied, setCopied] = useState<string | null>(null)
   const firstButton = useRef<HTMLButtonElement>(null)
   const shown = useRef<string | null>(null)
 
@@ -151,7 +153,21 @@ export default function PairWizard({ onClose, onStatus }: { onClose: () => void;
               {t('Scanne den Code in der KandleOS-App am Handy: Menü ⋮ → Mit PC koppeln.')}
             </p>
             {left > 0 ? (
-              <p className="text-center text-xs text-muted">{t('Gültig noch {s} s.', { s: String(left) })}</p>
+              <>
+                <p className="text-center text-xs text-muted">{t('Gültig noch {s} s.', { s: String(left) })}</p>
+                <p className="mt-2 text-center text-xs text-muted">
+                  {t('Kamera geht nicht?')}{' '}
+                  <button
+                    type="button"
+                    className="text-accent underline-offset-2 hover:underline"
+                    // A clipboard that refuses keeps the QR step: the code still works for the camera, no "copied" shows.
+                    onClick={() => void window.api.link.copyPairing(step.code).then(() => setCopied(step.code), () => {})}
+                  >
+                    {copied === step.code ? t('Code kopiert ✓') : t('Code kopieren')}
+                  </button>{' '}
+                  {t('und in der App einfügen.')}
+                </p>
+              </>
             ) : (
               <div className="mt-2 text-center">
                 <button ref={firstButton} type="button" className={secondary} onClick={() => void showCode().catch(fail)}>
