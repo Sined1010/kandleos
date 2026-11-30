@@ -23,6 +23,7 @@ import { isBusy, readOrSetAside, writeFileAtomic } from './atomicFile'
 import { applyBackup, exportBackup, pickBackup } from './backup'
 import { forecast, loadModel, modelReady } from './forecast'
 import { createRemoteOps } from './remoteOps'
+import { quietConsole } from './quietConsole'
 import { alpacaHasKeys, setAlpacaKeys, useAlpacaKeyStore } from '../data/alpaca'
 import { alpacaKeysFromDisk, finnhubKey, saveAlpacaKeysToDisk, saveFinnhubKey } from './keys'
 import { addFirewallRule, hasFirewallRule, otherFirewalls } from './firewall'
@@ -45,6 +46,7 @@ import { symbolEvents } from '../data/events/symbolEvents'
 // fuses stop only --inspect. Exiting here, before ready, never opens it (tried). The source checkout keeps them for tests.
 if (app.isPackaged && ['remote-debugging-port', 'remote-debugging-pipe'].some((s) => app.commandLine.hasSwitch(s))) app.exit(1)
 
+quietConsole()
 useAlpacaKeyStore(alpacaKeysFromDisk, saveAlpacaKeysToDisk)
 
 // Pin the data folder: the installed app is named "KandleOS", the source checkout "kandleos", and on Linux
