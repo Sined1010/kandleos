@@ -81,6 +81,10 @@ linux:
   category: Office
   syncDesktopName: true # window <-> launcher icon association (WM_CLASS / Wayland app_id)
   synopsis: Technical chart analysis
+  # Comment comes from package.json's description; German menus get this one (install.sh sets its own entries).
+  desktop:
+    entry:
+      Comment[de]: Lokale Chartanalyse mit KI-Prognose auf dem Gerät
   artifactName: KandleOS-${version}-${arch}.${ext}
 appImage:
   # No --no-sandbox in the menu entry: AppRun itself adds it only where user namespaces are blocked.
