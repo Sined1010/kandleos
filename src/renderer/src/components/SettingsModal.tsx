@@ -25,8 +25,7 @@ function InstantAlarms() {
       <span>
         <span className="text-slate-200">{t('Sofort-Alarme')}</span>
         {' – '}
-        {t('Kurs-Alarme alle 15 Sekunden prüfen statt etwa alle 15 Minuten. Solange Alarme aktiv sind, zeigt Android dafür einen Dauer-Hinweis; das kostet mehr Akku. Bei ausgeschaltetem Bildschirm kann Android die Prüfung verzögern.')}{' '}
-        {t('Nach einem Neustart des Handys laufen sie erst wieder, wenn KandleOS einmal geöffnet wurde; bis dahin prüft Android etwa alle 15 Minuten.')}
+        {t('Kurs-Alarme alle 15 Sekunden statt etwa alle 15 Minuten prüfen. Kostet mehr Akku; Android zeigt dafür einen Dauer-Hinweis.')}
       </span>
     </label>
   )

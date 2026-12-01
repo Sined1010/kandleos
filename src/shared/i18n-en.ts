@@ -1032,7 +1032,7 @@ export const EN: Record<string, string> = {
   '{n} Wert': '{n} symbol',
   KI: 'AI',
   'Sofort-Alarme': 'Instant alarms',
-  'Kurs-Alarme alle 15 Sekunden prüfen statt etwa alle 15 Minuten. Solange Alarme aktiv sind, zeigt Android dafür einen Dauer-Hinweis; das kostet mehr Akku. Bei ausgeschaltetem Bildschirm kann Android die Prüfung verzögern.': 'Check price alarms every 15 seconds instead of about every 15 minutes. While alarms are armed, Android shows a permanent notification for it; this uses more battery. With the screen off, Android may delay the checks.',
+  'Kurs-Alarme alle 15 Sekunden statt etwa alle 15 Minuten prüfen. Kostet mehr Akku; Android zeigt dafür einen Dauer-Hinweis.': 'Check price alarms every 15 seconds instead of about every 15 minutes. Uses more battery; Android shows a permanent notification for it.',
   'Gespeicherter Stand, keine neuen Kurse: {error}': 'Stored data, no new prices: {error}',
   'Die Sicherung wäre größer als 50 MB (zu viele gespeicherte Analysen).': 'The backup would be larger than 50 MB (too many saved analyses).',
   'Alle löschen': 'Delete all',
@@ -1284,8 +1284,6 @@ export const EN: Record<string, string> = {
     'Another program is holding the file. Changes are not saved in this session; please restart KandleOS.',
   'Gespeicherte Daten stammen von einer neueren Version': 'Saved data comes from a newer version',
   'Bitte KandleOS aktualisieren. Änderungen werden in dieser Sitzung nicht gespeichert.': 'Please update KandleOS. Changes are not saved in this session.',
-  'Nach einem Neustart des Handys laufen sie erst wieder, wenn KandleOS einmal geöffnet wurde; bis dahin prüft Android etwa alle 15 Minuten.':
-    'After the phone restarts they only run again once KandleOS has been opened; until then Android checks about every 15 minutes.',
   'Teilen hat nicht geklappt: {error}': 'Sharing did not work: {error}',
   'Chronos-2 · statistische Prognose aus dem Kursverlauf, lokal berechnet. Keine Anlageberatung.': 'Chronos-2 · statistical forecast from the price history, computed locally. Not investment advice.',
   Analyse: 'Analysis',
