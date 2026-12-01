@@ -29,30 +29,30 @@ https://github.com/user-attachments/assets/08937b61-0954-4af9-a7fc-89ec120ba1f5
 - **An AI forecast that tells you how good it is:** instead of a single target price you get uncertainty ranges,
   a backtest on past data and a comparison against simply assuming "the price stays the same". If that simple
   guess would have been closer, KandleOS says so
-- **Organize your watchlist your way:** as many folders as you like, as a list or as folder tiles, with drag & drop, your own names and sorting by daily change
+- **Watchlist folders:** as many as you like, shown as a list or as tiles, with drag & drop, your own names and sorting by daily change
 - **See what insiders do:** board members' buys and sells (BaFin, Finnhub) right at their candle, and for BTC and ETH how many coins move onto and off exchanges each day, off until you switch them on
-- **Free and open source** (GPL-3.0), no subscription, no ads, no paid tier
+- **Free and open source (GPL-3.0):** without ads or paid features
 
 ## Features
 
-- **Charts** with volume, live prices and candle sizes from 1 minute to 12 months, plus pre- and post-market prices and candles.
-  Older candles load automatically as you scroll back (up to 10,000), and for US stocks a price line shows the pre-/post-market price.
+- **Charts:** volume, live prices and candle sizes from 1 minute to 12 months, plus pre- and post-market candles, with a price line
+  for the current pre-/post-market price on US stocks. Older candles load automatically as you scroll back (up to 10,000).
   2h and 4h stock candles follow the exchange's session (e.g. 9:30 and 13:30 in New York), also across daylight saving changes.
   Switching back to a chart you opened before shows it at once while fresh prices load
 - **Indicators:** SMA, EMA, triple EMA, Bollinger Bands, Squeeze, VWAP, Volume Profile (with POC and value area), Supertrend, RSI, MACD, Stochastic, ATR, ADX, with a legend in the chart showing their values.
   The "Volatility breakout" setup switches on Bollinger Bands, Squeeze, Supertrend, ADX and ATR with one click and explains how to read them
-- **Candlestick patterns** (off by default): eleven textbook patterns such as hammer, engulfing and morning star on the last
-  finished candles, each with an honest look back at how often the price then moved the suggested way for this symbol,
+- **Candlestick patterns (off by default):** eleven textbook patterns such as hammer, engulfing and morning star on the last
+  finished candles, each with a count of how often the price then moved the suggested way for this symbol,
   compared with the same situations without the pattern
 - **Drawing tools:** trend line, ray, horizontal/vertical line, channel, rectangle, anchored VWAP, text, Fibonacci retracement, extension, fan and time zones, Elliott waves (impulse, correction, triangle, W-X-Y, W-X-Y-X-Z), sine wave, measure, long and short position (entry, target and stop with risk/reward). Each drawing can get its own color, text comes in five sizes, and a magnet snaps points to the candles' high, low, open or close
 - **Alarms at your drawings:** a trend line, ray, horizontal line, channel, rectangle or Fibonacci level can carry an alarm
   that fires once when the price touches it. Long/short positions watch target and stop as a pair, waiting for the entry first if needed
 - **Saved charts:** save a symbol with its candle size and drawings under a name and load it again later, grouped by symbol and searchable
-- **Watchlist** with folders, a list or folder view with tiles, drag & drop, "Move to …", renaming, market status and a right-click menu.
+- **Watchlist:** folders, a list or folder view with tiles, drag & drop, "Move to …", renaming, market status and a right-click menu.
   The daily change shows as a colored pill, ⏰ marks symbols with an active alarm, each folder shows its average change,
   and you can sort by your own order, strongest, weakest or name (per device, your saved order stays untouched)
-- **Up to 3 chart tabs**, full-screen mode (drawing works there too), symbol search by name, ticker, ISIN or WKN with filters for stocks, ETFs and crypto, company info with ISIN and WKN
-- **AI forecast ([Chronos-2](https://huggingface.co/amazon/chronos-2)):** runs locally via ONNX, no cloud. Shows a 50/80/90 % fan or forecast candles instead of a single target price, a plain-language summary (direction, range, probability of a higher price) and a backtest so you can see how accurate past forecasts were
+- **Tabs and search:** up to 3 chart tabs, full-screen mode (drawing works there too), symbol search by name, ticker, ISIN or WKN with filters for stocks, ETFs and crypto, company info with ISIN and WKN
+- **AI forecast ([Chronos-2](https://huggingface.co/amazon/chronos-2)):** runs locally on your CPU via ONNX. Shows a 50/80/90 % fan or forecast candles, a plain-language summary (direction, range, probability of a higher price) and a backtest so you can see how accurate past forecasts were
 - **Forecast quality:** up to 30 backtests per forecast (older candles are loaded for them) show how often the price stayed inside
   the 90 % range and whether "higher price" calls were right. A local forecast archive settles your own forecasts once their time
   has passed and keeps a running track record per symbol and candle size
@@ -64,11 +64,11 @@ https://github.com/user-attachments/assets/08937b61-0954-4af9-a7fc-89ec120ba1f5
 - **Exchange flows for BTC and ETH:** how many coins moved onto and off exchanges each day (estimates by Coin Metrics),
   as bars below the chart with the exchanges' holdings as an optional line, and the unusual days (largest in 90 days) in the
   Events tab. Coins moving onto an exchange are not sales; the numbers arrive a day later
-- **Back up your data:** export watchlist, drawings, saved charts and settings to one file, API keys only password-encrypted
+- **Back up your data:** export watchlist, drawings, saved charts, settings, saved analyses and the forecast archive to one file. API keys go in only if you choose, encrypted with a password
 - **Android app** with price alarms (in the app, in the background every 15 minutes, or as instant alarms every 15 seconds)
 - **Pair your phone with your PC:** watchlist, drawings, saved charts and alarms stay in sync, alarms also show up on the PC,
   and the phone gets the AI forecast, its quality check and the TradingAgents analysis computed by your PC. Directly over
-  your home network or VPN, end-to-end encrypted, no cloud
+  your home network or VPN, end-to-end encrypted, with no server in between
 - English and German interface
 
 ## Download and installation
@@ -99,8 +99,8 @@ runs without the sandbox and shows a warning.
 
 To update: close KandleOS, then choose **KandleOS aktualisieren** in the app menu or run
 `bash ~/.local/share/kandleos-app/install.sh --update`. It downloads the latest tar.gz from the GitHub releases,
-checks it against `SHA256SUMS.txt` and installs it; your data stays. This works from the first version that
-includes it; older installations update once by hand as above.
+checks it against `SHA256SUMS.txt` and installs it; your data stays. This works from version 0.9.0 on;
+older installations update once by hand as above.
 
 To uninstall: `bash ~/.local/share/kandleos-app/install.sh --uninstall` (your data in `~/.config/kandleos` is kept).
 
@@ -122,10 +122,10 @@ TradingAgents analysis on the phone (your PC computes them, so it needs to be on
    firewall rule (`KandleOS-Handy-Kopplung`: only KandleOS, only TCP port 47321, only from your local network).
 2. On the phone: scan the QR code in the KandleOS app (**⋮ → Pair with PC**).
 
-Phone and PC must be in the same Wi-Fi, or connected through a VPN (set the PC's VPN address under **Advanced**).
+Phone and PC must be on the same Wi-Fi, or connected through a VPN (set the PC's VPN address under **Advanced**).
 While pairing is on, closing the PC window keeps KandleOS running in the system tray, so sync and alarms go on.
 Keep the PC and the phone on the same KandleOS version: if one of them stores data the other cannot read yet, sync
-pauses and the phone asks you to update both, instead of losing drawings or alarms.
+pauses and the phone asks you to update both, so no drawings or alarms get lost.
 
 ## Data sources
 
@@ -157,7 +157,9 @@ otherwise in a file readable only by you).
 - **TradingAgents analysis (optional):** when you set it up, KandleOS downloads Python (via
   [uv](https://github.com/astral-sh/uv)) and TradingAgents into its own data folder, with all dependencies pinned
   by hash. Each analysis sends the symbol and the collected market and news data to the AI provider you choose,
-  unless you use Ollama or LM Studio locally.
+  unless you use Ollama or LM Studio locally. TradingAgents fetches its own data from Yahoo Finance, SEC EDGAR,
+  Reddit, StockTwits, Polymarket and, with your own key, FRED, among others; this does not depend on the stock
+  source you chose for the charts.
 
 ## Privacy
 
