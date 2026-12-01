@@ -69,3 +69,12 @@ test('readOrSetAside tries again when another program holds the file for a momen
   assert.equal(readOrSetAside('x.json', 5, read), '{"v":1}')
   assert.equal(tries, 3)
 })
+
+test('a write that fails leaves no temp file behind (backup next to the user file: unencrypted data)', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'kandleos-atomic-'))
+  // A folder with something in it cannot be renamed over: the rename fails for good.
+  const file = join(dir, 'Sicherung.json')
+  await mkdir(join(file, 'inside'), { recursive: true })
+  await assert.rejects(writeFileAtomic(file, 'data'))
+  assert.deepEqual(await readdir(dir), ['Sicherung.json'])
+})

@@ -1,7 +1,8 @@
 // Export and import of the user's data (Settings → Back up data). The window never picks a path or sees a key:
 // main shows the file dialogs, reads the keys itself and only reports a summary back.
 import { app, BrowserWindow, dialog, type WebContents } from 'electron'
-import { readFile, stat, writeFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
+import { writeFileAtomic } from './atomicFile'
 import { allAnalyses, readKeys, saveAnalysis, writeKeys } from './agents'
 import { alpacaKeys, saveAlpacaKeys } from '../data/alpaca'
 import { archive } from './archive'
@@ -54,7 +55,8 @@ export async function exportBackup(wc: WebContents, store: string | null, opts: 
     filters: FILTERS
   })
   if (canceled || !filePath) return null
-  await writeFile(filePath, json, 'utf8')
+  // Over an older backup: a crash or a full disk midway must leave that one whole, not two broken files.
+  await writeFileAtomic(filePath, json)
   return filePath
 }
 

@@ -1,5 +1,5 @@
 import { readFileSync, renameSync } from 'node:fs'
-import { rename, writeFile } from 'node:fs/promises'
+import { rename, rm, writeFile } from 'node:fs/promises'
 
 // Writes of the same file run one after another: two renames onto one target at once fail on Windows (EPERM).
 const queues = new Map<string, Promise<unknown>>()
@@ -22,8 +22,14 @@ async function renameRetry(from: string, to: string): Promise<void> {
 /** Write to a temp file, then rename over the target: a crash leaves the old or the new file, never none or half. */
 export function writeFileAtomic(path: string, data: string | Uint8Array, mode = 0o600): Promise<void> {
   const run = (queues.get(path) ?? Promise.resolve()).then(async () => {
-    await writeFile(path + '.tmp', data, { mode })
-    await renameRetry(path + '.tmp', path)
+    try {
+      await writeFile(path + '.tmp', data, { mode })
+      await renameRetry(path + '.tmp', path)
+    } catch (e) {
+      // A half-written (disk full) or unrenamed temp file must not stay behind: next to a backup it is unencrypted.
+      await rm(path + '.tmp', { force: true, maxRetries: 3 }).catch(() => {})
+      throw e
+    }
   })
   const done = run.catch(() => {})
   queues.set(path, done)
