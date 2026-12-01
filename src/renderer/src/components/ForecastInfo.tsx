@@ -182,12 +182,12 @@ export function ForecastSummary({ result, intraday, showCheck, symbol, timeframe
           <div className="mt-1 text-muted">
             <span className="text-slate-300">{t('Bilanz deiner Prognosen:')}</span>{' '}
             {row
-              ? t('{n} abgerechnet, {k} unabhängig · im 80 %-Bereich {p}', {
+              ? t('{n} ausgewertet, {k} unabhängig · im 80 %-Bereich {p}', {
                   n: row.settled,
                   k: row.independent,
                   p: pct(row.sum.shown.in80 / row.settled, 0)
                 })
-              : t('noch keine abgerechnet')}
+              : t('noch keine ausgewertet')}
           </div>
           <button
             onClick={onDetails}
@@ -233,8 +233,8 @@ export function ForecastCheck({ check, total, scale }: {
     return (
       <div className="mt-1 animate-pulse text-muted">
         <span className="text-slate-300">{t('Rückblick:')}</span>{' '}
-        {total ? t('prüfe {n} frühere Prognosen …', { n: total }) : t('lade Historie für die Prüfung …')}
-        {useStore.getState().forecastRun.calibrate && <span className="text-amber-200"> · {t('Bänder werden kalibriert …')}</span>}
+        {total ? t('prüfe {n} frühere Prognosen …', { n: total }) : t('lade Historie für den Rückblick …')}
+        {useStore.getState().forecastRun.calibrate && <span className="text-amber-200"> · {t('Bereiche werden angepasst …')}</span>}
       </div>
     )
   if (!check)
@@ -248,16 +248,16 @@ export function ForecastCheck({ check, total, scale }: {
     '\n' +
     t('Ø Abweichung: mittlerer Abstand des Medians zum echten Schlusskurs.') +
     '\n' +
-    t('Im 80 %-Bereich: Anteil echter Kurse innerhalb des 80 %-Fächers – gut kalibriert sind etwa 80 % (im 50 %-Bereich: {in50}, ideal etwa 50 %).', { in50: pct(check.inside50, 0) }) +
+    t('Im 80 %-Bereich: Anteil echter Kurse innerhalb des 80 %-Bereichs; gut sind etwa 80 % (im 50 %-Bereich: {in50}, ideal etwa 50 %).', { in50: pct(check.inside50, 0) }) +
     '\n' +
     t('Richtung: ob der Median am Ende richtig über oder unter dem Startkurs lag.') +
     '\n' +
-    t('Gegenüber „unverändert“: Backtest mit festem Kurs, also der einfachsten Schätzung, dass der Kurs ab dem früheren Zeitpunkt gleich bleibt. Orange: Diese Schätzung lag näher, die KI-Prognose hat bei diesem Chart also womöglich nichts gebracht.') +
+    t('Gegenüber „unverändert“: Rückblick mit festem Kurs, also der einfachsten Schätzung, dass der Kurs ab dem früheren Zeitpunkt gleich bleibt. Orange: Diese Schätzung lag näher, die KI-Prognose hat bei diesem Chart also womöglich nichts gebracht.') +
     '\n' +
     t('Vergangene Treffsicherheit ist keine Garantie für die Zukunft.') +
     (scale === null
       ? ''
-      : '\n' + t('Bänder kalibriert: Die Unsicherheitsbereiche sind um den Faktor {f} gestreckt (über 1) oder gestaucht (unter 1), damit im Rückblick 80 % der echten Kurse im 80 %-Bereich lagen. Die Werte oben gelten für das unkalibrierte Modell.', { f: scale.toLocaleString(locale(), { maximumFractionDigits: 2 }) }))
+      : '\n' + t('Bereiche angepasst: Die Unsicherheitsbereiche sind um den Faktor {f} gestreckt (über 1) oder gestaucht (unter 1), damit im Rückblick 80 % der echten Kurse im 80 %-Bereich lagen. Die Werte oben gelten für das Modell ohne Anpassung.', { f: scale.toLocaleString(locale(), { maximumFractionDigits: 2 }) }))
   return (
     <div className="pointer-events-auto mt-1 w-fit text-muted" title={title}>
       <span className="text-slate-300">{t('Rückblick:')}</span>{' '}
@@ -272,7 +272,7 @@ export function ForecastCheck({ check, total, scale }: {
         <NaiveComparison skill={1 - check.error / check.naiveError} />
       )}
       {scale !== null && (
-        <span className="text-amber-200"> · {t('Bänder ×{f} kalibriert', { f: scale.toLocaleString(locale(), { maximumFractionDigits: 2 }) })}</span>
+        <span className="text-amber-200"> · {t('Bereiche ×{f} angepasst', { f: scale.toLocaleString(locale(), { maximumFractionDigits: 2 }) })}</span>
       )}
     </div>
   )
@@ -332,7 +332,7 @@ const HELP: [string, [string, string][]][] = [
   [
     msg('Unsicherheitsbereiche'),
     [
-      [msg('50 / 80 / 90 %-Bereich'), msg('Mit dieser Wahrscheinlichkeit liegt der Kurs laut Modell im jeweiligen Band. Je weiter in der Zukunft, desto breiter der Fächer.')],
+      [msg('50 / 80 / 90 %-Bereich'), msg('Mit dieser Wahrscheinlichkeit liegt der Kurs laut Modell im jeweiligen Bereich. Je weiter in der Zukunft, desto breiter der Fächer.')],
       [msg('Werte beim Überfahren'), msg('Kasten mit Median, Bereichen und der Wahrscheinlichkeit, dass der Kurs über dem aktuellen Kurs liegt.')]
     ]
   ],
@@ -340,23 +340,23 @@ const HELP: [string, [string, string][]][] = [
     msg('Berechnung'),
     [
       [msg('Prognose-Länge'), msg('Wie viele Kerzen in die Zukunft prognostiziert werden. Je weiter, desto unsicherer. Auto nimmt bis zu 64, je nach vorhandener Historie.')],
-      [msg('Rückblick'), msg('Das Modell prognostiziert ab bis zu 30 früheren Zeitpunkten, jeder mit mindestens 512 Kerzen Vorgeschichte, und wird mit dem echten Verlauf verglichen; dafür lädt die App bei Bedarf ältere Kerzen nach. Die Prognose erscheint sofort, die Prüfung ein paar Sekunden später. Die jüngste dieser Prognosen ist grau gepunktet im Chart. Mit 3 Rückblicken schwanken die Werte allein durch Zufall um rund ±24 Prozentpunkte, mit 30 um rund ±5.')],
-      [msg('Bänder kalibrieren'), msg('Streckt oder staucht die Bereiche so, dass im Rückblick 80 % der echten Kurse im 80 %-Bereich lagen. Der Median bleibt gleich.')],
-      [msg('Automatisch aktualisieren'), msg('Rechnet die Prognose neu, sobald eine neue Kerze beginnt. Die Prüfung von vorher bleibt dabei stehen.')],
-      [msg('Prognosen archivieren'), msg('Jede angezeigte Prognose wird lokal gespeichert (höchstens eine je Kerze) und nach Ablauf ihres Zeitraums mit dem echten Kurs verglichen. Daraus entsteht die Bilanz – eine Prüfung, die nicht auf Rückrechnung beruht.')]
+      [msg('Rückblick'), msg('Das Modell prognostiziert ab bis zu 30 früheren Zeitpunkten, jeder mit mindestens 512 Kerzen Vorgeschichte, und wird mit dem echten Verlauf verglichen; dafür lädt die App bei Bedarf ältere Kerzen nach. Die Prognose erscheint sofort, der Rückblick ein paar Sekunden später. Die jüngste dieser Prognosen ist grau gepunktet im Chart. Mit 3 Rückblicken schwanken die Werte allein durch Zufall um rund ±24 Prozentpunkte, mit 30 um rund ±5.')],
+      [msg('Bereiche anpassen'), msg('Streckt oder staucht die Bereiche so, dass im Rückblick 80 % der echten Kurse im 80 %-Bereich lagen. Der Median bleibt gleich.')],
+      [msg('Automatisch aktualisieren'), msg('Rechnet die Prognose neu, sobald eine neue Kerze beginnt. Der Rückblick von vorher bleibt dabei stehen.')],
+      [msg('Prognosen archivieren'), msg('Jede angezeigte Prognose wird lokal gespeichert (höchstens eine je Kerze) und nach Ablauf ihres Zeitraums mit dem echten Kurs verglichen. So entsteht eine Bilanz aus echten Prognosen statt aus nachgerechneten.')]
     ]
   ],
   [
     msg('Werte im Rückblick'),
     [
       [msg('Ø Abweichung'), msg('Mittlerer Abstand des Medians zum echten Schlusskurs, in Prozent des Kurses.')],
-      [msg('Im 80 %-Bereich'), msg('Anteil der echten Kurse innerhalb des 80 %-Fächers. Gut sind etwa 80 %; deutlich weniger heißt, die Bereiche sind zu schmal, deutlich mehr, sie sind zu breit.')],
+      [msg('Im 80 %-Bereich'), msg('Anteil der echten Kurse innerhalb des 80 %-Bereichs. Gut sind etwa 80 %; deutlich weniger heißt, die Bereiche sind zu schmal, deutlich mehr, sie sind zu breit.')],
       [msg('Richtung'), msg('Wie oft der Median am Ende richtig über oder unter dem Startkurs lag. Etwa die Hälfte entspricht dem Zufall.')],
-      [msg('Gegenüber „unverändert“'), msg('Backtest mit festem Kurs: Ab einem früheren Zeitpunkt wird die KI-Prognose mit der einfachsten Schätzung verglichen, dass der Kurs gleich bleibt. Beispiel: Stand der Kurs damals bei 100 €, lautet die einfache Schätzung für jede folgende Kerze 100 €. Orange: Die einfache Schätzung lag näher am echten Verlauf, die KI-Prognose hat bei diesem Chart also womöglich nichts gebracht. Ohne Farbe: Die KI lag näher, das macht sie aber noch nicht verlässlich.')],
-      [msg('Bänder ×… kalibriert'), msg('Faktor, um den die Bereiche gestreckt (über 1) oder gestaucht (unter 1) wurden. Die übrigen Rückblick-Werte gelten für das unkalibrierte Modell.')],
-      [msg('Kalibrierung geprüft'), msg('Ehrliche Prüfung der Kalibrierung: Der Faktor wird nur aus der älteren Hälfte der Rückblicke berechnet und an der jüngeren Hälfte getestet. Erst ab 10 Rückblicken.')],
+      [msg('Gegenüber „unverändert“'), msg('Rückblick mit festem Kurs: Ab einem früheren Zeitpunkt wird die KI-Prognose mit der einfachsten Schätzung verglichen, dass der Kurs gleich bleibt. Beispiel: Stand der Kurs damals bei 100 €, lautet die einfache Schätzung für jede folgende Kerze 100 €. Orange: Die einfache Schätzung lag näher am echten Verlauf, die KI-Prognose hat bei diesem Chart also womöglich nichts gebracht. Ohne Farbe: Die KI lag näher, das macht sie aber noch nicht verlässlich.')],
+      [msg('Bereiche ×… angepasst'), msg('Faktor, um den die Bereiche gestreckt (über 1) oder gestaucht (unter 1) wurden. Die übrigen Rückblick-Werte gelten für das Modell ohne Anpassung.')],
+      [msg('Anpassung geprüft'), msg('Prüfung der Anpassung: Der Faktor wird nur aus der älteren Hälfte der Rückblicke berechnet und an der jüngeren Hälfte getestet. Erst ab 10 Rückblicken.')],
       [msg('Stimmt „Chance ↑“?'), msg('Sagte die KI zum Beispiel 70 % Chance auf einen höheren Kurs, sollte der Kurs in etwa 70 % solcher Fälle auch gestiegen sein. Unter 5 Fällen steht „zu wenige“.')],
-      [msg('Bilanz / unabhängig'), msg('Abgerechnete Prognosen aus dem Archiv. Unabhängig sind die, deren Zeiträume sich nicht überschneiden – nur sie zählen als eigene Belege. Unter 10 unabhängigen ist die Bilanz ein erster Eindruck.')]
+      [msg('Bilanz / unabhängig'), msg('Ausgewertete Prognosen aus dem Archiv. Unabhängig sind die, deren Zeiträume sich nicht überschneiden – nur sie zählen als eigene Belege. Unter 10 unabhängigen ist die Bilanz ein erster Eindruck.')]
     ]
   ],
   [
@@ -578,7 +578,7 @@ export function ForecastSettings({ symbol, onClose, onOpenAnalysis, onSetup }: {
                   className="mt-0.5 accent-accent"
                 />
                 <span>
-                  <span className="text-slate-200">{t('Bänder kalibrieren')}</span>
+                  <span className="text-slate-200">{t('Bereiche anpassen')}</span>
                   <span className="block text-[11px] leading-snug text-muted">
                     {run.backtestRuns
                       ? t('Bereiche so breit machen, wie sie im Rückblick hätten sein müssen; der Median bleibt gleich. Mit 30 Rückblicken am verlässlichsten.')

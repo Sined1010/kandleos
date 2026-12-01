@@ -207,7 +207,7 @@ export default function AgentsSetup({ onClose }: { onClose: () => void }) {
         ) : (
           <div className="rounded-lg bg-bg px-3 py-2 ring-1 ring-line">
             <p className="text-xs text-muted">
-              {t('Einmalig wird eine eigene Python-Umgebung mit TradingAgents im Datenordner von KandleOS angelegt (einige hundert MB, je nach Verbindung ein paar Minuten). Am System wird nichts installiert.')}
+              {t('Einmalig wird eine eigene Python-Umgebung mit TradingAgents im Datenordner von KandleOS angelegt (rund 350 MB, je nach Verbindung ein paar Minuten). Am System wird nichts installiert.')}
             </p>
             <button
               type="button"
@@ -282,10 +282,10 @@ export default function AgentsSetup({ onClose }: { onClose: () => void }) {
                   : local === undefined
                     ? t('Prüfe Ollama …')
                     : local === null
-                      ? t('Ollama antwortet nicht. Installieren von ollama.com, starten und ein Modell laden (z. B. „ollama pull qwen3“).')
+                      ? t('Ollama antwortet nicht. Installieren von ollama.com, starten und ein Modell herunterladen (z. B. „ollama pull qwen3“).')
                       : local.length
-                        ? t('Ollama läuft, {n} Modell(e) geladen. Kostenlos und offline, aber deutlich langsamer und schwächer als Cloud-Modelle.', { n: local.length })
-                        : t('Ollama läuft, aber es ist noch kein Modell geladen („ollama pull qwen3“).')}
+                        ? t('Ollama läuft, {n} Modell(e) verfügbar. Kostenlos und offline, aber deutlich langsamer und schwächer als Cloud-Modelle.', { n: local.length })
+                        : t('Ollama läuft, aber es ist noch kein Modell installiert („ollama pull qwen3“).')}
               </p>
             </div>
           )}

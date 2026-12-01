@@ -76,7 +76,7 @@ test('waitForRun asks for its own run and stops on "Abbrechen" even with the PC 
     polls++
     throw new Error('offline')
   }
-  await assert.rejects(waitForRun(off, 7, () => {}, noSleep, () => polls >= 3), /Abgebrochen|Cancelled/)
+  await assert.rejects(waitForRun(off, 7, () => {}, noSleep, () => polls >= 3), /Abgebrochen|Canceled/)
   assert.deepEqual(args, [7, 7, 7])
 })
 

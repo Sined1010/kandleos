@@ -12,7 +12,7 @@ export const EN: Record<string, string> = {
   'Die umfassende Analyse ist noch nicht eingerichtet': 'The comprehensive analysis is not set up yet',
   'Es läuft bereits eine Analyse': 'An analysis is already running',
   'Kein API-Key für {provider} hinterlegt': 'No API key saved for {provider}',
-  Abgebrochen: 'Cancelled',
+  Abgebrochen: 'Canceled',
   'Analyse beendet mit Code {code}': 'Analysis exited with code {code}',
   'Lade uv …': 'Downloading uv …',
   'Lade Python {version} …': 'Downloading Python {version} …',
@@ -26,7 +26,7 @@ export const EN: Record<string, string> = {
   'Zu wenige Kursdaten für eine Prognose (mindestens {min} Kerzen)':
     'Not enough price data for a forecast (at least {min} candles)',
   'Symbol nicht gefunden – Tipp: Firmenname in die Suche eingeben':
-    'Symbol not found – tip: type the company name into the search',
+    'Symbol not found. Tip: type the company name into the search',
   'Ungültiges Symbol: {symbol}': 'Invalid symbol: {symbol}',
   'Keine Kursdaten für {symbol}': 'No price data for {symbol}',
   'Ungültiger Timeframe: {tf}': 'Invalid timeframe: {tf}',
@@ -46,7 +46,7 @@ export const EN: Record<string, string> = {
     'KandleOS is a tool for technical chart analysis. Indicators, drawings, the price forecast (Chronos-2) and the comprehensive analysis with TradingAgents (texts from language models, which can be wrong) are aids and',
   'keine Anlageberatung': 'not investment advice',
   'und keine Kauf- oder Verkaufsempfehlung. Alle Kurse ohne Gewähr: Daten können verzögert, unvollständig oder fehlerhaft sein. Die Nutzung erfolgt auf eigenes Risiko; Anlageentscheidungen triffst du selbst.':
-    'nor a recommendation to buy or sell. All prices without guarantee: data may be delayed, incomplete or wrong. Use at your own risk; investment decisions are yours alone.',
+    'or a recommendation to buy or sell. All prices without guarantee: data may be delayed, incomplete or wrong. Use at your own risk; investment decisions are yours alone.',
   Datenschutz: 'Privacy',
   'Binance – Kryptokurse': 'Binance – crypto prices',
   'Deutsche Börse und Wikidata – ISIN und WKN in den Infos zu einem Wert; die Xetra-Liste lädt, sobald du in der Suche eine Ziffer tippst oder bei eingeschalteten Events einen deutschen Wert öffnest (fehlt er darin, wird Wikidata gefragt); bei eingeschalteten Events fragt die App Wikidata außerdem für Werte ohne Insider-Quelle nach einer US-Notierung':
@@ -56,7 +56,7 @@ export const EN: Record<string, string> = {
   'Nur wenn du die': 'Only when you set up and start the',
   'umfassende Analyse mit TradingAgents': 'comprehensive analysis with TradingAgents',
   'einrichtest und startest: Beim Einrichten lädt KandleOS Python und TradingAgents von GitHub und dem Python-Paketindex (PyPI). Bei jeder Analyse gehen das Symbol und die gesammelten Markt-, Nachrichten- und Unternehmensdaten an den von dir gewählten KI-Anbieter (Anthropic, OpenAI, Google, DeepSeek oder Alibaba; mit Ollama oder LM Studio bleibt die KI auf deinem Rechner). Die Daten holt TradingAgents u. a. von Yahoo Finance, SEC EDGAR, Reddit, StockTwits, Polymarket und – mit eigenem Key – FRED. Deine API-Keys werden verschlüsselt gespeichert und nur an das lokale Analyseprogramm übergeben.':
-    'does more data leave your computer. During setup, KandleOS downloads Python and TradingAgents from GitHub and the Python Package Index (PyPI). With each analysis, the symbol and the collected market, news and company data go to the AI provider you chose (Anthropic, OpenAI, Google, DeepSeek or Alibaba; with Ollama or LM Studio the AI stays on your computer). TradingAgents gets its data from Yahoo Finance, SEC EDGAR, Reddit, StockTwits, Polymarket and – with your own key – FRED, among others. Your API keys are stored encrypted and only passed to the local analysis program.',
+    'does more data leave your computer. During setup, KandleOS downloads Python and TradingAgents from GitHub and the Python Package Index (PyPI). With each analysis, the symbol and the collected market, news and company data go to the AI provider you chose (Anthropic, OpenAI, Google, DeepSeek or Alibaba; with Ollama or LM Studio the AI stays on your computer). TradingAgents gets its data from Yahoo Finance, SEC EDGAR, Reddit, StockTwits, Polymarket and, with your own key, FRED, among others. Your API keys are stored encrypted and only passed to the local analysis program.',
   'Datenquellen und Marken': 'Data sources and trademarks',
   'Kursdaten stammen von den genannten Anbietern und unterliegen deren Nutzungsbedingungen. Charts: TradingView Lightweight Charts™, Copyright (c) 2025 TradingView, Inc. (Apache-2.0),':
     'Price data comes from the providers named above and is subject to their terms of use. Charts: TradingView Lightweight Charts™, Copyright (c) 2025 TradingView, Inc. (Apache-2.0),',
@@ -93,20 +93,20 @@ export const EN: Record<string, string> = {
     'The AI service cannot be reached (with Ollama or LM Studio: is the server running?).',
   'Das gewählte Modell gibt es beim Anbieter nicht. Bitte in „Einrichten“ ändern.':
     'The chosen model does not exist at the provider. Please change it under “Set up”.',
-  'Das Modell hat zu wenig Kontext für diese Analyse. In LM Studio bzw. Ollama die Kontextlänge deutlich erhöhen (je nach Modell 16.000 bis 48.000 oder mehr) oder ein Modell mit größerem Kontext wählen.':
+  'Das Modell hat zu wenig Kontext für diese Analyse. In LM Studio oder Ollama die Kontextlänge deutlich erhöhen (je nach Modell 16.000 bis 48.000 oder mehr) oder ein Modell mit größerem Kontext wählen.':
     'The model has too little context for this analysis. Raise the context length in LM Studio or Ollama well above the default (16,000 to 48,000 or more, depending on the model) or choose a model with a larger context.',
   'Umfassende Analyse': 'Comprehensive analysis',
   'mit TradingAgents · {symbol}': 'with TradingAgents · {symbol}',
   Einrichten: 'Set up',
   'Umfassende Analyse einrichten': 'Set up comprehensive analysis',
-  'Analyse von {symbol} läuft · {time}': 'Analysing {symbol} · {time}',
+  'Analyse von {symbol} läuft · {time}': 'Analyzing {symbol} · {time}',
   'Starte …': 'Starting …',
   '{calls} Modellaufrufe · {in} Tokens rein · {out} raus': '{calls} model calls · {in} tokens in · {out} out',
   Abbrechen: 'Cancel',
   'Prüfe …': 'Checking …',
   'Für {provider} ist noch kein API-Key hinterlegt.': 'No API key saved for {provider} yet.',
   '{analysts} Analysten · {rounds} Debattenrunde(n)': '{analysts} analysts · {rounds} debate round(s)',
-  '{symbol} analysieren': 'Analyse {symbol}',
+  '{symbol} analysieren': 'Analyze {symbol}',
   'Dauert einige Minuten und kostet beim Anbieter Guthaben. Daten bis heute; keine Anlageberatung.':
     'Takes a few minutes and uses credit at the provider. Data up to today; not investment advice.',
   'Dauert einige Minuten. Daten bis heute; keine Anlageberatung.':
@@ -125,7 +125,7 @@ export const EN: Record<string, string> = {
     'Chart and indicators, sentiment (Reddit, StockTwits), news and fundamentals such as balance sheets.',
   'Bull und Bear debattieren': 'Bull and bear debate',
   'Ein Optimist und ein Skeptiker streiten über Chancen und Risiken.':
-    'An optimist and a sceptic argue over opportunities and risks.',
+    'An optimist and a skeptic argue over opportunities and risks.',
   'Ein Trader macht einen Plan': 'A trader makes a plan',
   'Kaufen, halten oder verkaufen, mit Einstieg, Stop-Loss und Positionsgröße.':
     'Buy, hold or sell, with entry, stop-loss and position size.',
@@ -147,9 +147,9 @@ export const EN: Record<string, string> = {
   'Kostenlos, läuft lokal': 'Free, runs locally',
   'Eigener API-Key (kostet je Analyse) oder lokal mit Ollama oder LM Studio':
     'Your own API key (costs per analysis) or locally with Ollama or LM Studio',
-  'Ein Team aus KI-Agenten analysiert {symbol}': 'A team of AI agents analyses {symbol}',
+  'Ein Team aus KI-Agenten analysiert {symbol}': 'A team of AI agents analyzes {symbol}',
   'Wie in einem Analystenhaus prüfen mehrere spezialisierte KI-Agenten die Aktie oder Kryptowährung, diskutieren das Für und Wider und schreiben einen ausführlichen Bericht mit Einschätzung. Grundlage ist das Open-Source-Projekt TradingAgents.':
-    'Like in a research firm, several specialised AI agents examine the stock or cryptocurrency, debate the pros and cons and write a detailed report with a rating. It is based on the open-source project TradingAgents.',
+    'Like in a research firm, several specialized AI agents examine the stock or cryptocurrency, debate the pros and cons and write a detailed report with a rating. It is based on the open-source project TradingAgents.',
   'So läuft eine Analyse': 'How an analysis works',
   'Das bekommst du': 'What you get',
   'Dazu Kursziel und Zeithorizont, Einstieg und Stop-Loss als Linien im Chart sowie alle Einzelberichte zum Nachlesen. Jede Analyse wird gespeichert.':
@@ -160,14 +160,14 @@ export const EN: Record<string, string> = {
   'Einen API-Key': 'An API key',
   'von Anthropic (Claude), OpenAI, Google, DeepSeek oder Alibaba (Qwen). Jede Analyse kostet dort Guthaben, weil viele Modellaufrufe nötig sind.':
     'from Anthropic (Claude), OpenAI, Google, DeepSeek or Alibaba (Qwen). Each analysis uses credit there, because it needs many model calls.',
-  'Oder Ollama bzw. LM Studio': 'Or Ollama or LM Studio',
+  'Oder Ollama oder LM Studio': 'Or Ollama or LM Studio',
   'für KI auf dem eigenen Rechner: kostenlos und offline, aber langsamer und mit schwächeren Ergebnissen; braucht einen leistungsstarken PC.':
     'for AI on your own computer: free and offline, but slower and with weaker results; needs a powerful PC.',
   'Einmalig rund 350 MB': 'A one-time download',
   'Download (Python und TradingAgents). Alles bleibt im Datenordner von KandleOS und lässt sich jederzeit wieder entfernen.':
     'of about 350 MB (Python and TradingAgents). Everything stays in the KandleOS data folder and can be removed at any time.',
   'Bei einer Analyse gehen das Symbol und die gesammelten Daten an den gewählten KI-Anbieter. Die Kurs- und Unternehmensdaten holt TradingAgents u. a. von Yahoo Finance, auch wenn in KandleOS eine andere Kursquelle gewählt ist. Sprachmodelle können sich irren – die Analyse ist keine Anlageberatung. TradingAgents ist ein Open-Source-Projekt von Tauric Research (Apache-2.0); KandleOS ist kein offizielles Produkt dieses Projekts.':
-    'During an analysis, the symbol and the collected data go to the chosen AI provider. TradingAgents fetches prices and company data from Yahoo Finance among others, even if another price source is chosen in KandleOS. Language models can be wrong – the analysis is not investment advice. TradingAgents is an open-source project by Tauric Research (Apache-2.0); KandleOS is not an official product of that project.',
+    'During an analysis, the symbol and the collected data go to the chosen AI provider. TradingAgents fetches prices and company data from Yahoo Finance among others, even if another price source is chosen in KandleOS. Language models can be wrong, and the analysis is not investment advice. TradingAgents is an open-source project by Tauric Research (Apache-2.0); KandleOS is not an official product of that project.',
 
   // Comprehensive analysis setup
   gespeichert: 'saved',
@@ -180,15 +180,15 @@ export const EN: Record<string, string> = {
     'Remove the Python environment of the comprehensive analysis? Saved keys and analyses are kept.',
   'Umfassende Analyse mit TradingAgents einrichten': 'Set up comprehensive analysis with TradingAgents',
   'Ein Team aus KI-Agenten (TradingAgents, Open Source) analysiert Technik, Stimmung, Nachrichten und Fundamentaldaten, diskutiert Chancen und Risiken und gibt eine Einschätzung mit Kursziel. Keine Anlageberatung.':
-    'A team of AI agents (TradingAgents, open source) analyses technicals, sentiment, news and fundamentals, debates opportunities and risks and gives a rating with a price target. Not investment advice.',
+    'A team of AI agents (TradingAgents, open source) analyzes technicals, sentiment, news and fundamentals, debates opportunities and risks and gives a rating with a price target. Not investment advice.',
   '1 · Programm': '1 · Program',
   'TradingAgents {version} ist eingerichtet': 'TradingAgents {version} is set up',
   Entfernen: 'Remove',
   'Lade Installationsprogramm (uv) …': 'Downloading installer (uv) …',
   'Lade Python …': 'Downloading Python …',
   'Installiere TradingAgents …': 'Installing TradingAgents …',
-  'Einmalig wird eine eigene Python-Umgebung mit TradingAgents im Datenordner von KandleOS angelegt (einige hundert MB, je nach Verbindung ein paar Minuten). Am System wird nichts installiert.':
-    'A separate Python environment with TradingAgents is created once in the KandleOS data folder (a few hundred MB, a few minutes depending on your connection). Nothing is installed on the system.',
+  'Einmalig wird eine eigene Python-Umgebung mit TradingAgents im Datenordner von KandleOS angelegt (rund 350 MB, je nach Verbindung ein paar Minuten). Am System wird nichts installiert.':
+    'A separate Python environment with TradingAgents is created once in the KandleOS data folder (about 350 MB, a few minutes depending on your connection). Nothing is installed on the system.',
   'Jetzt einrichten': 'Set up now',
   '2 · KI-Anbieter': '2 · AI provider',
   'Key gespeichert': 'Key saved',
@@ -202,22 +202,22 @@ export const EN: Record<string, string> = {
   'LM Studio-Adresse': 'LM Studio address',
   'Prüfe LM Studio …': 'Checking LM Studio …',
   'LM Studio antwortet nicht. In LM Studio den lokalen Server starten (Bereich „Developer“) und ein Modell laden.':
-    'LM Studio does not answer. Start the local server in LM Studio (“Developer” section) and load a model.',
+    'LM Studio is not responding. Start the local server in LM Studio (“Developer” section) and load a model.',
   'LM Studio läuft, {n} Modell(e) verfügbar. Kostenlos und offline, aber deutlich langsamer und schwächer als Cloud-Modelle.':
     'LM Studio is running, {n} model(s) available. Free and offline, but much slower and weaker than cloud models.',
   'LM Studio läuft, aber es ist noch kein Modell geladen.': 'LM Studio is running, but no model is loaded yet.',
-  'Ollama antwortet nicht. Installieren von ollama.com, starten und ein Modell laden (z. B. „ollama pull qwen3“).':
+  'Ollama antwortet nicht. Installieren von ollama.com, starten und ein Modell herunterladen (z. B. „ollama pull qwen3“).':
     'Ollama is not responding. Install it from ollama.com, start it and pull a model (e.g. “ollama pull qwen3”).',
-  'Ollama läuft, {n} Modell(e) geladen. Kostenlos und offline, aber deutlich langsamer und schwächer als Cloud-Modelle.':
+  'Ollama läuft, {n} Modell(e) verfügbar. Kostenlos und offline, aber deutlich langsamer und schwächer als Cloud-Modelle.':
     'Ollama is running, {n} model(s) available. Free and offline, but much slower and weaker than cloud models.',
-  'Ollama läuft, aber es ist noch kein Modell geladen („ollama pull qwen3“).':
-    'Ollama is running, but no model is available yet (“ollama pull qwen3”).',
+  'Ollama läuft, aber es ist noch kein Modell installiert („ollama pull qwen3“).':
+    'Ollama is running, but no model is installed yet (“ollama pull qwen3”).',
   'Modell für Entscheidungen': 'Model for decisions',
   'Modell für Datensammlung': 'Model for data gathering',
   '3 · Zusätzliche Daten': '3 · Additional data',
   'FRED API-Key (optional, kostenlos)': 'FRED API key (optional, free)',
   'Makrodaten der US-Notenbank (Zinsen, Inflation, Arbeitsmarkt). Ohne Key fehlen sie nur. Key:':
-    'Macro data from the US Federal Reserve (interest rates, inflation, labour market). Without a key it is simply left out. Key:',
+    'Macro data from the US Federal Reserve (interest rates, inflation, labor market). Without a key it is simply left out. Key:',
   '4 · Analyse': '4 · Analysis',
   Debattenrunden: 'Debate rounds',
   'mehr Runden = gründlicher, aber länger und teurer': 'more rounds = more thorough, but slower and more expensive',
@@ -238,12 +238,12 @@ export const EN: Record<string, string> = {
   'Lade Modell {pct} %': 'Downloading model {pct} %',
   'Rechne …': 'Computing …',
   'Prognose-Anzeige: Linie oder Kerzen, Bereiche, Rückblick – und die umfassende Analyse mit TradingAgents':
-    'Forecast display: line or candles, ranges, backtest – and the comprehensive analysis with TradingAgents',
+    'Forecast display: line or candles, ranges, backtest and the comprehensive analysis with TradingAgents',
   'Prognose-Anzeige einstellen': 'Forecast display settings',
   Zeitraum: 'Time range',
   '{title} ({tf}-Kerzen)': '{title} ({tf} candles)',
   'Vorbörse und Nachbörse (US-Aktien, 10:00–15:30 und 22:00–02:00 deutscher Zeit) als Kerzen zeigen, grau hinterlegt':
-    'Show pre-market and after-hours trading (US stocks, 4:00–9:30 and 16:00–20:00 New York time) as candles, shaded grey',
+    'Show pre-market and after-hours trading (US stocks, 4:00–9:30 and 16:00–20:00 New York time) as candles, shaded gray',
   'Vor-/Nachbörse gibt es nur bei Aktien und Kerzen unter einem Tag':
     'Pre-/after-market is only available for stocks with candles shorter than a day',
   'Vor-/Nachbörse': 'Pre/after market',
@@ -270,15 +270,15 @@ export const EN: Record<string, string> = {
     'Magnet: snaps near the high, low, open and close · hold Ctrl to place freely',
   Hoch: 'High',
   Tief: 'Low',
-  'abgeschaltet – {other} zuerst erreicht': 'switched off – {other} reached first',
+  'abgeschaltet – {other} zuerst erreicht': 'switched off: {other} reached first',
   'Ausgewählte Zeichnung löschen (Entf)': 'Delete selected drawing (Del)',
   'Ausgewählte Zeichnung löschen': 'Delete selected drawing',
   'Alle {count} Zeichnungen für {symbol} löschen?': 'Delete all {count} drawings for {symbol}?',
   'Alle Zeichnungen für {symbol} löschen': 'Delete all drawings for {symbol}',
   'Alle Zeichnungen löschen': 'Delete all drawings',
   '{n} Kerzen': '{n} candles',
-  'Vollbild (Umschalt+F)': 'Fullscreen (Shift+F)',
-  'Vollbild beenden (Esc)': 'Exit fullscreen (Esc)',
+  'Vollbild (Umschalt+F)': 'Full screen (Shift+F)',
+  'Vollbild beenden (Esc)': 'Exit full screen (Esc)',
   '{name} schließen': 'Close {name}',
   'Tab schließen': 'Close tab',
   'Höchstens {max} Charts gleichzeitig': 'At most {max} charts at once',
@@ -298,11 +298,11 @@ export const EN: Record<string, string> = {
     'A backtest needs enough history before the forecast period.',
   'Rückblick: zu wenig Historie': 'Backtest: not enough history',
   'Das Modell hat {runs}× ab früheren Zeitpunkten je {steps} Kerzen prognostiziert (die jüngste davon grau gepunktet im Chart) und wurde mit dem echten Verlauf verglichen.':
-    'The model forecast {steps} candles {runs}× from earlier points in time (the latest of these dotted grey in the chart) and was compared with what actually happened.',
+    'The model forecast {steps} candles {runs}× from earlier points in time (the latest of these dotted gray in the chart) and was compared with what actually happened.',
   'Ø Abweichung: mittlerer Abstand des Medians zum echten Schlusskurs.':
     'Avg. error: mean distance of the median from the actual close.',
-  'Im 80 %-Bereich: Anteil echter Kurse innerhalb des 80 %-Fächers – gut kalibriert sind etwa 80 % (im 50 %-Bereich: {in50}, ideal etwa 50 %).':
-    'In 80 % range: share of actual prices inside the 80 % fan – well calibrated is about 80 % (in the 50 % range: {in50}, ideally about 50 %).',
+  'Im 80 %-Bereich: Anteil echter Kurse innerhalb des 80 %-Bereichs; gut sind etwa 80 % (im 50 %-Bereich: {in50}, ideal etwa 50 %).':
+    'In 80 % range: share of actual prices inside the 80 % range; about 80 % is good (in the 50 % range: {in50}, ideally about 50 %).',
   'Richtung: ob der Median am Ende richtig über oder unter dem Startkurs lag.':
     'Direction: whether the median ended correctly above or below the starting price.',
   'Vergangene Treffsicherheit ist keine Garantie für die Zukunft.': 'Past accuracy is no guarantee for the future.',
@@ -329,7 +329,7 @@ export const EN: Record<string, string> = {
     'Candles into the future; Auto: up to 64, depending on the available history',
   Aus: 'Off',
   'Treffsicherheit früherer Prognosen (die jüngste grau im Chart): mehr ist aussagekräftiger, rechnet aber länger':
-    'Accuracy of earlier forecasts (the latest grey in the chart): more is more meaningful but takes longer',
+    'Accuracy of earlier forecasts (the latest gray in the chart): more is more meaningful but takes longer',
   'Automatisch aktualisieren': 'Update automatically',
   'Neu berechnen, sobald eine neue Kerze beginnt': 'Recompute as soon as a new candle begins',
   'Umfassende Analyse mit TradingAgents': 'Comprehensive analysis with TradingAgents',
@@ -385,9 +385,9 @@ export const EN: Record<string, string> = {
   Zeiteinheit: 'Candle size',
   'Alle Kerzengrößen': 'All candle sizes',
   'Yahoo · verzögert': 'Yahoo · delayed',
-  'Finnhub · prüfe Key…': 'Finnhub · checking key…',
+  'Finnhub · prüfe Key …': 'Finnhub · checking key …',
   'API-Key wird geprüft.': 'Checking the API key.',
-  'Finnhub · verbinde…': 'Finnhub · connecting…',
+  'Finnhub · verbinde …': 'Finnhub · connecting …',
   'Key gültig, Echtzeit-Verbindung wird aufgebaut.': 'Key valid, opening the real-time connection.',
   'Finnhub · live': 'Finnhub · live',
   'Key gültig, Echtzeit-Verbindung aktiv.': 'Key valid, real-time connection active.',
@@ -410,9 +410,9 @@ export const EN: Record<string, string> = {
   'Kerzenmuster anzeigen': 'Show candlestick patterns',
   'derzeit: {names}': 'now: {names}',
   'derzeit kein Muster': 'no pattern right now',
-  'Zeigt bekannte Kerzenmuster (Hammer, Engulfing, Morning Star, Harami, Doji, Three White Soldiers und ihre Gegenstücke) an den letzten 3 fertigen Kerzen. Fahr über das Schild oder tippe es an, um die Erklärung zu sehen. „Im Rückblick richtig“ zählt, wie oft der Kurs bei diesem Wert 5 Kerzen nach dem Muster in die angedeutete Richtung lief, „ohne Muster“ dasselbe nach jedem Rückgang bzw. Anstieg ohne dieses Muster. Erst der Abstand zeigt, ob das Muster etwas bringt: Kräht der Hahn, scheint in 70 % der Fälle die Sonne – im Sommer aber ohnehin an 70 % der Tage. Auch „bisher besser“ kann Zufall sein, etwa jede 20. Karte zeigt das zufällig.':
-    'Shows well-known candlestick patterns (Hammer, Engulfing, Morning Star, Harami, Doji, Three White Soldiers and their counterparts) at the last 3 finished candles. Hover over or tap the label to see the explanation. “Right in the look-back” counts how often the price of this symbol moved the hinted way 5 candles after the pattern, “without pattern” the same after every fall or rise without this pattern. Only the gap between the two shows whether the pattern adds anything: when the rooster crows, the sun shines 70% of the time – but in summer it shines on 70% of days anyway. Even “better so far” can be chance; about one card in 20 shows it by chance.',
-  'Im Rückblick richtig: {x} % · ohne Muster {y} %': 'Right in the look-back: {x}% · without pattern {y}%',
+  'Zeigt bekannte Kerzenmuster (Hammer, Engulfing, Morning Star, Harami, Doji, Three White Soldiers und ihre Gegenstücke) an den letzten 3 fertigen Kerzen. Fahr über das Schild oder tippe es an, um die Erklärung zu sehen. „Im Rückblick richtig“ zählt, wie oft der Kurs bei diesem Wert 5 Kerzen nach dem Muster in die angedeutete Richtung lief, „ohne Muster“ dasselbe nach jedem Rückgang oder Anstieg ohne dieses Muster. Erst der Abstand zeigt, ob das Muster etwas bringt: Kräht der Hahn, scheint in 70 % der Fälle die Sonne – im Sommer aber ohnehin an 70 % der Tage. Auch „bisher besser“ kann Zufall sein, etwa jedes 20. Muster zeigt das rein zufällig.':
+    'Shows well-known candlestick patterns (Hammer, Engulfing, Morning Star, Harami, Doji, Three White Soldiers and their counterparts) at the last 3 finished candles. Hover over or tap the label to see the explanation. “Right in the backtest” counts how often the price of this symbol moved the hinted way 5 candles after the pattern, “without pattern” the same after every fall or rise without this pattern. Only the gap between the two shows whether the pattern adds anything: when the rooster crows, the sun shines 70% of the time, but in summer it shines on 70% of days anyway. Even “better so far” can be chance; about one pattern in 20 shows it purely by chance.',
+  'Im Rückblick richtig: {x} % · ohne Muster {y} %': 'Right in the backtest: {x}% · without pattern {y}%',
   '1 Fall': '1 case',
   '{n} Fälle': '{n} cases',
   'zu selten für eine Aussage': 'too rare to tell',
@@ -585,13 +585,13 @@ export const EN: Record<string, string> = {
   'Keine Datenquelle für Aktien gewählt. Klicken für die Einstellungen.': 'No data source for stocks chosen. Click for the settings.',
   'Aktienkurse kommen ersatzweise über die gewählte Datenquelle.': 'Stock prices come from the chosen data source instead.',
   'Kurse': 'Prices',
-  'Aktien, Indizes und Rohstoffe weltweit kommen von Yahoo Finance (je nach Börse meist 15 Minuten verzögert), Kryptokurse live von Binance – ohne Anmeldung.': 'Stocks, indices and commodities worldwide come from Yahoo Finance (usually delayed by 15 minutes, depending on the exchange), crypto prices live from Binance – no sign-up needed.',
+  'Aktien, Indizes und Rohstoffe weltweit kommen von Yahoo Finance (je nach Börse meist 15 Minuten verzögert), Kryptokurse live von Binance – ohne Anmeldung.': 'Stocks, indices and commodities worldwide come from Yahoo Finance (usually delayed by 15 minutes, depending on the exchange), crypto prices live from Binance. You do not need to sign up.',
   'Echtzeit-Kurse für US-Aktien: Alpaca (offizielle Schnittstelle) oder Finnhub kannst du jederzeit in den Einstellungen eintragen.': 'Real-time prices for US stocks: you can add Alpaca (official interface) or Finnhub in the settings at any time.',
   'Ohne Aktien starten (nur Krypto)': 'Start without stocks (crypto only)',
   'Deine Aktienquelle ist Alpaca. Ändern kannst du sie jederzeit in den Einstellungen.': 'Your stock source is Alpaca. You can change it in the settings at any time.',
   'Bitte zuerst auswählen, welche Kurse du sehen möchtest.': 'Please choose first which prices you want to see.',
   'KandleOS ist ein Werkzeug zur Chartanalyse. Prognosen und Analysen sind keine Anlageberatung und keine Kauf- oder Verkaufsempfehlung. Alle Kurse ohne Gewähr; die Nutzung erfolgt auf eigenes Risiko.':
-    'KandleOS is a tool for chart analysis. Forecasts and analyses are not investment advice nor a recommendation to buy or sell. All prices without guarantee; use at your own risk.',
+    'KandleOS is a tool for chart analysis. Forecasts and analyses are not investment advice or a recommendation to buy or sell. All prices without guarantee; use at your own risk.',
   'Mehr zu Haftung, Datenschutz und Lizenzen': 'More on disclaimer, privacy and licenses',
   'Verstanden, los geht’s': 'Got it, let’s go',
   'Startfenster erneut zeigen': 'Show the start window again',
@@ -687,8 +687,8 @@ export const EN: Record<string, string> = {
     'No backup selected',
   'Daten sichern':
     'Back up data',
-  'Watchlist, Zeichnungen, Indikatoren, Chart-Tabs, Einstellungen und gespeicherte Analysen als Datei sichern, z. B. für einen neuen Rechner.':
-    'Save the watchlist, drawings, indicators, chart tabs, settings and saved analyses to a file, e.g. for a new computer.',
+  'Watchlist, Zeichnungen, Chart-Stände, Alarme, Indikatoren, Chart-Tabs, Einstellungen, gespeicherte Analysen und das Prognose-Archiv als Datei sichern, z. B. für einen neuen Rechner.':
+    'Save the watchlist, drawings, saved charts, alarms, indicators, chart tabs, settings, saved analyses and the forecast archive to a file, e.g. for a new computer.',
   'API-Keys mitexportieren (mit Passwort verschlüsselt)':
     'Include API keys (encrypted with a password)',
   'Passwort (mind. 8 Zeichen)':
@@ -713,18 +713,18 @@ export const EN: Record<string, string> = {
     'Contains encrypted API keys. Enter the password to import them, or leave it empty.',
   'Passwort für die API-Keys':
     'Password for the API keys',
-  'Ersetzt Watchlist, Zeichnungen und Einstellungen auf diesem Rechner. KandleOS lädt danach neu.':
-    'Replaces the watchlist, drawings and settings on this computer. KandleOS then reloads.',
-  'Bänder kalibrieren':
-    'Calibrate ranges',
+  'Ersetzt Watchlist, Zeichnungen, Chart-Stände, Alarme, Einstellungen und das Prognose-Archiv auf diesem Rechner; gespeicherte Analysen kommen dazu. KandleOS lädt danach neu.':
+    'Replaces the watchlist, drawings, saved charts, alarms, settings and forecast archive on this computer; saved analyses are added. KandleOS then reloads.',
+  'Bereiche anpassen':
+    'Adjust ranges',
   'Bereiche so breit machen, wie sie im Rückblick hätten sein müssen; der Median bleibt gleich. Mit 30 Rückblicken am verlässlichsten.':
     'Make the ranges as wide as they would have needed to be in the backtests; the median stays the same. Most reliable with 30 backtests.',
   'Braucht den Rückblick (10 oder 30).':
     'Needs the backtest (10 or 30).',
-  'Bänder ×{f} kalibriert':
-    'ranges calibrated ×{f}',
-  'Bänder kalibriert: Die Unsicherheitsbereiche sind um den Faktor {f} gestreckt (über 1) oder gestaucht (unter 1), damit im Rückblick 80 % der echten Kurse im 80 %-Bereich lagen. Die Werte oben gelten für das unkalibrierte Modell.':
-    'Ranges calibrated: the uncertainty ranges are stretched (above 1) or shrunk (below 1) by the factor {f}, so that in the backtests 80 % of the real closes lay in the 80 % range. The values above are for the uncalibrated model.',
+  'Bereiche ×{f} angepasst':
+    'ranges adjusted ×{f}',
+  'Bereiche angepasst: Die Unsicherheitsbereiche sind um den Faktor {f} gestreckt (über 1) oder gestaucht (unter 1), damit im Rückblick 80 % der echten Kurse im 80 %-Bereich lagen. Die Werte oben gelten für das Modell ohne Anpassung.':
+    'Ranges adjusted: the uncertainty ranges are stretched (above 1) or shrunk (below 1) by the factor {f}, so that in the backtests 80 % of the real closes lay in the 80 % range. The values above are for the model without adjustment.',
   'Fibonacci-Erweiterung (3 Klicks: Start, Ende der Bewegung, Rücksetzer)':
     'Fibonacci extension (3 clicks: start, end of the move, pullback)',
   'Fibonacci-Fächer (2 Klicks: Start → Ende der Bewegung)':
@@ -751,12 +751,12 @@ export const EN: Record<string, string> = {
     'Text (1 click, then type · double-click edits)',
   'Text eingeben':
     'Enter text',
-  'Gegenüber „unverändert“: Backtest mit festem Kurs, also der einfachsten Schätzung, dass der Kurs ab dem früheren Zeitpunkt gleich bleibt. Orange: Diese Schätzung lag näher, die KI-Prognose hat bei diesem Chart also womöglich nichts gebracht.':
-    'Compared with "unchanged": a backtest with a fixed price, i.e. the simplest guess that the price stays the same from the earlier point on. Orange: this guess was closer, so the AI forecast may not have helped for this chart.',
+  'Gegenüber „unverändert“: Rückblick mit festem Kurs, also der einfachsten Schätzung, dass der Kurs ab dem früheren Zeitpunkt gleich bleibt. Orange: Diese Schätzung lag näher, die KI-Prognose hat bei diesem Chart also womöglich nichts gebracht.':
+    'Compared with “unchanged”: a backtest with a fixed price, i.e. the simplest guess that the price stays the same from the earlier point on. Orange: this guess was closer, so the AI forecast may not have helped for this chart.',
   '{p} genauer als „unverändert“':
-    '{p} more accurate than "unchanged"',
+    '{p} more accurate than “unchanged”',
   '{p} ungenauer als „unverändert“':
-    '{p} less accurate than "unchanged"',
+    '{p} less accurate than “unchanged”',
   'Begriffe und Einstellungen erklärt':
     'Terms and settings explained',
   'KI-Prognose: Begriffe und Einstellungen':
@@ -767,18 +767,18 @@ export const EN: Record<string, string> = {
     'Shows the median as candles with the forecast typical wick length. This is the most likely path, not real price swings.',
   '50 / 80 / 90 %-Bereich':
     '50 / 80 / 90 % range',
-  'Mit dieser Wahrscheinlichkeit liegt der Kurs laut Modell im jeweiligen Band. Je weiter in der Zukunft, desto breiter der Fächer.':
-    'According to the model, the price lies within the band with this probability. The further into the future, the wider the fan.',
+  'Mit dieser Wahrscheinlichkeit liegt der Kurs laut Modell im jeweiligen Bereich. Je weiter in der Zukunft, desto breiter der Fächer.':
+    'According to the model, the price lies within the range with this probability. The further into the future, the wider the fan.',
   'Kasten mit Median, Bereichen und der Wahrscheinlichkeit, dass der Kurs über dem aktuellen Kurs liegt.':
     'Box with the median, the ranges and the probability that the price ends up above the current price.',
   'Wie viele Kerzen in die Zukunft prognostiziert werden. Je weiter, desto unsicherer. Auto nimmt bis zu 64, je nach vorhandener Historie.':
     'How many candles into the future are forecast. The further, the less certain. Auto uses up to 64, depending on the available history.',
-  'Das Modell prognostiziert ab bis zu 30 früheren Zeitpunkten, jeder mit mindestens 512 Kerzen Vorgeschichte, und wird mit dem echten Verlauf verglichen; dafür lädt die App bei Bedarf ältere Kerzen nach. Die Prognose erscheint sofort, die Prüfung ein paar Sekunden später. Die jüngste dieser Prognosen ist grau gepunktet im Chart. Mit 3 Rückblicken schwanken die Werte allein durch Zufall um rund ±24 Prozentpunkte, mit 30 um rund ±5.':
-    'The model forecasts from up to 30 earlier points in time, each with at least 512 candles of history, and is compared with what really happened; for that the app loads older candles when needed. The forecast appears right away, the check a few seconds later. The most recent of these forecasts is dotted grey in the chart. With 3 backtests the figures swing by about ±24 percentage points by chance alone, with 30 by about ±5.',
+  'Das Modell prognostiziert ab bis zu 30 früheren Zeitpunkten, jeder mit mindestens 512 Kerzen Vorgeschichte, und wird mit dem echten Verlauf verglichen; dafür lädt die App bei Bedarf ältere Kerzen nach. Die Prognose erscheint sofort, der Rückblick ein paar Sekunden später. Die jüngste dieser Prognosen ist grau gepunktet im Chart. Mit 3 Rückblicken schwanken die Werte allein durch Zufall um rund ±24 Prozentpunkte, mit 30 um rund ±5.':
+    'The model forecasts from up to 30 earlier points in time, each with at least 512 candles of history, and is compared with what really happened; for that the app loads older candles when needed. The forecast appears right away, the backtest a few seconds later. The most recent of these forecasts is dotted gray in the chart. With 3 backtests the figures swing by about ±24 percentage points by chance alone, with 30 by about ±5.',
   'Streckt oder staucht die Bereiche so, dass im Rückblick 80 % der echten Kurse im 80 %-Bereich lagen. Der Median bleibt gleich.':
     'Widens or narrows the ranges so that in the backtest 80 % of the real prices lay within the 80 % range. The median stays the same.',
-  'Rechnet die Prognose neu, sobald eine neue Kerze beginnt. Die Prüfung von vorher bleibt dabei stehen.':
-    'Recalculates the forecast as soon as a new candle starts. The earlier check stays in place.',
+  'Rechnet die Prognose neu, sobald eine neue Kerze beginnt. Der Rückblick von vorher bleibt dabei stehen.':
+    'Recalculates the forecast as soon as a new candle starts. The earlier backtest stays in place.',
   'Werte im Rückblick':
     'Backtest values',
   'Ø Abweichung':
@@ -787,26 +787,26 @@ export const EN: Record<string, string> = {
     'Average distance of the median from the real close, as a percentage of the price.',
   'Im 80 %-Bereich':
     'In 80 % range',
-  'Anteil der echten Kurse innerhalb des 80 %-Fächers. Gut sind etwa 80 %; deutlich weniger heißt, die Bereiche sind zu schmal, deutlich mehr, sie sind zu breit.':
-    'Share of real prices within the 80 % fan. About 80 % is good; clearly less means the ranges are too narrow, clearly more that they are too wide.',
+  'Anteil der echten Kurse innerhalb des 80 %-Bereichs. Gut sind etwa 80 %; deutlich weniger heißt, die Bereiche sind zu schmal, deutlich mehr, sie sind zu breit.':
+    'Share of real prices within the 80 % range. About 80 % is good; clearly less means the ranges are too narrow, clearly more that they are too wide.',
   'Richtung':
     'Direction',
   'Wie oft der Median am Ende richtig über oder unter dem Startkurs lag. Etwa die Hälfte entspricht dem Zufall.':
     'How often the median correctly ended above or below the start price. About half is what chance would give.',
   'Gegenüber „unverändert“':
-    'Compared with "unchanged"',
-  'Backtest mit festem Kurs: Ab einem früheren Zeitpunkt wird die KI-Prognose mit der einfachsten Schätzung verglichen, dass der Kurs gleich bleibt. Beispiel: Stand der Kurs damals bei 100 €, lautet die einfache Schätzung für jede folgende Kerze 100 €. Orange: Die einfache Schätzung lag näher am echten Verlauf, die KI-Prognose hat bei diesem Chart also womöglich nichts gebracht. Ohne Farbe: Die KI lag näher, das macht sie aber noch nicht verlässlich.':
+    'Compared with “unchanged”',
+  'Rückblick mit festem Kurs: Ab einem früheren Zeitpunkt wird die KI-Prognose mit der einfachsten Schätzung verglichen, dass der Kurs gleich bleibt. Beispiel: Stand der Kurs damals bei 100 €, lautet die einfache Schätzung für jede folgende Kerze 100 €. Orange: Die einfache Schätzung lag näher am echten Verlauf, die KI-Prognose hat bei diesem Chart also womöglich nichts gebracht. Ohne Farbe: Die KI lag näher, das macht sie aber noch nicht verlässlich.':
     'Backtest with a fixed price: from an earlier point in time, the AI forecast is compared with the simplest guess, that the price stays the same. Example: if the price was 100 back then, the simple guess for every following candle is 100. Orange: the simple guess was closer to what really happened, so the AI forecast may not have helped for this chart. No color: the AI was closer, but that alone does not make it reliable.',
-  'Bänder ×… kalibriert':
-    'Ranges calibrated ×…',
-  'Faktor, um den die Bereiche gestreckt (über 1) oder gestaucht (unter 1) wurden. Die übrigen Rückblick-Werte gelten für das unkalibrierte Modell.':
-    'Factor by which the ranges were widened (above 1) or narrowed (below 1). The other backtest values apply to the uncalibrated model.',
+  'Bereiche ×… angepasst':
+    'Ranges adjusted ×…',
+  'Faktor, um den die Bereiche gestreckt (über 1) oder gestaucht (unter 1) wurden. Die übrigen Rückblick-Werte gelten für das Modell ohne Anpassung.':
+    'Factor by which the ranges were widened (above 1) or narrowed (below 1). The other backtest values apply to the model without adjustment.',
   'Grenzen':
     'Limits',
   'Was das Modell weiß':
     'What the model knows',
   'Chronos-2 kennt nur den Kursverlauf, keine Nachrichten, Zahlen oder Stimmung. Bei Kursen schlägt es die Annahme „unverändert“ oft nur knapp oder gar nicht, besonders bei Krypto. Vergangene Treffsicherheit ist keine Garantie, und die Prognose ist keine Anlageberatung.':
-    'Chronos-2 only knows the price history, not news, figures or sentiment. With prices it often beats the assumption "unchanged" only narrowly or not at all, especially for crypto. Past accuracy is no guarantee, and the forecast is not investment advice.',
+    'Chronos-2 only knows the price history, not news, figures or sentiment. With prices it often beats the assumption “unchanged” only narrowly or not at all, especially for crypto. Past accuracy is no guarantee, and the forecast is not investment advice.',
   'Fazit: eher steigend':
     'Summary: leaning up',
   'Fazit: eher fallend':
@@ -818,11 +818,11 @@ export const EN: Record<string, string> = {
   'Wahrscheinlichkeit für einen höheren Kurs: {p}':
     'Probability of a higher price: {p}',
   'Im Rückblick war „Kurs bleibt gleich“ genauer. Diese Prognose mit Vorsicht betrachten.':
-    'In the backtest, "price stays the same" was more accurate. Treat this forecast with caution.',
+    'In the backtest, “price stays the same” was more accurate. Treat this forecast with caution.',
   'Fazit':
     'Summary',
   'Die Prognose in Worten, neben dem Knopf: Richtung, Spanne des 80 %-Bereichs am Ende und Wahrscheinlichkeit für einen höheren Kurs. „Eher steigend“ über 60 %, „eher fallend“ unter 40 %, dazwischen „keine klare Richtung“. Ein Klick auf die Überschrift klappt die Karte auf.':
-    'The forecast in words, next to the button: direction, the 80 % range at the end and the probability of a higher price. "Leaning up" above 60 %, "leaning down" below 40 %, in between "no clear direction". Clicking the headline opens the card.',
+    'The forecast in words, next to the button: direction, the 80 % range at the end and the probability of a higher price. “Leaning up” above 60 %, “leaning down” below 40 %, in between “no clear direction”. Clicking the headline opens the card.',
   'Was bedeutet das?': 'What does this mean?',
   'Chart-Stände': 'Saved charts',
   'Charts': 'Charts',
@@ -872,7 +872,7 @@ export const EN: Record<string, string> = {
   'GitHub – Suche nach neuen Versionen, nur wenn in den Einstellungen eingeschaltet (1× täglich) oder per Klick auf „Nach Updates suchen“': 'GitHub – checking for new versions, only when turned on in the settings (once a day) or when you click “Check for updates”',
   'Installiert: {v}': 'Installed: {v}',
   'Ungültiger Zeitpunkt': 'Invalid time',
-  'Lade ältere Kerzen …': 'Loading older candles…',
+  'Lade ältere Kerzen …': 'Loading older candles …',
   'Keine älteren Daten': 'No older data',
   'Grenze von 10.000 Kerzen erreicht': 'Limit of 10,000 candles reached',
   'Ältere Kerzen konnten nicht geladen werden': 'Could not load older candles',
@@ -880,20 +880,20 @@ export const EN: Record<string, string> = {
   'Chance': 'Chance',
   'Schluss': 'Close',
   'prüfe {n} frühere Prognosen …': 'checking {n} earlier forecasts …',
-  'lade Historie für die Prüfung …': 'loading history for the check …',
-  'Bänder werden kalibriert …': 'calibrating ranges …',
+  'lade Historie für den Rückblick …': 'loading history for the backtest …',
+  'Bereiche werden angepasst …': 'adjusting ranges …',
   'Prognosen archivieren': 'Archive forecasts',
   'Speichert jede Prognose lokal und vergleicht sie später mit dem echten Kurs.': 'Keeps every forecast on this computer and later compares it with the real price.',
-  'Jede angezeigte Prognose wird lokal gespeichert (höchstens eine je Kerze) und nach Ablauf ihres Zeitraums mit dem echten Kurs verglichen. Daraus entsteht die Bilanz – eine Prüfung, die nicht auf Rückrechnung beruht.': 'Every forecast shown is stored on this computer (at most one per candle) and compared with the real price once its period is over. That builds the record – a check that does not rely on looking back.',
-  'Kalibrierung geprüft': 'Calibration checked',
-  'Ehrliche Prüfung der Kalibrierung: Der Faktor wird nur aus der älteren Hälfte der Rückblicke berechnet und an der jüngeren Hälfte getestet. Erst ab 10 Rückblicken.': 'An honest check of the calibration: the factor is computed from the older half of the backtests only and tested on the newer half. From 10 backtests on.',
+  'Jede angezeigte Prognose wird lokal gespeichert (höchstens eine je Kerze) und nach Ablauf ihres Zeitraums mit dem echten Kurs verglichen. So entsteht eine Bilanz aus echten Prognosen statt aus nachgerechneten.': 'Every forecast shown is stored on this computer (at most one per candle) and compared with the real price once its period is over. This builds a record from real forecasts instead of recomputed ones.',
+  'Anpassung geprüft': 'Adjustment checked',
+  'Prüfung der Anpassung: Der Faktor wird nur aus der älteren Hälfte der Rückblicke berechnet und an der jüngeren Hälfte getestet. Erst ab 10 Rückblicken.': 'Check of the adjustment: the factor is computed from the older half of the backtests only and tested on the newer half. From 10 backtests on.',
   'Stimmt „Chance ↑“?': 'Does “Chance ↑” hold?',
   'Sagte die KI zum Beispiel 70 % Chance auf einen höheren Kurs, sollte der Kurs in etwa 70 % solcher Fälle auch gestiegen sein. Unter 5 Fällen steht „zu wenige“.': 'If the AI gave, say, a 70 % chance of a higher price, the price should have risen in about 70 % of such cases. Below 5 cases it reads “too few”.',
   'Bilanz / unabhängig': 'Record / independent',
-  'Abgerechnete Prognosen aus dem Archiv. Unabhängig sind die, deren Zeiträume sich nicht überschneiden – nur sie zählen als eigene Belege. Unter 10 unabhängigen ist die Bilanz ein erster Eindruck.': 'Settled forecasts from the archive. Independent are those whose periods do not overlap – only they count as separate evidence. Below 10 independent ones the record is a first impression.',
+  'Ausgewertete Prognosen aus dem Archiv. Unabhängig sind die, deren Zeiträume sich nicht überschneiden – nur sie zählen als eigene Belege. Unter 10 unabhängigen ist die Bilanz ein erster Eindruck.': 'Evaluated forecasts from the archive. Independent are those whose periods do not overlap; only they count as separate evidence. Below 10 independent ones the record is a first impression.',
   'Bilanz deiner Prognosen:': 'Record of your forecasts:',
-  '{n} abgerechnet, {k} unabhängig · im 80 %-Bereich {p}': '{n} settled, {k} independent · in 80 % range {p}',
-  'noch keine abgerechnet': 'none settled yet',
+  '{n} ausgewertet, {k} unabhängig · im 80 %-Bereich {p}': '{n} evaluated, {k} independent · in 80 % range {p}',
+  'noch keine ausgewertet': 'none evaluated yet',
   'Details …': 'Details …',
   'Alle archivierten Prognosen und die Bilanz löschen?': 'Delete all archived forecasts and the record?',
   'Archiv löschen': 'Clear archive',
@@ -909,16 +909,16 @@ export const EN: Record<string, string> = {
   'Prüfe frühere Prognosen …': 'Checking earlier forecasts …',
   '{n} frühere Prognosen über je {steps} Kerzen, jede mit dem echten Verlauf danach verglichen.': '{n} earlier forecasts of {steps} candles each, every one compared with what really followed.',
   'Wie oft lag der echte Kurs im Bereich?': 'How often was the real price inside the range?',
-  '80 %-Bereich an den jüngeren {n} Rückblicken: ohne Kalibrierung {raw}, kalibriert {calibrated} (Faktor {f}, nur aus den älteren berechnet).': '80 % range on the newer {n} backtests: uncalibrated {raw}, calibrated {calibrated} (factor {f}, computed from the older ones only).',
+  '80 %-Bereich an den jüngeren {n} Rückblicken: ohne Anpassung {raw}, angepasst {calibrated} (Faktor {f}, nur aus den älteren berechnet).': '80 % range on the newer {n} backtests: unadjusted {raw}, adjusted {calibrated} (factor {f}, computed from the older ones only).',
   'Wird ab 10 Rückblicken geprüft.': 'Checked from 10 backtests on.',
   'Genauigkeit': 'Accuracy',
   'Ø Abweichung {error} · Richtung {hits}/{runs} richtig': 'avg. error {error} · direction {hits}/{runs} right',
-  'Noch keine Prognose für {label} abgerechnet. Das geschieht, sobald ihr Zeitraum vorbei ist – beim Öffnen des Werts oder beim App-Start.': 'No forecast for {label} settled yet. That happens once its period is over – when the symbol is opened or the app starts.',
+  'Noch keine Prognose für {label} ausgewertet. Das geschieht, sobald ihr Zeitraum vorbei ist – beim Öffnen des Werts oder beim App-Start.': 'No forecast for {label} evaluated yet. That happens once its period is over: when the symbol is opened or the app starts.',
   'Archivieren ist ausgeschaltet (Prognose-Einstellungen).': 'Archiving is switched off (forecast settings).',
-  '{n} deiner Prognosen abgerechnet, davon {k} unabhängig (Zeiträume ohne Überschneidung).': '{n} of your forecasts settled, {k} of them independent (periods without overlap).',
+  '{n} deiner Prognosen ausgewertet, davon {k} unabhängig (Zeiträume ohne Überschneidung).': '{n} of your forecasts evaluated, {k} of them independent (periods without overlap).',
   'Noch zu wenige für eine sichere Aussage.': 'Still too few for a firm conclusion.',
   'Wie oft lag der echte Kurs im Bereich (wie angezeigt)?': 'How often was the real price inside the range (as shown)?',
-  'Ohne Kalibrierung: 80 %-Bereich {p}': 'Uncalibrated: 80 % range {p}',
+  'Ohne Anpassung: 80 %-Bereich {p}': 'Unadjusted: 80 % range {p}',
   'Ø Abweichung {error} · Richtung {p} richtig': 'avg. error {error} · direction {p} right',
   'Prognose-Qualität': 'Forecast quality',
   'Bilanz': 'Record',
@@ -931,8 +931,8 @@ export const EN: Record<string, string> = {
   'gering': 'low',
   'mittel': 'medium',
   'hoch': 'high',
-  'eher steigend': 'rather rising',
-  'eher fallend': 'rather falling',
+  'eher steigend': 'leaning up',
+  'eher fallend': 'leaning down',
   'keine klare Richtung': 'no clear direction',
   'unter dem 90 %-Bereich': 'below the 90 % range',
   'im 90 %-Bereich': 'in the 90 % range',
@@ -940,7 +940,7 @@ export const EN: Record<string, string> = {
   'im 50 %-Bereich': 'in the 50 % range',
   'über dem 90 %-Bereich': 'above the 90 % range',
   'Ohne Chronos-Abgleich: {reason}.': 'Without Chronos comparison: {reason}.',
-  'Fester Vergleich ohne Sprachmodell: die Einschätzung der Agenten gegen die tägliche Chronos-2-Prognose, die nur der Markt-Analyst samt Rückblick gesehen hat.': 'Fixed comparison without a language model: the agents\' rating against the daily Chronos-2 forecast, which only the market analyst saw, together with its backtest.',
+  'Vom Programm berechnet, nicht von einem Sprachmodell: Passt die Einschätzung der Agenten zur täglichen Chronos-2-Prognose? Nur der Markt-Analyst hat diese Prognose samt Rückblick gesehen.': 'Computed by the program, not by a language model: does the agents’ rating match the daily Chronos-2 forecast? Only the market analyst saw that forecast, together with its backtest.',
   'Abgleich mit Chronos-2': 'Comparison with Chronos-2',
   'Markt-Analyst nicht gewählt: Chronos ging nicht in die Analyse ein.': 'Market analyst not selected: Chronos was not part of the analysis.',
   'Markt-Analyst: Chronos {level} gewichtet – {reason}': 'Market analyst: Chronos weighted {level} – {reason}',
@@ -1062,7 +1062,7 @@ export const EN: Record<string, string> = {
   Kursfehler: 'Price error',
   'Kursfehler: {error}': 'Price error: {error}',
   'PC aus': 'PC off',
-  'PC nicht erreichbar, oder der Code ist abgelaufen bzw. schon benutzt. Ist das Handy im selben WLAN oder im VPN? Blockt eine Firewall am PC (z. B. Portmaster) die Verbindung?':
+  'PC nicht erreichbar, oder der Code ist abgelaufen oder schon benutzt. Ist das Handy im selben WLAN oder im VPN? Blockt eine Firewall am PC (z. B. Portmaster) die Verbindung?':
     'PC not reachable, or the code has expired or was already used. Is the phone on the same Wi-Fi or in the VPN? Is a firewall on the PC (e.g. Portmaster) blocking the connection?',
   'Das ist kein KandleOS-Kopplungscode.': 'This is not a KandleOS pairing code.',
   'Mit PC koppeln': 'Pair with PC',
@@ -1081,10 +1081,10 @@ export const EN: Record<string, string> = {
   'Vom PC entkoppeln? Die vom PC übernommenen Kurs-Keys werden auf dem Handy gelöscht. Am PC das Gerät unter „Handy koppeln“ ebenfalls entfernen.':
     'Unpair from the PC? The stock data keys taken over from the PC are deleted on the phone. Remove the device under “Pair a phone” on the PC as well.',
   'Entkoppeln': 'Unpair',
-  'Vom PC übernommen – Kursquelle und Keys am PC ändern.': 'Taken over from the PC – change the stock source and keys there.',
+  'Vom PC übernommen – Kursquelle und Keys am PC ändern.': 'Taken over from the PC. Change the stock source and keys there.',
   'Tab vom Handy': 'Tab from phone',
   'Geprüft wird, solange KandleOS läuft – mit Handy-Kopplung auch im Infobereich. Ein gekoppeltes Handy prüft zusätzlich selbst.':
-    'Checked while KandleOS runs – with phone pairing also from the notification area. A paired phone checks on its own as well.',
+    'Checked while KandleOS runs, with phone pairing also from the notification area. A paired phone checks on its own as well.',
   '(Handy)': '(phone)',
   'Beim ersten Abgleich übernimmt das Handy die Tabs vom PC. Deine Handy-Tabs mit Zeichnungen werden als Chart-Stände „Tab vom Handy“ gespeichert.':
     'On the first sync the phone takes over the tabs from the PC. Your phone tabs with drawings are kept as saved charts “Tab from phone”.',
@@ -1097,8 +1097,8 @@ export const EN: Record<string, string> = {
   'gilt nach „Speichern“': 'applies after “Save”',
   'Windows-Firewall: KandleOS darf Verbindungen aus deinem Netz annehmen (nur Port {port}).': 'Windows firewall: KandleOS may accept connections from your network (port {port} only).',
   'Windows-Firewall einrichten': 'Set up Windows firewall',
-  'Erlaubt nur KandleOS, nur Port {port} und nur Geräte aus deinem Netz – auch wenn das Netz in Windows „Öffentlich“ ist. Windows fragt dafür einmal nach Administrator-Rechten.': 'Allows only KandleOS, only port {port} and only devices on your network – even if Windows treats the network as “Public”. Windows asks once for administrator rights.',
-  'Die Firewall-Regel wurde nicht angelegt (Abfrage abgebrochen?).': 'The firewall rule was not created (prompt cancelled?).',
+  'Erlaubt nur KandleOS, nur Port {port} und nur Geräte aus deinem Netz – auch wenn das Netz in Windows „Öffentlich“ ist. Windows fragt dafür einmal nach Administrator-Rechten.': 'Allows only KandleOS, only port {port} and only devices on your network, even if Windows treats the network as “Public”. Windows asks once for administrator rights.',
+  'Die Firewall-Regel wurde nicht angelegt (Abfrage abgebrochen?).': 'The firewall rule was not created (prompt canceled?).',
   'Der Programmpfad enthält ungewöhnliche Zeichen; bitte die Regel von Hand anlegen.': 'The program path contains unusual characters; please create the rule by hand.',
   'Am PC: Einstellungen → Handy koppeln → Jetzt koppeln. Dann den Code hier scannen.': 'On the PC: Settings → Pair a phone → Pair now. Then scan the code here.',
   'Einen Moment …': 'One moment …',
@@ -1120,7 +1120,7 @@ export const EN: Record<string, string> = {
   'Auf diesem PC läuft {name}. Erlaube dort KandleOS eingehende Verbindungen im Heimnetz.': '{name} is running on this PC. Allow incoming connections on your home network for KandleOS there.',
   '„{name}“ ist gekoppelt. Watchlist, Zeichnungen und Alarme gleichen sich ab jetzt von selbst ab.': '“{name}” is paired. Watchlist, drawings and alarms now sync on their own.',
   'Watchlist, Zeichnungen und Alarme mit der KandleOS-App auf dem Handy abgleichen.': 'Sync the watchlist, drawings and alarms with the KandleOS app on your phone.',
-  'Ausgeschaltet – gekoppelte Handys erreichen den PC gerade nicht.': 'Turned off – paired phones cannot reach the PC right now.',
+  'Ausgeschaltet – gekoppelte Handys erreichen den PC gerade nicht.': 'Turned off. Paired phones cannot reach the PC right now.',
   'Einschalten': 'Turn on',
   'Weiteres Handy koppeln': 'Pair another phone',
   'Jetzt koppeln': 'Pair now',
@@ -1133,10 +1133,10 @@ export const EN: Record<string, string> = {
   'Vom Handy gestartet: Analyse von {symbol} läuft · {time}': 'Started from the phone: analysis of {symbol} running · {time}',
   'Die Analyse läuft auf deinem PC. Dafür das Handy mit dem PC koppeln: Menü ⋮ → „Mit PC koppeln“.':
     'The analysis runs on your PC. For that, pair the phone with the PC: menu ⋮ → “Pair with PC”.',
-  'PC nicht erreichbar – die Analyse läuft auf dem PC. Gespeicherte Analysen siehst du trotzdem.': 'PC not reachable – the analysis runs on the PC. Saved analyses are still shown.',
+  'PC nicht erreichbar – die Analyse läuft auf dem PC. Gespeicherte Analysen siehst du trotzdem.': 'PC not reachable. The analysis runs on the PC. Saved analyses are still shown.',
   'Die KI-Prognose rechnet KandleOS auf deinem PC. Dafür das Handy einmal mit dem PC koppeln. Jetzt koppeln?':
     'KandleOS on your PC computes the AI forecast. For that, pair the phone with the PC once. Pair now?',
-  'PC nicht erreichbar. Die KI-Prognose rechnet dein PC – ist er an und im selben WLAN oder VPN?': 'PC not reachable. Your PC computes the AI forecast – is it on and in the same Wi-Fi or VPN?',
+  'PC nicht erreichbar. Die KI-Prognose rechnet dein PC – ist er an und im selben WLAN oder VPN?': 'PC not reachable. Your PC computes the AI forecast. Is it on and on the same Wi-Fi or VPN?',
   'Das Prognosemodell fehlt am PC. Jetzt am PC laden (ca. 480 MB)?': 'The forecast model is missing on the PC. Download it on the PC now (about 480 MB)?',
   Laden: 'Download',
   Verwerfen: 'Discard',
@@ -1200,7 +1200,7 @@ export const EN: Record<string, string> = {
   'Geschäfte der letzten Tage können noch fehlen (BaFin meist 0–5 Tage, USA bis 2 Handelstage).': 'Deals of the last few days may still be missing (BaFin usually 0–5 days, US up to 2 trading days).',
   'Insider': 'Insider',
   'Meldungen': 'Filings',
-  'Marker nur für die geladenen Tage – Tageskerzen zeigen alle.': 'Markers only for the loaded days – daily candles show all.',
+  'Marker nur für die geladenen Tage – Tageskerzen zeigen alle.': 'Markers only for the loaded days; daily candles show all.',
   'Lade Events …': 'Loading events …',
   'Ohne Gewähr für Vollständigkeit.': 'No guarantee of completeness.',
   // Events: hover box in the chart
@@ -1231,8 +1231,8 @@ export const EN: Record<string, string> = {
   // Events: US listing (ADR) hint
   'Beim US-Wert {symbol} ({exchange}) melden Vorstände ihre Geschäfte seit März 2026 bei der SEC.': 'For the US listing {symbol} ({exchange}), directors and officers report their deals to the SEC since March 2026.',
   // Events: phone without its PC, German listing without ISIN
-  'Insider-Daten kommen über den gekoppelten PC – bitte KandleOS am PC aktualisieren.': 'Insider data comes through the paired PC – please update KandleOS on the PC.',
-  'ISIN unbekannt – BaFin-Daten nicht abrufbar.': 'ISIN unknown – BaFin data cannot be fetched.',
+  'Insider-Daten kommen über den gekoppelten PC – bitte KandleOS am PC aktualisieren.': 'Insider data comes through the paired PC. Please update KandleOS on the PC.',
+  'ISIN unbekannt – BaFin-Daten nicht abrufbar.': 'ISIN unknown, so BaFin data cannot be fetched.',
   // Phone: Events in the ⋮ menu
   'Events · {n} neu': 'Events · {n} new',
   'Mehr – neue Events': 'More – new events',
@@ -1261,7 +1261,7 @@ export const EN: Record<string, string> = {
   'raus {n}': 'out {n}',
   'auf Börsen danach {n}': 'on exchanges after {n}',
   'Schätzung von Coin Metrics': 'Estimate by Coin Metrics',
-  'Für Krypto zeigt KandleOS Börsenflüsse – die gibt es nur für BTC und ETH.': 'For crypto, KandleOS shows exchange flows – they exist for BTC and ETH only.',
+  'Für Krypto zeigt KandleOS Börsenflüsse – die gibt es nur für BTC und ETH.': 'For crypto, KandleOS shows exchange flows, which exist for BTC and ETH only.',
   '{n} Tage: {net}': '{n} days: {net}',
   'auf Börsen {n} {coin}': 'on exchanges {n} {coin}',
   'Zuflüsse auf Börsen sind keine Verkäufe. Die Zahlen sind Schätzungen von Coin Metrics über rund 24 Börsen und kommen einen Tag später.':
@@ -1269,7 +1269,7 @@ export const EN: Record<string, string> = {
   'Auffällige Tage': 'Unusual days',
   'Balken unter dem Chart': 'Bars below the chart',
   'Bestand auf Börsen zeigen': 'Show exchange holdings',
-  'Börsenflüsse gibt es nur als Tageswerte – die Balken erscheinen ab Tageskerzen.': 'Exchange flows are daily numbers – the bars show from daily candles up.',
+  'Börsenflüsse gibt es nur als Tageswerte – die Balken erscheinen ab Tageskerzen.': 'Exchange flows are daily numbers, so the bars appear from daily candles up.',
   'Daten: Coin Metrics Community ·': 'Data: Coin Metrics Community ·',
   'nur für nicht kommerzielle Nutzung': 'non-commercial use only',
   'Coin Metrics – tägliche Zu- und Abflüsse von BTC und ETH auf Börsen (Schätzung), nur bei eingeschalteten Events und geöffnetem BTC- oder ETH-Chart, höchstens einmal am Tag; gesendet werden nur Coin, Kennzahlen und Zeitraum. Daten unter CC BY-NC 4.0 (nur nicht kommerzielle Nutzung)':
@@ -1294,7 +1294,7 @@ export const EN: Record<string, string> = {
   'Einrichten geht nur am PC: Prognose-Menü → Reiter „Analyse“ → Einrichten.': 'Setup is only possible on the PC: forecast menu → “Analysis” tab → Set up.',
   'Die Analyse rechnet dein PC. Dafür das Handy einmal mit dem PC koppeln.': 'Your PC runs the analysis. Pair the phone with the PC once for this.',
   Koppeln: 'Pair',
-  'PC nicht erreichbar – ist er an und im selben WLAN oder VPN?': 'PC not reachable – is it on and in the same Wi-Fi or VPN?',
+  'PC nicht erreichbar – ist er an und im selben WLAN oder VPN?': 'PC not reachable. Is it on and on the same Wi-Fi or VPN?',
   'Analyse öffnen': 'Open analysis',
   'Noch nicht eingerichtet.': 'Not set up yet.',
   'Analyse läuft seit {n} Min.': 'Analysis running for {n} min.',

@@ -108,10 +108,10 @@ function CheckTab({ check }: { check: BacktestResult | null | 'pending' }) {
       <Band label={t('90 %-Bereich')} value={check.inside90} target={0.9} />
       <p className="mt-3 text-slate-200">{t('Stimmt „Chance ↑“?')}</p>
       <ChanceTable groups={check.chance} />
-      <p className="mt-3 text-slate-200">{t('Kalibrierung geprüft')}</p>
+      <p className="mt-3 text-slate-200">{t('Anpassung geprüft')}</p>
       {check.calibration ? (
         <p className="mt-1">
-          {t('80 %-Bereich an den jüngeren {n} Rückblicken: ohne Kalibrierung {raw}, kalibriert {calibrated} (Faktor {f}, nur aus den älteren berechnet).', {
+          {t('80 %-Bereich an den jüngeren {n} Rückblicken: ohne Anpassung {raw}, angepasst {calibrated} (Faktor {f}, nur aus den älteren berechnet).', {
             n: Math.floor(check.runs / 2),
             raw: pct(check.calibration.raw),
             f: check.calibration.factor.toLocaleString(locale(), { maximumFractionDigits: 2 }),
@@ -136,7 +136,7 @@ function ArchiveTab({ row, label }: { row: SummaryRow | null; label: string }) {
     return (
       <>
         <p className="text-muted">
-          {t('Noch keine Prognose für {label} abgerechnet. Das geschieht, sobald ihr Zeitraum vorbei ist – beim Öffnen des Werts oder beim App-Start.', { label })}
+          {t('Noch keine Prognose für {label} ausgewertet. Das geschieht, sobald ihr Zeitraum vorbei ist – beim Öffnen des Werts oder beim App-Start.', { label })}
         </p>
         {!archiving && <p className="mt-2 text-orange-400">{t('Archivieren ist ausgeschaltet (Prognose-Einstellungen).')}</p>}
       </>
@@ -145,14 +145,14 @@ function ArchiveTab({ row, label }: { row: SummaryRow | null; label: string }) {
   const avg = (v: number) => v / n
   return (
     <>
-      <p>{t('{n} deiner Prognosen abgerechnet, davon {k} unabhängig (Zeiträume ohne Überschneidung).', { n, k: row.independent })}</p>
+      <p>{t('{n} deiner Prognosen ausgewertet, davon {k} unabhängig (Zeiträume ohne Überschneidung).', { n, k: row.independent })}</p>
       {row.independent < FEW_INDEPENDENT && <p className="mt-1 text-muted">{t('Noch zu wenige für eine sichere Aussage.')}</p>}
       <p className="mt-3 text-slate-200">{t('Wie oft lag der echte Kurs im Bereich (wie angezeigt)?')}</p>
       <Band label={t('50 %-Bereich')} value={avg(row.sum.shown.in50)} target={0.5} />
       <Band label={t('80 %-Bereich')} value={avg(row.sum.shown.in80)} target={0.8} />
       <Band label={t('90 %-Bereich')} value={avg(row.sum.shown.in90)} target={0.9} />
       {Math.abs(row.sum.shown.in80 - row.sum.raw.in80) > 1e-9 && (
-        <p className="mt-1 text-muted">{t('Ohne Kalibrierung: 80 %-Bereich {p}', { p: pct(avg(row.sum.raw.in80)) })}</p>
+        <p className="mt-1 text-muted">{t('Ohne Anpassung: 80 %-Bereich {p}', { p: pct(avg(row.sum.raw.in80)) })}</p>
       )}
       <p className="mt-3 text-slate-200">{t('Stimmt „Chance ↑“?')}</p>
       <ChanceTable groups={row.chance.map((g) => ({ cases: g.cases, said: g.cases ? g.said / g.cases : 0, rose: g.cases ? g.rose / g.cases : 0 }))} />

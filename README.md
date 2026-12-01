@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/08937b61-0954-4af9-a7fc-89ec120ba1f5
 
 
 
-![KandleOS with Bitcoin on daily candles: a calibrated Chronos-2 forecast with uncertainty ranges and the values of one forecast step, EMA 20/50/200, RSI, the daily flow of BTC onto and off exchanges, Fibonacci and trend line drawings, a price alarm, three chart tabs and the watchlist with pinned values and folders](docs/screenshot.webp)
+![KandleOS with Bitcoin on daily candles: a Chronos-2 forecast with adjusted uncertainty ranges and the values of one forecast step, EMA 20/50/200, RSI, the daily flow of BTC onto and off exchanges, Fibonacci and trend line drawings, a price alarm, three chart tabs and the watchlist with pinned values and folders](docs/screenshot.webp)
 
 ## Why KandleOS?
 
@@ -54,7 +54,7 @@ https://github.com/user-attachments/assets/08937b61-0954-4af9-a7fc-89ec120ba1f5
 - **Tabs and search:** up to 3 chart tabs, full-screen mode (drawing works there too), symbol search by name, ticker, ISIN or WKN with filters for stocks, ETFs and crypto, company info with ISIN and WKN
 - **AI forecast ([Chronos-2](https://huggingface.co/amazon/chronos-2)):** runs locally on your CPU via ONNX. Shows a 50/80/90 % fan or forecast candles, a plain-language summary (direction, range, probability of a higher price) and a backtest so you can see how accurate past forecasts were
 - **Forecast quality:** up to 30 backtests per forecast (older candles are loaded for them) show how often the price stayed inside
-  the 90 % range and whether "higher price" calls were right. A local forecast archive settles your own forecasts once their time
+  the 90 % range and whether "higher price" calls were right. A local forecast archive evaluates your own forecasts once their time
   has passed and keeps a running track record per symbol and candle size
 - **Optional in-depth analysis with [TradingAgents](https://github.com/TauricResearch/TradingAgents):** AI agents using your own API keys, or fully local with Ollama or LM Studio.
   The market analyst gets the daily Chronos-2 forecast with its track record, and the report compares the agents' decision with it

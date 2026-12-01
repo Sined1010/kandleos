@@ -11,7 +11,7 @@ const button = 'rounded-lg px-4 py-3 text-sm text-white ring-1 ring-line active:
 
 const message = (e: unknown) =>
   (e as Error).message === 'offline'
-    ? t('PC nicht erreichbar, oder der Code ist abgelaufen bzw. schon benutzt. Ist das Handy im selben WLAN oder im VPN? Blockt eine Firewall am PC (z. B. Portmaster) die Verbindung?')
+    ? t('PC nicht erreichbar, oder der Code ist abgelaufen oder schon benutzt. Ist das Handy im selben WLAN oder im VPN? Blockt eine Firewall am PC (z. B. Portmaster) die Verbindung?')
     : (e as Error).message
 
 // Android's WebView has a built-in barcode reader (from the phone's own system services, nothing we ship); it reads a

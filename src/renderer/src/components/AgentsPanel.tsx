@@ -39,7 +39,7 @@ const TABS = [
 // The common failures in plain words; the technical message follows for details.
 const HINTS: [RegExp, string][] = [
   // First: its token counts ("45859 tokens") could hold a 401/429/404 and match a rule below.
-  [/context[ _]?(size|length|window)|exceed_context|n_ctx|prompt is too long|token count.*exceeds/i, msg('Das Modell hat zu wenig Kontext für diese Analyse. In LM Studio bzw. Ollama die Kontextlänge deutlich erhöhen (je nach Modell 16.000 bis 48.000 oder mehr) oder ein Modell mit größerem Kontext wählen.')],
+  [/context[ _]?(size|length|window)|exceed_context|n_ctx|prompt is too long|token count.*exceeds/i, msg('Das Modell hat zu wenig Kontext für diese Analyse. In LM Studio oder Ollama die Kontextlänge deutlich erhöhen (je nach Modell 16.000 bis 48.000 oder mehr) oder ein Modell mit größerem Kontext wählen.')],
   [/authentication|401|invalid.*(api.?key|x-api-key)|incorrect api key/i, msg('Der API-Key wurde vom Anbieter abgelehnt. Bitte in „Einrichten“ prüfen.')],
   [/402|insufficient|credit|billing|quota/i, msg('Beim Anbieter fehlt Guthaben oder das Kontingent ist aufgebraucht.')],
   [/429|rate.?limit|overloaded/i, msg('Der Anbieter ist ausgelastet oder das Anfragelimit ist erreicht. Später erneut versuchen.')],
@@ -89,7 +89,7 @@ function ChronosBox({ chronos, decision, analysis }: { chronos: ChronosSnapshot 
   return (
     <div
       className="mx-3 mt-2 space-y-0.5 rounded-lg bg-bg p-2 ring-1 ring-line"
-      title={t('Fester Vergleich ohne Sprachmodell: die Einschätzung der Agenten gegen die tägliche Chronos-2-Prognose, die nur der Markt-Analyst samt Rückblick gesehen hat.')}
+      title={t('Vom Programm berechnet, nicht von einem Sprachmodell: Passt die Einschätzung der Agenten zur täglichen Chronos-2-Prognose? Nur der Markt-Analyst hat diese Prognose samt Rückblick gesehen.')}
     >
       <p className="font-semibold text-slate-200">{t('Abgleich mit Chronos-2')}</p>
       <p>
@@ -126,7 +126,7 @@ function ChronosBox({ chronos, decision, analysis }: { chronos: ChronosSnapshot 
       </p>
       <p className="text-[11px] text-muted/80">
         {t('Stand {date} · {pair} · Tageskerzen', { date: new Date(chronos.asOf * 1000).toLocaleDateString(locale()), pair: chronos.pair })}
-        {chronos.factor ? ' · ' + t('Bänder ×{f} kalibriert', { f: chronos.factor.toLocaleString(locale(), { maximumFractionDigits: 2 }) }) : ''}
+        {chronos.factor ? ' · ' + t('Bereiche ×{f} angepasst', { f: chronos.factor.toLocaleString(locale(), { maximumFractionDigits: 2 }) }) : ''}
       </p>
     </div>
   )
@@ -637,7 +637,7 @@ function Intro({ symbol, supported, onSetup }: { symbol: string; supported: bool
           {t('von Anthropic (Claude), OpenAI, Google, DeepSeek oder Alibaba (Qwen). Jede Analyse kostet dort Guthaben, weil viele Modellaufrufe nötig sind.')}
         </li>
         <li>
-          <span className="text-slate-300">{t('Oder Ollama bzw. LM Studio')}</span>{' '}
+          <span className="text-slate-300">{t('Oder Ollama oder LM Studio')}</span>{' '}
           {t('für KI auf dem eigenen Rechner: kostenlos und offline, aber langsamer und mit schwächeren Ergebnissen; braucht einen leistungsstarken PC.')}
         </li>
         <li>

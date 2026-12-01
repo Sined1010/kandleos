@@ -163,8 +163,8 @@ const SOURCE: Record<StockSource, [dot: string, label: string, hint: string]> = 
 }
 
 const FEED: Record<Exclude<FeedStatus['state'], 'off'>, [dot: string, label: string, hint: string]> = {
-  checking: ['bg-yellow-400 animate-pulse', msg('Finnhub · prüfe Key…'), msg('API-Key wird geprüft.')],
-  connecting: ['bg-yellow-400 animate-pulse', msg('Finnhub · verbinde…'), msg('Key gültig, Echtzeit-Verbindung wird aufgebaut.')],
+  checking: ['bg-yellow-400 animate-pulse', msg('Finnhub · prüfe Key …'), msg('API-Key wird geprüft.')],
+  connecting: ['bg-yellow-400 animate-pulse', msg('Finnhub · verbinde …'), msg('Key gültig, Echtzeit-Verbindung wird aufgebaut.')],
   live: ['bg-up', msg('Finnhub · live'), msg('Key gültig, Echtzeit-Verbindung aktiv.')],
   error: ['bg-down', msg('Finnhub · Fehler'), msg('Aktienkurse kommen ersatzweise über die gewählte Datenquelle.')]
 }
@@ -302,7 +302,7 @@ function NumberField(p: { label: string; title: string; min: number; max: number
 }
 
 const PATTERNS_INFO = msg(
-  'Zeigt bekannte Kerzenmuster (Hammer, Engulfing, Morning Star, Harami, Doji, Three White Soldiers und ihre Gegenstücke) an den letzten 3 fertigen Kerzen. Fahr über das Schild oder tippe es an, um die Erklärung zu sehen. „Im Rückblick richtig“ zählt, wie oft der Kurs bei diesem Wert 5 Kerzen nach dem Muster in die angedeutete Richtung lief, „ohne Muster“ dasselbe nach jedem Rückgang bzw. Anstieg ohne dieses Muster. Erst der Abstand zeigt, ob das Muster etwas bringt: Kräht der Hahn, scheint in 70 % der Fälle die Sonne – im Sommer aber ohnehin an 70 % der Tage. Auch „bisher besser“ kann Zufall sein, etwa jede 20. Karte zeigt das zufällig.'
+  'Zeigt bekannte Kerzenmuster (Hammer, Engulfing, Morning Star, Harami, Doji, Three White Soldiers und ihre Gegenstücke) an den letzten 3 fertigen Kerzen. Fahr über das Schild oder tippe es an, um die Erklärung zu sehen. „Im Rückblick richtig“ zählt, wie oft der Kurs bei diesem Wert 5 Kerzen nach dem Muster in die angedeutete Richtung lief, „ohne Muster“ dasselbe nach jedem Rückgang oder Anstieg ohne dieses Muster. Erst der Abstand zeigt, ob das Muster etwas bringt: Kräht der Hahn, scheint in 70 % der Fälle die Sonne – im Sommer aber ohnehin an 70 % der Tage. Auch „bisher besser“ kann Zufall sein, etwa jedes 20. Muster zeigt das rein zufällig.'
 )
 
 export function IndicatorMenu({ onClose }: { onClose: () => void }) {
