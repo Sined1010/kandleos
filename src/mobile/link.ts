@@ -31,6 +31,11 @@ export { usePcStatus }
 const client = createLinkClient({ http: capHttp, load, save, onRemoved: () => unpair() })
 export const call = client.call
 
+const NO_KEYS: SourceKeys = { finnhub: '', alpaca: null, stockSource: null, yahooExtra: false }
+// Raised first thing, synchronously, by unpair() and a new pairing: a hello still under way sees it without a storage
+// read (one that fails reads as "no pairing" and must not clear the keys of a paired phone).
+let pairingGen = 0
+
 async function applyKeys(k: SourceKeys): Promise<void> {
   const s = useStore.getState()
   s.setFinnhubKey(k.finnhub)
@@ -46,15 +51,23 @@ const deviceName = () => /Android [\d.]+; ([^;)]+)/.exec(navigator.userAgent)?.[
 
 /** Asks the PC whether it is there; fetches the stock keys again when they changed on the PC. */
 export async function hello(): Promise<void> {
+  const gen = pairingGen
   const p = await load()
   if (!p) return usePcStatus.setState({ state: 'none' })
   let reached = false
   try {
     const res = (await call('hello')) as { keysVersion: string }
     if (res.keysVersion !== p.keysVersion) {
-      await applyKeys((await call('keys')) as SourceKeys)
+      const keys = (await call('keys')) as SourceKeys
+      // Unpaired or paired anew while the keys were on their way: they belong to a pairing that is gone.
+      if (gen !== pairingGen) return
+      await applyKeys(keys)
+      // Unpaired during applyKeys: what it set after unpair() goes again.
+      if (gen !== pairingGen) return void (await applyKeys(NO_KEYS).catch(() => {}))
+      // Read again for the newest counter; checked after the read, so no unpair began before this save is issued.
       const now = await load()
-      if (now) await save({ ...now, keysVersion: res.keysVersion })
+      if (gen !== pairingGen) return
+      if (now?.deviceId === p.deviceId) await save({ ...now, keysVersion: res.keysVersion })
     }
     reached = true
     usePcStatus.setState({ state: 'online', pcName: p.pcName, lastSeen: Date.now() })
@@ -80,6 +93,7 @@ export async function pairWith(code: PairingCode): Promise<void> {
   // The address that answered last always stays; the port is fixed (LINK_PORT), a link cannot change it.
   if (p?.pcId === code.pc) await save({ ...p, addrs: [...new Set([...code.addrs.slice(0, 7), ...p.addrs])].slice(0, 8) })
   else {
+    pairingGen++
     const { keys } = await client.pair(code, deviceName())
     await applyKeys(keys)
   }
@@ -88,8 +102,9 @@ export async function pairWith(code: PairingCode): Promise<void> {
 
 /** Ends the pairing on this phone: the stock keys came from the PC, so they go too; the start window asks again. */
 export async function unpair(): Promise<void> {
+  pairingGen++
   await KandleNative.secureRemove({ name: SECURE })
-  await applyKeys({ finnhub: '', alpaca: null, stockSource: null, yahooExtra: false })
+  await applyKeys(NO_KEYS)
   resetSync()
   usePcStatus.setState({ state: 'none', pcName: '', lastSeen: null, syncFailed: false })
 }
