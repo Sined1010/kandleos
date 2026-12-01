@@ -98,7 +98,8 @@ async function answer(raw: string, release: () => void): Promise<string | null> 
   const f = load()
   const before = f.devices
   const open = pairing
-  // Every request changes lastSeen; the final save is skipped when nothing changed after the one in `accepted`.
+  // Every counted request changes lastSeen (an uncounted one changes nothing); the final save is skipped when nothing
+  // changed after the one in `accepted`.
   let saved = before
   const save = async (devices: LinkDevice[]) => {
     if (devices === saved) return
@@ -135,8 +136,9 @@ function start(): Promise<void> {
       else chunks.push(c)
     })
     req.on('end', () => {
-      // One at a time until its counter is saved, so two requests cannot both pass the same counter; the op itself
-      // (a forecast taking seconds) then runs beside the next requests.
+      // One at a time until its counter is saved, so two requests cannot both pass the same counter (only the read-only
+      // uncounted ops of linkHandler.ts may, on purpose); the op itself (a forecast taking seconds) then runs beside the
+      // next requests.
       let release!: () => void
       const turn = new Promise<void>((ok) => (release = ok))
       const run = queue.then(() => answer(Buffer.concat(chunks).toString('utf8'), release))

@@ -122,10 +122,9 @@ public class AnalysisWorker extends Worker {
             JSONObject p = new JSONObject(raw);
             String device = p.getString("deviceId");
             byte[] key = LinkCrypto.fromB64url(p.getString("key"));
-            // Strictly growing and saved before sending, shared with the app (linkClient.ts nextCtr).
+            // Above the app's last counter (linkClient.ts saves it before sending), but not saved: the PC does not count
+            // agents.job (linkHandler.ts UNCOUNTED), and writing "link" back could restore a pairing just removed.
             long ctr = Math.max(System.currentTimeMillis(), p.optLong("lastCtr", 0) + 1);
-            p.put("lastCtr", ctr);
-            store.set("link", p.toString());
             String[] nc = LinkCrypto.seal(key, device, new JSONObject().put("ctr", ctr).put("op", "agents.job").put("args", started).toString(), "req");
             String env = new JSONObject().put("d", device).put("n", nc[0]).put("c", nc[1]).toString();
             JSONArray addrs = p.getJSONArray("addrs");
@@ -138,8 +137,8 @@ public class AnalysisWorker extends Worker {
                 String body = LinkCrypto.open(key, device, r.optString("n"), r.optString("c"), "res");
                 if (body == null) continue;
                 JSONObject b = new JSONObject(body);
-                // Only the answer to this very message counts.
-                if (b.optLong("ctr") != ctr) continue;
+                // Only the answer to this very message counts: same counter and, if stamped (not by a 1.0.1 PC), same op.
+                if (b.optLong("ctr") != ctr || (b.has("op") && !"agents.job".equals(b.opt("op")))) continue;
                 return b.optJSONObject("res");
             }
         } catch (Exception e) {

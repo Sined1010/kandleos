@@ -144,3 +144,20 @@ test('an address that never finishes its reply is given up after twice the time 
   // The address that answered moved to the front, so the next call does not wait at all.
   assert.deepEqual(await c.call('hello', undefined, 20), { pcNow: 1 })
 })
+
+// R1: the PC does not count agents.job, so the app may reuse the background check's counter (phone clock set back).
+// The op stamped into the reply keeps a recorded agents.job answer from passing as the answer to another op.
+const stamped = (op: string) => async (env: Envelope) => {
+  const o = await openEnvelope(devKey, env, 0, 'req')
+  return o.ok ? sealEnvelope(devKey, 'dev', { ctr: o.body.ctr, op, res: { pcNow: 1 } }, 'res') : null
+}
+
+test('a reply stamped for another op is no answer', async () => {
+  const { c } = client(fakePc(['10.0.0.1', '10.0.0.2'], stamped('agents.job')).http)
+  await assert.rejects(c.call('keys'), /offline/)
+})
+
+test('a reply stamped for this op is the answer; an unstamped one (PC 1.0.1) still is', async () => {
+  assert.deepEqual(await client(fakePc(['10.0.0.1'], stamped('keys')).http).c.call('keys'), { pcNow: 1 })
+  assert.deepEqual(await client(fakePc(['10.0.0.1']).http).c.call('keys'), { pcNow: 1 })
+})

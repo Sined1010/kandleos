@@ -29,7 +29,7 @@ export interface LinkContext {
   keys: () => SourceKeys
   /** Ops the window answers (sync); throws Error('unknown-op') for anything it does not know. */
   forward: (op: string, args: unknown, device: string) => Promise<unknown>
-  /** Called with the new counter in place before the op runs; link.ts saves it and lets the next request in. */
+  /** Called with the new counter in place (state unchanged for an uncounted op) before the op runs; link.ts saves it and lets the next request in. */
   accepted?: (state: LinkState) => Promise<void>
 }
 
@@ -54,6 +54,11 @@ export function mergeDevices(current: LinkDevice[], before: LinkDevice[], after:
   for (const a of after) if (!before.some((b) => b.id === a.id) && !out.some((c) => c.id === a.id)) out.push(a)
   return out
 }
+
+// Ops whose counter must still be above lastCtr but is not kept: the Android background check (AnalysisWorker) sends
+// agents.job beside the app and could otherwise take the app's next counter away (R1). Only read-only ops: a replayed
+// message must not change anything on the PC.
+const UNCOUNTED = new Set(['agents.job'])
 
 export async function handleRequest(env: unknown, state: LinkState, ctx: LinkContext): Promise<{ state: LinkState; reply: Reply }> {
   const e = env as Envelope
@@ -96,8 +101,10 @@ export async function handleRequest(env: unknown, state: LinkState, ctx: LinkCon
   const opened = await openEnvelope(key, e, device.lastCtr, 'req')
   if (!opened.ok) return { state, reply: null }
   const { ctr, op, args } = opened.body
-  const next = { ...state, devices: state.devices.map((d) => (d === device ? { ...d, lastCtr: ctr, lastSeen: ctx.now } : d)) }
-  // From here a replay of this message is refused, so a long op (a forecast) need not hold up other requests.
+  // An uncounted op changes nothing, not even lastSeen, and the unchanged state means link.ts writes no file.
+  const next = UNCOUNTED.has(String(op)) ? state : { ...state, devices: state.devices.map((d) => (d === device ? { ...d, lastCtr: ctr, lastSeen: ctx.now } : d)) }
+  // From here a replay of a counted message is refused (an uncounted one until the next counted message), so a long op
+  // (a forecast) need not hold up other requests.
   await ctx.accepted?.(next)
 
   let body: Record<string, unknown>
@@ -114,5 +121,6 @@ export async function handleRequest(env: unknown, state: LinkState, ctx: LinkCon
     const message = (err as Error).message
     body = { error: message && message !== 'removed' ? message : 'failed' }
   }
-  return { state: next, reply: await sealEnvelope(key, device.id, { ctr, ...body }, 'res') }
+  // `op` names what this answers: an uncounted op's counter may come again with another op (linkClient.ts send).
+  return { state: next, reply: await sealEnvelope(key, device.id, { ctr, op, ...body }, 'res') }
 }

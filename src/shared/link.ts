@@ -1,7 +1,7 @@
 // PC <-> phone link (Android Abschnitt 2): the pairing QR code and the encrypted envelope every message travels in.
 // AES-256-GCM via WebCrypto, which Electron's main process and the Android WebView both have. The envelope's device
-// id and its direction are bound as additional data, the counter inside the ciphertext stops replays. No plaintext ever
-// goes over the wire.
+// id and its direction are bound as additional data, the counter inside the ciphertext stops replays (except of the
+// read-only ops linkHandler.ts leaves uncounted). No plaintext ever goes over the wire.
 
 export const LINK_PORT = 47321
 const PREFIX = 'kandleos:'
@@ -138,5 +138,6 @@ export function isPrivateAddress(ip: string): boolean {
   return s === '::1' || /^f[cd][0-9a-f]{0,2}:/.test(s) || /^fe[89ab][0-9a-f]?:/.test(s)
 }
 
-/** Strictly growing message counter; the clock only makes it start high after a reinstall. */
+/** Strictly growing message counter per sender (app and AnalysisWorker may meet on one value, linkClient.ts send); the
+ * clock only makes it start high after a reinstall. */
 export const nextCtr = (last: number, now = Date.now()) => Math.max(now, last + 1)

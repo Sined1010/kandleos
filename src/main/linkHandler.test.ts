@@ -142,3 +142,73 @@ test('accepted is told the new counter before forward runs, so the next request 
   assert.deepEqual(order, ['accepted 9', 'forward'])
   assert.equal(r.state.devices[0].lastCtr, 9)
 })
+
+// R1: the Android background check (agents.job) must never take the app's counter away.
+async function paired() {
+  const { state } = await pairPhone()
+  const dev = state.devices[0]
+  const key = fromB64url(dev.key)!
+  const seal = (ctr: number, op: string) => sealEnvelope(key, dev.id, { ctr, op }, 'req')
+  return { state, seal }
+}
+const jobCtx = (now = 600) => ctx(now, async () => ({ running: false }))
+
+test('agents.job does not use up its counter: a lower hello after it still gets in', async () => {
+  const { state, seal } = await paired()
+  const job = await handleRequest(await seal(10, 'agents.job'), state, jobCtx())
+  assert.ok(job.reply)
+  const hello = await handleRequest(await seal(9, 'hello'), job.state, ctx(700))
+  assert.ok(hello.reply)
+  assert.equal(hello.state.devices[0].lastCtr, 9)
+})
+
+test('agents.job at or below the last counter gets no answer', async () => {
+  const { state, seal } = await paired()
+  const hello = await handleRequest(await seal(5, 'hello'), state, ctx(600))
+  const job = await handleRequest(await seal(5, 'agents.job'), hello.state, jobCtx())
+  assert.equal(job.reply, null)
+})
+
+test('the same agents.job twice is answered twice and changes nothing', async () => {
+  const { state, seal } = await paired()
+  const env = await seal(10, 'agents.job')
+  const a = await handleRequest(env, state, jobCtx(600))
+  const b = await handleRequest(env, a.state, jobCtx(700))
+  assert.ok(a.reply)
+  assert.ok(b.reply)
+  // The very same object: link.ts then skips writing the device file.
+  assert.equal(a.state, state)
+  assert.equal(b.state, state)
+  assert.equal(b.state.devices[0].lastCtr, 0)
+  assert.equal(b.state.devices[0].lastSeen, 500)
+})
+
+test('accepted is called for agents.job too, with the unchanged state', async () => {
+  const { state, seal } = await paired()
+  let seen: LinkState | null = null
+  await handleRequest(await seal(10, 'agents.job'), state, { ...jobCtx(), accepted: async (s: LinkState) => void (seen = s) })
+  assert.equal(seen, state)
+})
+
+test('after a counted request with a higher number the old agents.job gets no answer', async () => {
+  const { state, seal } = await paired()
+  const env = await seal(10, 'agents.job')
+  const job = await handleRequest(env, state, jobCtx())
+  assert.ok(job.reply)
+  const hello = await handleRequest(await seal(11, 'hello'), job.state, ctx(700))
+  const again = await handleRequest(env, hello.state, jobCtx(800))
+  assert.equal(again.reply, null)
+})
+
+test('the reply to each answered op names that op', async () => {
+  const { state, seal } = await paired()
+  const key = fromB64url(state.devices[0].key)!
+  const job = await handleRequest(await seal(10, 'agents.job'), state, jobCtx())
+  const hello = await handleRequest(await seal(11, 'hello'), job.state, ctx(700))
+  const op = async (r: { reply: unknown }) => {
+    const o = await openEnvelope(key, r.reply as Envelope, 0, 'res')
+    return o.ok ? o.body.op : null
+  }
+  assert.equal(await op(job), 'agents.job')
+  assert.equal(await op(hello), 'hello')
+})

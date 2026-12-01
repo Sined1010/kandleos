@@ -50,8 +50,10 @@ export function createLinkClient(deps: LinkDeps) {
       if (reply === undefined) continue
       // Anything not sealed with our key (another PC on an old address, a stranger) is not an answer.
       const opened = await openEnvelope(key, reply as Envelope, ctr - 1, 'res')
-      // Only the answer to this very message counts (same counter), never an old one.
-      if (opened.ok && opened.body.ctr === ctr) return { addr, body: opened.body }
+      // Only the answer to this very message counts (same counter), never an old one. The PC does not count agents.job
+      // (linkHandler.ts UNCOUNTED), so its counter may come again here: the op it answers must match too, if stamped
+      // (a 1.0.1 PC stamps none).
+      if (opened.ok && opened.body.ctr === ctr && (opened.body.op === undefined || opened.body.op === body.op)) return { addr, body: opened.body }
     }
     return null
   }
@@ -60,7 +62,8 @@ export function createLinkClient(deps: LinkDeps) {
     const p = await deps.load()
     if (!p) throw new Error('not-paired')
     const ctr = nextCtr(p.lastCtr)
-    // Saved before sending: a counter is never used twice, even if the app dies mid-request.
+    // Saved before sending: the app never uses a counter twice, even if it dies mid-request (the background check may
+    // reuse one, see send).
     await deps.save({ ...p, lastCtr: ctr })
     const got = await send(p.addrs, p.port, fromB64url(p.key)!, p.deviceId, ctr, { op, args }, timeoutMs)
     if (!got) throw new Error('offline')
