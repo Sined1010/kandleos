@@ -171,7 +171,7 @@ nothing is downloaded or installed automatically. A paired phone talks to your P
 VPN; every message is encrypted with a key that only the two devices know, and nothing goes through a server.
 With events switched on (they are off by default), opening a German stock sends its ISIN to BaFin to load the insider deals of that company,
 and opening a BTC or ETH chart asks Coin Metrics for the daily exchange flows (only the coin, the figures and the date range are sent).
-With an account size entered, the position calculator asks Binance (EUR/USDT) or, if chosen as a data source, Yahoo Finance
+With an account size entered, the position size calculation asks Binance (EUR/USDT) or, if chosen as a data source, Yahoo Finance
 for the exchange rate, only when account and price currency differ (only the currency pair is sent); account size and risk stay on your computer.
 Details are in the app under **About KandleOS**.
 

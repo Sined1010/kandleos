@@ -47,9 +47,8 @@ export default function PositionSettings() {
   const fractional = useStore((s) => s.posFractional)
   return (
     <>
-      <h3 className="settings-title settings-rule">{t('Positionsrechner')}</h3>
       <NumberField id="pos-account" label={t('Kontogröße')} field="posAccount" ok={(n) => n > 0} empty={null} grouped />
-      <p className="mb-2 text-xs text-muted">{t('Leere Kontogröße = Rechner aus; die Box zeigt dann alles wie heute.')}</p>
+      <p className="mb-2 text-xs text-muted">{t('Leere Kontogröße = aus; die Box zeigt dann nur Kurse und Abstände.')}</p>
       <div className="mb-2 flex items-center justify-between gap-2">
         <label htmlFor="pos-currency" className="text-xs text-muted">
           {t('Kontowährung')}
@@ -78,7 +77,7 @@ export default function PositionSettings() {
         />
         <span>{t('Bruchstücke erlaubt')}</span>
       </label>
-      <p className="mb-3 text-xs text-muted">
+      <p className="text-xs text-muted">
         {t('Bleibt auf diesem Gerät (und in „Daten sichern“). Wird nicht mit dem Handy abgeglichen und nicht in Chart-Stände gespeichert.')}
       </p>
     </>

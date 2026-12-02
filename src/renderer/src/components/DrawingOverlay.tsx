@@ -22,7 +22,7 @@ import {
   sinePrice
 } from '../lib/geometry'
 import { anchoredVwap, anchorIndex } from '../lib/indicators'
-import { BOX_BARS, boxNumbers, boxState, dragBox, newBox, positionSize, type BoxDrawing } from '../lib/positionBox'
+import { BOX_BARS, boxNumbers, boxState, dragBox, endAgain, newBox, positionSize, type BoxDrawing } from '../lib/positionBox'
 import { positionSetup } from '../lib/fx'
 import { useFxFetch } from '../services/fxRate'
 import { metaFor, useChartMeta } from '../store/chartMeta'
@@ -35,7 +35,7 @@ import { mainPanePoint, onChartTap, TAP } from '../lib/chartTap'
 import { LINE_REACH, nearestPoint, pickAt, pillLeft } from '../lib/linePick'
 import { aimAt, pinchRange, type PinchStart } from '../lib/touchAim'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
-import { Crosshair, Trash2 } from 'lucide-react'
+import { Crosshair, Settings, Trash2 } from 'lucide-react'
 import { drawingsKey, useQuotes, useStore, type Drawing, type Point, type Tool } from '../store/useStore'
 import { alarmClock, isArmed } from '../../../shared/alarms'
 
@@ -145,7 +145,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
   const [hoverBox, setHoverBox] = useState<string | null>(null)
   const setAlarmUntil = useStore((s) => s.setAlarmUntil)
   const quote = useQuotes((s) => s.quotes[symbol])
-  // Position calculator: what the boxes need to size a position (and the rate fetch, only while a box exists).
+  // Position size: what the boxes need to size a position (and the rate fetch, only while a box exists).
   const language = useStore((s) => s.language)
   const posPrefs = useStore(
     useShallow((s) => ({ posAccount: s.posAccount, posCurrency: s.posCurrency, posRiskPct: s.posRiskPct, posFee: s.posFee, posFractional: s.posFractional, fxRates: s.fxRates, fxManual: s.fxManual }))
@@ -162,7 +162,12 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
   // End handle being dragged (shown before it is stored), and why the last alarm switch did nothing.
   const [untilDrag, setUntilDrag] = useState<{ id: string; time: number } | null>(null)
   const [alarmHint, setAlarmHint] = useState('')
-  useEffect(() => setAlarmHint(''), [selectedId])
+  // The box's position size fields, opened by its gear in place of the card.
+  const [posOpen, setPosOpen] = useState(false)
+  useEffect(() => {
+    setAlarmHint('')
+    setPosOpen(false)
+  }, [selectedId])
   const svgRef = useRef<SVGSVGElement>(null)
   // Clicked points of the drawing in progress, plus the point under the mouse for the preview.
   const [draft, setDraft] = useState<Point[]>([])
@@ -233,6 +238,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
         setTool('cursor')
         dragRef.current = null
         setDrag(null)
+        setPosOpen(false)
       }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) removeDrawing(selectedId)
     }
@@ -460,15 +466,10 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
   const addPoint = (p: Point | null) => {
     if (!p || tool === 'cursor') return
     if (tool === 'long' || tool === 'short') {
-      // One click: a box with ATR distances, BOX_BARS wide, its target and stop armed (not on old bars).
+      // One click: a box with ATR distances, BOX_BARS wide. No alarms yet: many boxes are only a "what if"; target or
+      // stop in the bar below arms the pair with one click.
       const id = crypto.randomUUID()
-      const right = logicalToTime(axis, logicalOf(p.time) + BOX_BARS, step)
-      addDrawing(newBox(tool, id, p, data, right))
-      const now = alarmClock(quote?.time)
-      if (right > now) {
-        armBoxAlarms(id, now, quote?.price)
-        showPillRef.current(pillsOf(id))
-      }
+      addDrawing(newBox(tool, id, p, data, logicalToTime(axis, logicalOf(p.time) + BOX_BARS, step)))
       setTool('cursor')
       select(id)
       return
@@ -1287,11 +1288,12 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
     const q = useQuotes.getState().quotes[symbol]
     // Switching off needs no price; switching on does (the direction comes from it).
     const on = alarmsOf(d.id).some((a) => a.line?.part === part)
-    // A box whose trade is decided (reached, switched off, run out): target or stop arms the pair again together.
+    // A new box, or one whose trade is decided (reached, switched off, run out): target or stop arms the pair together.
     const pair = alarmsOf(d.id).filter((a) => a.line?.part === 'target' || a.line?.part === 'stop')
-    if ((part === 'target' || part === 'stop') && pair.length && !pair.some(isArmed)) {
+    if ((part === 'target' || part === 'stop') && !pair.some(isArmed)) {
       if (!q) return setAlarmHint(t('Aktueller Kurs nötig.'))
       armBoxAlarms(d.id, alarmClock(q.time), q.price)
+      setAlarmHint('')
       return showPill(pillsOf(d.id))
     }
     if (!q && !on) return setAlarmHint(t('Aktueller Kurs nötig.'))
@@ -1299,6 +1301,9 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
     setAlarmHint(r === 'at-price' ? t('Der Kurs liegt schon dort.') : r === 'no-price' ? t('Diese Linie hat hier keinen Preis.') : '')
     if (!on && r === undefined) showPill([`${d.id}|${part}`])
   }
+  // "ohne Ende" clicked: an end again (lib/positionBox endAgain), BOX_BARS whole bars ahead at least; the handle fine-tunes it.
+  // No bars loaded yet: no time to count from (it would store NaN).
+  const limitAlarms = (d: Drawing) => axis.length > 0 && updateDrawing(endAgain(d, logicalToTime(axis, Math.ceil(logicalOf(now)) + BOX_BARS, step), rightTime))
   const partLabel = (part: string) =>
     part === 'top'
       ? t('oben')
@@ -1421,7 +1426,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
         >
           {(styled.type === 'long' || styled.type === 'short') && (
             <div className="pointer-events-auto max-w-full" onMouseDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-              <PositionCard type={styled.type} setup={setup} size={sizeOf(styled)} loading={data.length === 0} />
+              <PositionCard type={styled.type} setup={setup} size={sizeOf(styled)} loading={data.length === 0} settings={posOpen} onSettings={setPosOpen} />
             </div>
           )}
           <div
@@ -1453,6 +1458,17 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
               // No Delete key on the phone.
               <button onClick={() => removeDrawing(styled.id)} aria-label={t('Zeichnung löschen')} className="ml-1 flex h-9 w-9 items-center justify-center border-l border-line pl-2 text-down">
                 <Trash2 size={22} />
+              </button>
+            )}
+            {(styled.type === 'long' || styled.type === 'short') && (
+              <button
+                aria-label={t('Positionsgröße')}
+                title={t('Positionsgröße')}
+                aria-pressed={posOpen}
+                onClick={() => setPosOpen(!posOpen)}
+                className={`flex items-center justify-center rounded ${IS_MOBILE ? 'h-9 w-9' : 'h-6 w-6'} ${posOpen ? 'bg-brand text-white' : 'text-muted hover:bg-line hover:text-white'}`}
+              >
+                <Settings size={IS_MOBILE ? 20 : 14} />
               </button>
             )}
             {lineParts(styled).length > 0 && (
@@ -1497,15 +1513,27 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
                     })()}
                   </>
                 )}
-                {alarmsOf(styled.id).length > 0 && (
+                {alarmsOf(styled.id).length > 0 && styled.alarmUntil !== undefined && (
                   <span className="flex items-center gap-1 rounded border border-dashed border-violet-400 px-1.5 py-0.5 tabular-nums text-violet-200">
-                    {styled.alarmUntil !== undefined ? t('bis {date}', { date: dateLabel(styled.alarmUntil) }) : t('ohne Ende')}
-                    {styled.alarmUntil !== undefined && (
-                      <button aria-label={t('Ende entfernen')} title={t('Ende entfernen')} onClick={() => setAlarmUntil(styled.id, undefined)} className="text-muted hover:text-white">
-                        ✕
-                      </button>
-                    )}
+                    {t('bis {date}', { date: dateLabel(styled.alarmUntil) })}
+                    <button aria-label={t('Ende entfernen')} title={t('Ende entfernen')} onClick={() => setAlarmUntil(styled.id, undefined)} className="text-muted hover:text-white">
+                      ✕
+                    </button>
                   </span>
+                )}
+                {/* No end: a button while something still watches; a decided box would otherwise move its edge for nothing. */}
+                {alarmsOf(styled.id).length > 0 && styled.alarmUntil === undefined && !alarmsOf(styled.id).some(isArmed) && (
+                  <span className="rounded border border-dashed border-violet-400/50 px-1.5 py-0.5 text-muted">{t('ohne Ende')}</span>
+                )}
+                {styled.alarmUntil === undefined && alarmsOf(styled.id).some(isArmed) && (
+                  <button
+                    onClick={() => limitAlarms(styled)}
+                    title={t('Ende setzen')}
+                    aria-label={`${t('ohne Ende')} · ${t('Ende setzen')}`}
+                    className={`rounded border border-dashed border-violet-400 ${IS_MOBILE ? 'px-2 py-1.5 text-sm' : 'px-1.5 py-0.5'} text-violet-200 hover:border-solid hover:bg-violet-500/25`}
+                  >
+                    {t('ohne Ende')}
+                  </button>
                 )}
                 {alarmHint && <span className="text-amber-500">{alarmHint}</span>}
               </div>

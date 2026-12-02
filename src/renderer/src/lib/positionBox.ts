@@ -36,6 +36,16 @@ export function newBox(type: 'long' | 'short', id: string, entry: Point, candles
 }
 
 /**
+ * "ohne Ende" clicked: the drawing with an end again, never before `soon` (now + BOX_BARS bars). A box ends at its right
+ * edge, moved out to `soon` if it lies before; other drawings at the chart's visible right edge (`rightTime`).
+ */
+export function endAgain(d: Drawing, soon: number, rightTime: number): Drawing {
+  if (d.type !== 'long' && d.type !== 'short') return { ...d, alarmUntil: Math.max(rightTime, soon) }
+  const edge = d.points[3]
+  return edge.time >= soon ? { ...d, alarmUntil: edge.time } : dragBox(d, 3, { time: soon, price: edge.price }, (x) => x, 0)
+}
+
+/**
  * What the box shows (`alarms`: this box's): the side that was reached, still watching, run out, or no alarms (then
  * the right edge tells whether it is over).
  */

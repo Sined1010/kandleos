@@ -85,7 +85,7 @@ export default function AboutModal({ onClose }: { onClose: () => void }) {
           <li>{t('Binance – Kryptokurse')}</li>
           <li>{t('Alpaca – Aktienkurse, Symbolsuche und Namen, nur mit eigenem API-Key')}</li>
           <li>{t('Yahoo Finance – Aktienkurse, Symbolsuche, Namen und Unternehmensinfos, nur wenn als Datenquelle gewählt (Nutzung nur für private Zwecke)')}</li>
-          <li>{t('Positionsrechner – Wechselkurs von Binance (EUR/USDT) oder, wenn als Datenquelle gewählt, Yahoo Finance; nur mit eingetragener Kontogröße und wenn Konto- und Kurswährung verschieden sind')}</li>
+          <li>{t('Positionsgröße – Wechselkurs von Binance (EUR/USDT) oder, wenn als Datenquelle gewählt, Yahoo Finance; nur mit eingetragener Kontogröße und wenn Konto- und Kurswährung verschieden sind')}</li>
           <li>{t('Finnhub – Echtzeit-Aktienkurse, Unternehmensinfos, Insider-Geschäfte, Meldungen (8-K) und Firmen-News, nur wenn ein eigener API-Key eingetragen ist')}</li>
           <li>{t('BaFin – Insider-Geschäfte (Directors’ Dealings) deutscher Werte; bei eingeschalteten Events wird beim Öffnen eines deutschen Werts seine ISIN gesendet. Quelle: © Bundesanstalt für Finanzdienstleistungsaufsicht / www.bafin.de')}</li>
           <li>{t('Deutsche Börse und Wikidata – ISIN und WKN in den Infos zu einem Wert; die Xetra-Liste lädt, sobald du in der Suche eine Ziffer tippst oder bei eingeschalteten Events einen deutschen Wert öffnest (fehlt er darin, wird Wikidata gefragt); bei eingeschalteten Events fragt die App Wikidata außerdem für Werte ohne Insider-Quelle nach einer US-Notierung')}</li>

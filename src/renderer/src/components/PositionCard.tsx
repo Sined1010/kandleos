@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { locale, t } from '../../../shared/i18n'
 import { pairKey, type PositionSetup } from '../lib/fx'
@@ -6,6 +7,7 @@ import { IS_MOBILE } from '../lib/platform'
 import type { SizeResult } from '../lib/positionBox'
 import { THEME } from '../lib/theme'
 import { useStore } from '../store/useStore'
+import PositionSettings from './PositionSettings'
 
 const RISKS = [0.5, 1, 2]
 
@@ -113,18 +115,39 @@ function Value({ label, big, color, sub }: { label: string; big: string; color?:
   )
 }
 
-/** Position size for the selected long/short box: the units, stake, and what the stop and the target cost or bring. */
-export default function PositionCard({ type, setup, size, loading = false }: { type: 'long' | 'short'; setup: PositionSetup; size: SizeResult | null; loading?: boolean }) {
+/**
+ * Position size for the selected long/short box: the units, stake, and what the stop and the target cost or bring.
+ * `settings`: shows the account, risk and fee fields in its place (opened by the box's gear or the "off" note).
+ */
+export default function PositionCard({ type, setup, size, loading = false, settings = false, onSettings }: { type: 'long' | 'short'; setup: PositionSetup; size: SizeResult | null; loading?: boolean; settings?: boolean; onSettings: (open: boolean) => void }) {
   const account = useStore((s) => s.posAccount)
   const riskPct = useStore((s) => s.posRiskPct)
   const fee = useStore((s) => s.posFee)
   const [editing, setEditing] = useState(false)
   const curPair = 'acc' in setup ? pairKey(setup.acc, setup.code) : ''
   useEffect(() => setEditing(false), [curPair])
-  const frame = `rounded-lg bg-panel/90 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur ${IS_MOBILE ? 'w-[calc(100vw-16px)] px-3 py-2.5' : 'w-[560px] max-w-full px-3.5 py-3'}`
+  const panel = `rounded-lg bg-panel/90 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur ${IS_MOBILE ? 'w-[calc(100vw-16px)] px-3 py-2.5' : 'max-w-full px-3.5 py-3'}`
+  const frame = `${panel} ${IS_MOBILE ? '' : 'w-[560px]'}`
   const note = (text: string) => <div className={`${frame} text-muted`}>{text}</div>
 
-  if (setup.kind === 'off') return note(t('Positionsrechner: Kontogröße in den Einstellungen eintragen'))
+  if (settings)
+    return (
+      <div className={`${panel} ${IS_MOBILE ? 'max-h-[50vh] overflow-y-auto' : 'w-80'}`}>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="text-[13px] font-bold">{t('Positionsgröße')}</span>
+          <button onClick={() => onSettings(false)} aria-label={t('Schließen')} title={t('Schließen')} className={`flex items-center justify-center rounded px-1 ${IS_MOBILE ? 'h-9 min-w-9' : 'py-0.5'} text-muted hover:bg-line hover:text-white`}>
+            <X size={IS_MOBILE ? 18 : 14} />
+          </button>
+        </div>
+        <PositionSettings />
+      </div>
+    )
+  if (setup.kind === 'off')
+    return (
+      <button onClick={() => onSettings(true)} className={`${frame} text-left text-muted hover:text-white`}>
+        {t('Positionsgröße: Kontogröße eintragen')}
+      </button>
+    )
   if (setup.kind === 'blocked') {
     if (setup.reason === 'notTradable') return note(t('Kein direkt kaufbarer Wert'))
     // The currency is '' while the candles load: no hint yet.

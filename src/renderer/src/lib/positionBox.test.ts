@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { boxNumbers, boxState, dragBox, newBox, positionSize, type BoxDrawing, type SizeInput } from './positionBox.ts'
+import { boxNumbers, boxState, dragBox, endAgain, newBox, positionSize, type BoxDrawing, type SizeInput } from './positionBox.ts'
 import type { Alarm } from '../../../shared/alarms.ts'
 import type { Candle } from '../../../shared/types.ts'
 
@@ -194,4 +194,16 @@ test('positionSize: account too small for one unit is told apart from too little
   const r = positionSize(sz({ account: 100, riskPct: 50, fee: 0, rate: 1, entry: 500, stop: 490, target: 520, step: 1 }))
   assert.deepEqual(r, { qty: 0, reason: 'account' })
   assert.deepEqual(positionSize(sz({ riskPct: 0.0001, fee: 0 })), { qty: 0, reason: 'tooSmall' })
+})
+
+test('endAgain: a box ends at its right edge, moved out when it lies before soon; a line at the view edge or soon', () => {
+  const b = box('long', 100, 110, 95) // right edge at 200
+  assert.equal(endAgain(b, 150, 999).alarmUntil, 200)
+  const moved = endAgain(b, 300, 999) as BoxDrawing
+  assert.equal(moved.alarmUntil, 300)
+  assert.equal(moved.points[3].time, 300)
+  assert.deepEqual(moved.points.slice(0, 3), b.points.slice(0, 3))
+  const line = { id: 'h', type: 'hline', price: 100 } as const
+  assert.equal(endAgain(line, 300, 500).alarmUntil, 500)
+  assert.equal(endAgain(line, 300, 250).alarmUntil, 300)
 })

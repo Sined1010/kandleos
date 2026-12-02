@@ -5,7 +5,6 @@ import { isNewer } from '../../../shared/version'
 import { useStore } from '../store/useStore'
 import BackupSection from './BackupSection'
 import PhoneAccess from './PhoneAccess'
-import PositionSettings from './PositionSettings'
 import LanguageSwitch from './LanguageSwitch'
 import StockSourcePicker, { useSourceForm } from './StockSourcePicker'
 import { RELEASES_URL } from './UpdateBadge'
@@ -136,7 +135,6 @@ export default function SettingsModal({ onClose, linkSection, keysFromPc = false
         </>)}
 
         {IS_MOBILE && <InstantAlarms />}
-        <PositionSettings />
         {linkSection}
 
         {/* Only this section waits for Save; everything else applies at once. */}

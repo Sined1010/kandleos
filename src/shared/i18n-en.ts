@@ -629,8 +629,8 @@ export const EN: Record<string, string> = {
     'Crypto prices from Binance, no sign-up. Stocks can be added at any time.',
   'Yahoo Finance – Aktienkurse, Symbolsuche, Namen und Unternehmensinfos, nur wenn als Datenquelle gewählt (Nutzung nur für private Zwecke)':
     'Yahoo Finance – stock prices, symbol search, names and company info, only if chosen as the data source (for private use only)',
-  'Positionsrechner – Wechselkurs von Binance (EUR/USDT) oder, wenn als Datenquelle gewählt, Yahoo Finance; nur mit eingetragener Kontogröße und wenn Konto- und Kurswährung verschieden sind':
-    'Position calculator – exchange rate from Binance (EUR/USDT) or, if chosen as the data source, Yahoo Finance; only with an account size entered and when account and price currency differ',
+  'Positionsgröße – Wechselkurs von Binance (EUR/USDT) oder, wenn als Datenquelle gewählt, Yahoo Finance; nur mit eingetragener Kontogröße und wenn Konto- und Kurswährung verschieden sind':
+    'Position size – exchange rate from Binance (EUR/USDT) or, if chosen as the data source, Yahoo Finance; only with an account size entered and when account and price currency differ',
   'Finnhub – Echtzeit-Aktienkurse, Unternehmensinfos, Insider-Geschäfte, Meldungen (8-K) und Firmen-News, nur wenn ein eigener API-Key eingetragen ist':
     'Finnhub – real-time stock prices, company info, insider deals, filings (8-K) and company news, only if you enter your own API key',
   'BaFin – Insider-Geschäfte (Directors’ Dealings) deutscher Werte; bei eingeschalteten Events wird beim Öffnen eines deutschen Werts seine ISIN gesendet. Quelle: © Bundesanstalt für Finanzdienstleistungsaufsicht / www.bafin.de':
@@ -1306,9 +1306,10 @@ export const EN: Record<string, string> = {
   'Einrichtung ändern': 'Change setup',
   'Mit TradingAgents prüfen': 'Check with TradingAgents',
   'Adresse ungültig, Beispiel: {url}': 'Invalid address, for example: {url}',
-  'Positionsrechner': 'Position calculator',
+  'Positionsgröße': 'Position size',
+  'Ende setzen': 'Set an end',
   'Kontogröße': 'Account size',
-  'Leere Kontogröße = Rechner aus; die Box zeigt dann alles wie heute.': 'Empty account size = calculator off; the box then looks as it did before.',
+  'Leere Kontogröße = aus; die Box zeigt dann nur Kurse und Abstände.': 'Empty account size = off; the box then shows only prices and distances.',
   'Kontowährung': 'Account currency',
   'Risiko je Trade in %': 'Risk per trade in %',
   'Gebühr je Order': 'Fee per order',
@@ -1330,7 +1331,7 @@ export const EN: Record<string, string> = {
   'von Hand': 'manual',
   '{stable} ≈ USD': '{stable} ≈ USD',
   Umrechnungskurs: 'Exchange rate',
-  'Positionsrechner: Kontogröße in den Einstellungen eintragen': 'Position calculator: enter your account size in the settings',
+  'Positionsgröße: Kontogröße eintragen': 'Position size: enter your account size',
   'Währung des Werts unbekannt': 'Currency of this symbol unknown',
   'Kein direkt kaufbarer Wert': 'Not directly tradable',
   'Risiko reicht nicht für 1 Stück': 'Risk is not enough for 1 unit',
