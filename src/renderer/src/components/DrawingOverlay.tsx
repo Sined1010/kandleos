@@ -22,7 +22,12 @@ import {
   sinePrice
 } from '../lib/geometry'
 import { anchoredVwap, anchorIndex } from '../lib/indicators'
-import { BOX_BARS, boxNumbers, boxState, dragBox, newBox, type BoxDrawing } from '../lib/positionBox'
+import { BOX_BARS, boxNumbers, boxState, dragBox, newBox, positionSize, type BoxDrawing } from '../lib/positionBox'
+import { positionSetup } from '../lib/fx'
+import { useFxFetch } from '../services/fxRate'
+import { metaFor, useChartMeta } from '../store/chartMeta'
+import { useShallow } from 'zustand/react/shallow'
+import PositionCard from './PositionCard'
 import { magnetMode, snapPoint, type SnapKind } from '../lib/magnet'
 import { THEME } from '../lib/theme'
 import { IS_MOBILE } from '../lib/platform'
@@ -140,6 +145,19 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
   const [hoverBox, setHoverBox] = useState<string | null>(null)
   const setAlarmUntil = useStore((s) => s.setAlarmUntil)
   const quote = useQuotes((s) => s.quotes[symbol])
+  // Position calculator: what the boxes need to size a position (and the rate fetch, only while a box exists).
+  const language = useStore((s) => s.language)
+  const posPrefs = useStore(
+    useShallow((s) => ({ posAccount: s.posAccount, posCurrency: s.posCurrency, posRiskPct: s.posRiskPct, posFee: s.posFee, posFractional: s.posFractional, fxRates: s.fxRates, fxManual: s.fxManual }))
+  )
+  const { currency } = metaFor(useChartMeta(), symbol)
+  const setup = positionSetup(symbol, currency, language, posPrefs)
+  useFxFetch(symbol, currency, drawings.some((d) => d.type === 'long' || d.type === 'short'))
+  const sizeOf = (d: BoxDrawing) => {
+    if (setup.kind !== 'ready') return null
+    const [entry, target, stop] = d.points.map((p) => p.price / setup.factor)
+    return positionSize({ entry, target, stop, account: setup.account, riskPct: setup.riskPct, fee: setup.fee, rate: setup.rate, step: setup.step })
+  }
   const alarmsOf = (id: string) => allAlarms.filter((a) => a.line?.key === listKey && a.line.drawing === id)
   // End handle being dragged (shown before it is stored), and why the last alarm switch did nothing.
   const [untilDrag, setUntilDrag] = useState<{ id: string; time: number } | null>(null)
@@ -558,7 +576,9 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
       !outside ? { x: left + 6, textAnchor: 'start' as const } : left - 6 - labelWidth(label) < 4 ? { x: 4, textAnchor: 'start' as const } : { x: left - 6, textAnchor: 'end' as const }
     const targetLabel = `${t('Ziel')} ${fmt(d.points[1].price)} · ${pct(n.targetPct)} · ${amt(n.targetAbs)}`
     const stopLabel = `${t('Stop')} ${fmt(d.points[2].price)} · ${pct(n.stopPct)} · ${amt(n.stopAbs)}`
-    const sideLabel = `${d.type === 'long' ? 'Long' : 'Short'} ${ratio}`
+    const size = sizeOf(d)
+    const qty = size && size.qty > 0 ? size.qty.toLocaleString(locale(), { maximumFractionDigits: 6 }) : null
+    const sideLabel = `${d.type === 'long' ? 'Long' : 'Short'} ${ratio}${qty ? ` · ${t('{n} Stück', { n: qty })}` : ''}`
     const halo = { paintOrder: 'stroke' as const, stroke: THEME.bg, strokeWidth: 3, strokeLinejoin: 'round' as const }
     const reached = mine.find((a) => a.triggeredAt !== undefined && (a.line?.part === 'target' || a.line?.part === 'stop'))
     const checkX = reached ? toX(reached.triggeredAt!) : null
@@ -617,7 +637,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
               {pct(n.targetPct)}
             </text>
             <text x={right - 6} y={ye - 4} fill={BOX_ENTRY}>
-              {ratio}
+              {qty ? `${ratio} · ${qty} ${t('Stk.')}` : ratio}
             </text>
             <text x={right - 6} y={inside(yst)} fill={downColor}>
               {pct(n.stopPct)}
@@ -1395,111 +1415,120 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
       )}
       {styled && (
         // Bottom centre like the click hint, which only shows while a tool is active. Own mousedown, so the
-        // chart underneath does not clear the selection.
+        // chart underneath does not clear the selection. One column: the box's card sits above the bar whatever its height.
         <div
-          className={`pointer-events-auto absolute bottom-12 left-1/2 z-10 flex -translate-x-1/2 items-center rounded-lg bg-panel/90 text-xs ${IS_MOBILE ? 'w-max max-w-[calc(100vw-16px)] flex-wrap justify-center gap-2 px-3 py-2.5' : 'gap-1.5 px-2 py-1.5'} text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur`}
-          onMouseDown={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
+          className={`pointer-events-none absolute bottom-12 left-1/2 z-10 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1.5 ${styled.type === 'long' || styled.type === 'short' ? 'w-max' : ''}`}
         >
-          {/* A position box keeps its fixed teal/rose zones: no colour choice. */}
-          {styled.type !== 'long' && styled.type !== 'short' && (
-          <div role="group" aria-label={t('Farbe')} className={`flex items-center ${IS_MOBILE ? 'gap-2.5' : 'gap-1.5'}`}>
-            {palette().map(({ color, name }) => {
-              const active = (styled.color ?? null) === color
-              return (
-                <button
-                  key={name}
-                  aria-label={name}
-                  title={name}
-                  aria-pressed={active}
-                  onClick={() => updateDrawing({ ...styled, color: color ?? undefined })}
-                  className={`${swatch} ${active ? 'ring-2 ring-white' : 'hover:ring-1 hover:ring-slate-400'}`}
-                  // "Standard" shows the drawing colour with a slash: the tool's own colours.
-                  style={{ background: color ?? `linear-gradient(135deg, ${COLOR} 45%, ${THEME.bg} 45% 55%, ${COLOR} 55%)` }}
-                />
-              )
-            })}
-          </div>
-          )}
-          {IS_MOBILE && (
-            // No Delete key on the phone.
-            <button onClick={() => removeDrawing(styled.id)} aria-label={t('Zeichnung löschen')} className="ml-1 flex h-9 w-9 items-center justify-center border-l border-line pl-2 text-down">
-              <Trash2 size={22} />
-            </button>
-          )}
-          {lineParts(styled).length > 0 && (
-            <div role="group" aria-label={t('Alarm')} className="ml-1 flex flex-wrap items-center gap-1 border-l border-line pl-2">
-              {lineParts(styled).length === 1 ? (
-                <button
-                  aria-pressed={alarmsOf(styled.id).length > 0}
-                  onClick={() => switchAlarm(styled, lineParts(styled)[0])}
-                  className={`${IS_MOBILE ? 'px-2.5 py-1.5 text-sm' : 'px-1.5 py-0.5'} rounded ${alarmsOf(styled.id).length ? 'bg-violet-500/25 text-violet-200 ring-1 ring-violet-400' : 'text-muted hover:bg-line hover:text-white'}`}
-                >
-                  ⏰ {t('Alarm')}
-                </button>
-              ) : (
-                <>
-                  <span aria-hidden>⏰</span>
-                  {(() => {
-                    const button = (part: string) => {
-                      const on = alarmsOf(styled.id).some((a) => a.line?.part === part)
-                      return (
-                        <button
-                          key={part}
-                          aria-pressed={on}
-                          onClick={() => switchAlarm(styled, part)}
-                          className={`${IS_MOBILE ? 'min-w-9 px-1.5 py-1.5 text-sm' : 'px-1 py-0.5'} rounded tabular-nums ${on ? 'bg-violet-500/25 text-violet-200 ring-1 ring-violet-400' : 'text-muted hover:bg-line hover:text-white'}`}
-                        >
-                          {partLabel(part)}
-                        </button>
-                      )
-                    }
-                    if (styled.type !== 'long' && styled.type !== 'short') return lineParts(styled).map(button)
-                    // A box: the entry on its own, target and stop framed as the pair whose first hit decides.
-                    return (
-                      <>
-                        {button('entry')}
-                        <span className="flex items-center gap-0.5 rounded-md border border-violet-900 p-0.5" title={t('Der erste Treffer schaltet den anderen ab')}>
-                          {button('target')}
-                          <span className="px-0.5 text-violet-300">{t('oder')}</span>
-                          {button('stop')}
-                        </span>
-                      </>
-                    )
-                  })()}
-                </>
-              )}
-              {alarmsOf(styled.id).length > 0 && (
-                <span className="flex items-center gap-1 rounded border border-dashed border-violet-400 px-1.5 py-0.5 tabular-nums text-violet-200">
-                  {styled.alarmUntil !== undefined ? t('bis {date}', { date: dateLabel(styled.alarmUntil) }) : t('ohne Ende')}
-                  {styled.alarmUntil !== undefined && (
-                    <button aria-label={t('Ende entfernen')} title={t('Ende entfernen')} onClick={() => setAlarmUntil(styled.id, undefined)} className="text-muted hover:text-white">
-                      ✕
-                    </button>
-                  )}
-                </span>
-              )}
-              {alarmHint && <span className="text-amber-500">{alarmHint}</span>}
+          {(styled.type === 'long' || styled.type === 'short') && (
+            <div className="pointer-events-auto max-w-full" onMouseDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+              <PositionCard type={styled.type} setup={setup} size={sizeOf(styled)} loading={data.length === 0} />
             </div>
           )}
-          {styled.type === 'text' && (
-            <div role="group" aria-label={t('Textgröße')} className="ml-1 flex items-center gap-0.5 border-l border-line pl-2">
-              {TEXT_SIZES.map((n) => {
-                const active = (styled.size ?? TEXT_SIZE) === n
+          <div
+            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            className={`pointer-events-auto flex items-center rounded-lg bg-panel/90 text-xs ${IS_MOBILE ? 'w-max max-w-[calc(100vw-16px)] flex-wrap justify-center gap-2 px-3 py-2.5' : 'gap-1.5 px-2 py-1.5'} text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur`}
+          >
+            {/* A position box keeps its fixed teal/rose zones: no colour choice. */}
+            {styled.type !== 'long' && styled.type !== 'short' && (
+            <div role="group" aria-label={t('Farbe')} className={`flex items-center ${IS_MOBILE ? 'gap-2.5' : 'gap-1.5'}`}>
+              {palette().map(({ color, name }) => {
+                const active = (styled.color ?? null) === color
                 return (
                   <button
-                    key={n}
+                    key={name}
+                    aria-label={name}
+                    title={name}
                     aria-pressed={active}
-                    title={t('Textgröße')}
-                    onClick={() => updateDrawing({ ...styled, size: n === TEXT_SIZE ? undefined : n })}
-                    className={`${IS_MOBILE ? 'min-w-9 py-1.5 text-sm' : 'min-w-6 py-0.5'} rounded px-1 tabular-nums ${active ? 'bg-brand text-white' : 'text-muted hover:bg-line hover:text-white'}`}
-                  >
-                    {n}
-                  </button>
+                    onClick={() => updateDrawing({ ...styled, color: color ?? undefined })}
+                    className={`${swatch} ${active ? 'ring-2 ring-white' : 'hover:ring-1 hover:ring-slate-400'}`}
+                    // "Standard" shows the drawing colour with a slash: the tool's own colours.
+                    style={{ background: color ?? `linear-gradient(135deg, ${COLOR} 45%, ${THEME.bg} 45% 55%, ${COLOR} 55%)` }}
+                  />
                 )
               })}
             </div>
-          )}
+            )}
+            {IS_MOBILE && (
+              // No Delete key on the phone.
+              <button onClick={() => removeDrawing(styled.id)} aria-label={t('Zeichnung löschen')} className="ml-1 flex h-9 w-9 items-center justify-center border-l border-line pl-2 text-down">
+                <Trash2 size={22} />
+              </button>
+            )}
+            {lineParts(styled).length > 0 && (
+              <div role="group" aria-label={t('Alarm')} className="ml-1 flex flex-wrap items-center gap-1 border-l border-line pl-2">
+                {lineParts(styled).length === 1 ? (
+                  <button
+                    aria-pressed={alarmsOf(styled.id).length > 0}
+                    onClick={() => switchAlarm(styled, lineParts(styled)[0])}
+                    className={`${IS_MOBILE ? 'px-2.5 py-1.5 text-sm' : 'px-1.5 py-0.5'} rounded ${alarmsOf(styled.id).length ? 'bg-violet-500/25 text-violet-200 ring-1 ring-violet-400' : 'text-muted hover:bg-line hover:text-white'}`}
+                  >
+                    ⏰ {t('Alarm')}
+                  </button>
+                ) : (
+                  <>
+                    <span aria-hidden>⏰</span>
+                    {(() => {
+                      const button = (part: string) => {
+                        const on = alarmsOf(styled.id).some((a) => a.line?.part === part)
+                        return (
+                          <button
+                            key={part}
+                            aria-pressed={on}
+                            onClick={() => switchAlarm(styled, part)}
+                            className={`${IS_MOBILE ? 'min-w-9 px-1.5 py-1.5 text-sm' : 'px-1 py-0.5'} rounded tabular-nums ${on ? 'bg-violet-500/25 text-violet-200 ring-1 ring-violet-400' : 'text-muted hover:bg-line hover:text-white'}`}
+                          >
+                            {partLabel(part)}
+                          </button>
+                        )
+                      }
+                      if (styled.type !== 'long' && styled.type !== 'short') return lineParts(styled).map(button)
+                      // A box: the entry on its own, target and stop framed as the pair whose first hit decides.
+                      return (
+                        <>
+                          {button('entry')}
+                          <span className="flex items-center gap-0.5 rounded-md border border-violet-900 p-0.5" title={t('Der erste Treffer schaltet den anderen ab')}>
+                            {button('target')}
+                            <span className="px-0.5 text-violet-300">{t('oder')}</span>
+                            {button('stop')}
+                          </span>
+                        </>
+                      )
+                    })()}
+                  </>
+                )}
+                {alarmsOf(styled.id).length > 0 && (
+                  <span className="flex items-center gap-1 rounded border border-dashed border-violet-400 px-1.5 py-0.5 tabular-nums text-violet-200">
+                    {styled.alarmUntil !== undefined ? t('bis {date}', { date: dateLabel(styled.alarmUntil) }) : t('ohne Ende')}
+                    {styled.alarmUntil !== undefined && (
+                      <button aria-label={t('Ende entfernen')} title={t('Ende entfernen')} onClick={() => setAlarmUntil(styled.id, undefined)} className="text-muted hover:text-white">
+                        ✕
+                      </button>
+                    )}
+                  </span>
+                )}
+                {alarmHint && <span className="text-amber-500">{alarmHint}</span>}
+              </div>
+            )}
+            {styled.type === 'text' && (
+              <div role="group" aria-label={t('Textgröße')} className="ml-1 flex items-center gap-0.5 border-l border-line pl-2">
+                {TEXT_SIZES.map((n) => {
+                  const active = (styled.size ?? TEXT_SIZE) === n
+                  return (
+                    <button
+                      key={n}
+                      aria-pressed={active}
+                      title={t('Textgröße')}
+                      onClick={() => updateDrawing({ ...styled, size: n === TEXT_SIZE ? undefined : n })}
+                      className={`${IS_MOBILE ? 'min-w-9 py-1.5 text-sm' : 'min-w-6 py-0.5'} rounded px-1 tabular-nums ${active ? 'bg-brand text-white' : 'text-muted hover:bg-line hover:text-white'}`}
+                    >
+                      {n}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
       {tool !== 'cursor' && CLICKS[tool] > 1 && (

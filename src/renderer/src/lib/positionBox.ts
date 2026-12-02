@@ -1,5 +1,5 @@
 // Long/short position box: entry, target and stop as flat lines between a left and a right edge. The numbers it shows,
-// where a new one goes, and how its handles drag. No account and no position size: distances per unit only.
+// where a new one goes, how its handles drag, and the position size from the account's risk.
 import { atr } from './indicators.ts'
 import { isArmed, type Alarm } from '../../../shared/alarms.ts'
 import type { Candle } from '../../../shared/types.ts'
@@ -69,4 +69,53 @@ export function dragBox(o: BoxDrawing, handle: 0 | 1 | 2 | 3, cursor: Point, shi
   const price = up ? Math.max(cursor.price, e.price + gap) : Math.min(cursor.price, e.price - gap)
   const moved = { ...(handle === 1 ? t : s), price }
   return { ...o, points: handle === 1 ? [e, moved, s, r] : [e, t, moved, r] }
+}
+
+export interface SizeInput {
+  entry: number
+  target: number
+  stop: number // prices in the price currency's main unit (already divided by the minor-unit factor)
+  account: number
+  riskPct: number
+  fee: number // account currency, per order (counted twice: buy and sell)
+  rate: number // price-currency units per 1 account unit
+  step: number // 1 | 0.001 | 0.000001
+}
+
+export type SizeResult =
+  | { qty: 0; reason: 'tooSmall' | 'account' }
+  | {
+      qty: number
+      capped: boolean
+      stake: number
+      stakeQuote: number
+      atStop: number // loss at the stop, positive
+      atTarget: number // gain at the target, negative if the fee outweighs it
+      atStopPct: number
+      atTargetPct: number
+    }
+
+// Always down, no epsilon: one unit too few beats a loss above the risk. Multiplying by 1/step avoids 0.30000000000000004.
+const floorTo = (x: number, step: number): number => (step >= 1 ? Math.floor(x / step) * step : Math.floor(x * (1 / step)) / (1 / step))
+
+/** Units to trade so the loss at the stop (fees included) stays within the risk; never more than the account buys (no leverage). */
+export function positionSize(i: SizeInput): SizeResult {
+  const budget = (i.account * i.riskPct) / 100 - 2 * i.fee
+  const perUnit = Math.abs(i.entry - i.stop)
+  const cap = floorTo(((i.account - 2 * i.fee) * i.rate) / i.entry, i.step)
+  const byRisk = budget > 0 && perUnit > 0 ? floorTo((budget * i.rate) / perUnit, i.step) : 0
+  const qty = Math.min(byRisk, cap)
+  if (!(qty > 0)) return { qty: 0, reason: cap === 0 && byRisk > 0 ? 'account' : 'tooSmall' }
+  const atStop = (qty * perUnit) / i.rate + 2 * i.fee
+  const atTarget = (qty * Math.abs(i.target - i.entry)) / i.rate - 2 * i.fee
+  return {
+    qty,
+    capped: cap < byRisk,
+    stake: (qty * i.entry) / i.rate,
+    stakeQuote: qty * i.entry,
+    atStop,
+    atTarget,
+    atStopPct: (atStop / i.account) * 100,
+    atTargetPct: (atTarget / i.account) * 100
+  }
 }

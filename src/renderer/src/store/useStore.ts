@@ -11,6 +11,7 @@ import { alarmClock, checkAlarm, dropAlarmsOf, dropAlarmsOfTab, isArmed, mergeTr
 import { endAhead, lineMoved, lineParts } from '../../../shared/lineAlarm'
 import { armBox, settlePairs } from '../../../shared/boxAlarm'
 import type { BoxDrawing } from '../lib/positionBox'
+import { cleanPositionPrefs, type PositionPrefs } from '../lib/fx'
 import { lineNow } from '../lib/lineAlarms'
 import { cleanIndicators, emptySync, MAX_TABS, type SyncState } from '../../../shared/sync'
 import { STORE_VERSION, storeShapeOk } from '../../../shared/storeShape'
@@ -116,7 +117,7 @@ export interface Indicators {
   patterns: { on: boolean }
 }
 
-interface State {
+interface State extends PositionPrefs {
   /** Symbol, timeframe and range of the active tab; the rest of the app only ever reads these. */
   symbol: string
   timeframe: Timeframe
@@ -488,6 +489,13 @@ export const useStore = create<State>()(
       sync: emptySync(),
       instantAlarms: false,
       magnet: true,
+      posAccount: null,
+      posCurrency: null,
+      posRiskPct: 1,
+      posFee: 0,
+      posFractional: false,
+      fxRates: {},
+      fxManual: {},
       setMagnet: (magnet) => set({ magnet }),
       saveChart: (name, overwriteId) => {
         const id = overwriteId ?? crypto.randomUUID()
@@ -643,7 +651,8 @@ export const useStore = create<State>()(
           charts: p.charts ?? [],
           alarms: Array.isArray(p.alarms) ? p.alarms.flatMap((a: unknown) => checkAlarm(a) ?? []) : [],
           pinned: Array.isArray(p.pinned) ? p.pinned.filter((x) => typeof x === 'string') : [],
-          sync: { ...emptySync(), ...p.sync }
+          sync: { ...emptySync(), ...p.sync },
+          ...cleanPositionPrefs(p)
         }
         // Files from before tabs hold a single chart; it becomes the first tab.
         const tabs = p.tabs?.length
@@ -686,6 +695,13 @@ export const useStore = create<State>()(
         alarms,
         instantAlarms,
         magnet,
+        posAccount,
+        posCurrency,
+        posRiskPct,
+        posFee,
+        posFractional,
+        fxRates,
+        fxManual,
         sync,
         stockSource,
         yahooExtra,
@@ -733,6 +749,13 @@ export const useStore = create<State>()(
         alarms,
         instantAlarms,
         magnet,
+        posAccount,
+        posCurrency,
+        posRiskPct,
+        posFee,
+        posFractional,
+        fxRates,
+        fxManual,
         sync
       })
     }

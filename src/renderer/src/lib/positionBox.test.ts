@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { boxNumbers, boxState, dragBox, newBox, type BoxDrawing } from './positionBox.ts'
+import { boxNumbers, boxState, dragBox, newBox, positionSize, type BoxDrawing, type SizeInput } from './positionBox.ts'
 import type { Alarm } from '../../../shared/alarms.ts'
 import type { Candle } from '../../../shared/types.ts'
 
@@ -121,4 +121,77 @@ test('dragBox: moving the whole box moves its alarm end with the right edge; no 
   const d = dragBox({ ...box('long', 53, 56, 51), alarmUntil: 200 }, 0, { time: 0, price: 0 }, (t) => t + 10, 1)
   assert.equal(d.alarmUntil, 210)
   assert.equal(dragBox(box('long', 53, 56, 51), 0, { time: 0, price: 0 }, (t) => t + 10, 1).alarmUntil, undefined)
+})
+
+const sz = (o: Partial<SizeInput> = {}): SizeInput => ({
+  entry: 230, target: 238.25, stop: 224.5, account: 10000, riskPct: 1, fee: 1, rate: 1.08, step: 1, ...o
+})
+
+test('positionSize: example from the design', () => {
+  const r = positionSize(sz())
+  assert.ok(r.qty > 0 && 'stake' in r)
+  assert.equal(r.qty, 19)
+  assert.equal(r.capped, false)
+  close(r.stake, 4046.3, 0.01)
+  assert.equal(r.stakeQuote, 4370)
+  close(r.atStop, 98.76, 0.01)
+  close(r.atStopPct, 0.99, 0.01)
+  close(r.atTarget, 143.14, 0.01)
+  close(r.atTargetPct, 1.43, 0.01)
+})
+
+test('positionSize: a short mirrored gives the same quantity', () => {
+  assert.equal(positionSize(sz({ target: 221.75, stop: 235.5 })).qty, 19)
+})
+
+test('positionSize: the loss at the stop is never above the risk', () => {
+  for (const dir of [1, -1])
+    for (const fee of [0, 1, 5])
+      for (const step of [1, 0.001, 0.000001])
+        for (const entry of [0.5, 37.3, 230, 64000])
+          for (const gap of [0.003, 0.02, 0.1])
+            for (const rate of [1, 1.0874, 0.9036]) {
+              const i = sz({
+                entry, stop: entry * (1 - dir * gap), target: entry * (1 + dir * gap * 1.5),
+                account: 10000, riskPct: 1, fee, rate, step
+              })
+              const r = positionSize(i)
+              if (r.qty > 0 && 'atStop' in r) assert.ok(r.atStop <= (i.account * i.riskPct) / 100 + 1e-9, JSON.stringify(i))
+            }
+})
+
+test('positionSize: capped by the account, no leverage', () => {
+  const r = positionSize(sz({ account: 1000, riskPct: 2, fee: 0, entry: 100, stop: 99.9, target: 101, rate: 1 }))
+  assert.equal(r.qty, 10)
+  assert.ok('capped' in r && r.capped && r.stake <= 1000)
+})
+
+test('positionSize: the fee eats the risk', () => {
+  assert.deepEqual(positionSize(sz({ account: 1000, riskPct: 0.1, fee: 1 })), { qty: 0, reason: 'tooSmall' })
+})
+
+test('positionSize: risk too small for one unit', () => {
+  const r = positionSize(sz({ account: 1000, riskPct: 1, fee: 0, entry: 500, stop: 480, target: 540, rate: 1 }))
+  assert.deepEqual(r, { qty: 0, reason: 'tooSmall' })
+})
+
+test('positionSize: rounds down without an epsilon', () => {
+  // 0.3 / (1.1 - 1.0) is 2.9999999999999973 in floats; 3 units would lose 0.30000000000000027 > 0.3.
+  assert.equal(positionSize(sz({ account: 30, riskPct: 1, fee: 0, entry: 1.1, stop: 1.0, target: 1.3, rate: 1 })).qty, 2)
+})
+
+test('positionSize: fractions and crypto round down to their step', () => {
+  for (const step of [0.001, 0.000001]) {
+    const i = sz({ entry: 64000, stop: 63000, target: 66000, rate: 1.0874, fee: 0, step })
+    const r = positionSize(i)
+    const raw = ((i.account * i.riskPct) / 100) * i.rate / 1000
+    close(Math.round(r.qty / step) * step, r.qty, step / 1000)
+    assert.ok(r.qty <= raw && raw - r.qty < step * 1.001)
+  }
+})
+
+test('positionSize: account too small for one unit is told apart from too little risk', () => {
+  const r = positionSize(sz({ account: 100, riskPct: 50, fee: 0, rate: 1, entry: 500, stop: 490, target: 520, step: 1 }))
+  assert.deepEqual(r, { qty: 0, reason: 'account' })
+  assert.deepEqual(positionSize(sz({ riskPct: 0.0001, fee: 0 })), { qty: 0, reason: 'tooSmall' })
 })

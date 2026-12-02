@@ -629,6 +629,8 @@ export const EN: Record<string, string> = {
     'Crypto prices from Binance, no sign-up. Stocks can be added at any time.',
   'Yahoo Finance – Aktienkurse, Symbolsuche, Namen und Unternehmensinfos, nur wenn als Datenquelle gewählt (Nutzung nur für private Zwecke)':
     'Yahoo Finance – stock prices, symbol search, names and company info, only if chosen as the data source (for private use only)',
+  'Positionsrechner – Wechselkurs von Binance (EUR/USDT) oder, wenn als Datenquelle gewählt, Yahoo Finance; nur mit eingetragener Kontogröße und wenn Konto- und Kurswährung verschieden sind':
+    'Position calculator – exchange rate from Binance (EUR/USDT) or, if chosen as the data source, Yahoo Finance; only with an account size entered and when account and price currency differ',
   'Finnhub – Echtzeit-Aktienkurse, Unternehmensinfos, Insider-Geschäfte, Meldungen (8-K) und Firmen-News, nur wenn ein eigener API-Key eingetragen ist':
     'Finnhub – real-time stock prices, company info, insider deals, filings (8-K) and company news, only if you enter your own API key',
   'BaFin – Insider-Geschäfte (Directors’ Dealings) deutscher Werte; bei eingeschalteten Events wird beim Öffnen eines deutschen Werts seine ISIN gesendet. Quelle: © Bundesanstalt für Finanzdienstleistungsaufsicht / www.bafin.de':
@@ -1303,5 +1305,35 @@ export const EN: Record<string, string> = {
   'Noch keine Analyse zu {symbol}': 'No analysis of {symbol} yet',
   'Einrichtung ändern': 'Change setup',
   'Mit TradingAgents prüfen': 'Check with TradingAgents',
-  'Adresse ungültig, Beispiel: {url}': 'Invalid address, for example: {url}'
+  'Adresse ungültig, Beispiel: {url}': 'Invalid address, for example: {url}',
+  'Positionsrechner': 'Position calculator',
+  'Kontogröße': 'Account size',
+  'Leere Kontogröße = Rechner aus; die Box zeigt dann alles wie heute.': 'Empty account size = calculator off; the box then looks as it did before.',
+  'Kontowährung': 'Account currency',
+  'Risiko je Trade in %': 'Risk per trade in %',
+  'Gebühr je Order': 'Fee per order',
+  'Bruchstücke erlaubt': 'Fractional shares allowed',
+  '{n} Stück': '{n} units',
+  'Stk.': 'units',
+  'Kurs ändern': 'Change rate',
+  'Position · {side}': 'Position · {side}',
+  'Konto {amount}': 'Account {amount}',
+  Stückzahl: 'Units',
+  Einsatz: 'Stake',
+  'Am Stop': 'At stop',
+  'Am Ziel': 'At target',
+  '{pct} % vom Konto': '{pct} % of account',
+  'ganze Stück, abgerundet': 'whole units, rounded down',
+  Bruchstücke: 'fractions',
+  'begrenzt durch Kontogröße': 'capped by account size',
+  'inkl. {fee} Gebühr': 'incl. {fee} fees',
+  'von Hand': 'manual',
+  '{stable} ≈ USD': '{stable} ≈ USD',
+  Umrechnungskurs: 'Exchange rate',
+  'Positionsrechner: Kontogröße in den Einstellungen eintragen': 'Position calculator: enter your account size in the settings',
+  'Währung des Werts unbekannt': 'Currency of this symbol unknown',
+  'Kein direkt kaufbarer Wert': 'Not directly tradable',
+  'Risiko reicht nicht für 1 Stück': 'Risk is not enough for 1 unit',
+  'Konto reicht nicht für 1 Stück': 'Account too small for 1 unit',
+  'Bleibt auf diesem Gerät (und in „Daten sichern“). Wird nicht mit dem Handy abgeglichen und nicht in Chart-Stände gespeichert.': 'Stays on this device (and in “Back up data”). Not synced with the phone and not saved in chart snapshots.'
 }

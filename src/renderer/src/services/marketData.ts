@@ -62,6 +62,15 @@ async function klines(symbol: string, interval: string, limit: number, endTime?:
   return ((await res.json()) as (string | number)[][]).map(kline)
 }
 
+/** Last traded price of one Binance symbol (used for the EUR/USD rate). */
+export async function binancePrice(symbol: string): Promise<number> {
+  const res = await fetch(`${BINANCE}/ticker/price?symbol=${symbol}`, { signal: AbortSignal.timeout(15_000) })
+  if (!res.ok) throw new Error(`Binance ${symbol}: HTTP ${res.status}`)
+  const price = Number(((await res.json()) as { price?: string }).price)
+  if (!Number.isFinite(price) || price <= 0) throw new Error(`Binance ${symbol}: bad price`)
+  return price
+}
+
 /** Keeps the last charts (src/mobile/candleCache.ts): on the phone in files, on the PC in memory only. */
 interface CandleCacheLike {
   put(symbol: string, tf: Timeframe, c: CandleData): Promise<void>
