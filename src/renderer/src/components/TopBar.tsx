@@ -22,6 +22,8 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
   const [alarmsOpen, setAlarmsOpen] = useState(false)
 
   return (
+    // Narrow window or page zoom: below 1280 px the buttons show only their icon, below 1024 px the search shrinks and the
+    // candle sizes move into the dropdown (`max-xl:` / `max-lg:` below and in Logo, WatchStar, SavedCharts).
     <header className="relative flex h-12 shrink-0 items-center gap-3 border-b border-line bg-panel px-3">
       <Logo />
       {/* Hairline in the icon's gradient under the bar. */}
@@ -33,9 +35,9 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
           value={symbol}
           onPick={setSymbol}
           placeholder={t('Symbol oder Name suchen')}
-          inputClassName="w-44 bg-transparent font-medium uppercase text-white outline-none placeholder:normal-case placeholder:font-normal placeholder:text-muted/60"
+          inputClassName="w-44 max-lg:w-24 bg-transparent font-medium uppercase text-white outline-none placeholder:normal-case placeholder:font-normal placeholder:text-muted/60"
         />
-        <span className="rounded bg-line px-1.5 text-[10px] uppercase text-muted">{isCrypto(symbol) ? t('Krypto') : t('Aktie')}</span>
+        <span className="rounded bg-line px-1.5 text-[10px] uppercase text-muted max-lg:hidden">{isCrypto(symbol) ? t('Krypto') : t('Aktie')}</span>
       </div>
 
       <AddToWatchlist symbol={symbol} />
@@ -47,9 +49,11 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
         <button
           onClick={() => setMenuOpen((o) => !o)}
           aria-expanded={menuOpen}
+          aria-label={t('Indikatoren')}
+          title={t('Indikatoren')}
           className="flex items-center gap-1.5 rounded px-2 py-1 text-muted hover:bg-line hover:text-white"
         >
-          <Activity size={15} /> {t('Indikatoren')}
+          <Activity size={15} /> <span className="max-xl:hidden">{t('Indikatoren')}</span>
         </button>
         {menuOpen && <IndicatorMenu onClose={() => setMenuOpen(false)} />}
       </div>
@@ -57,9 +61,10 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
       <button
         onClick={() => setAlarmsOpen(true)}
         title={t('Kurs-Alarme für {symbol}', { symbol })}
+        aria-label={t('Alarme')}
         className="flex items-center gap-1.5 rounded px-2 py-1 text-muted hover:bg-line hover:text-white"
       >
-        <Bell size={15} /> {t('Alarme')}
+        <Bell size={15} /> <span className="max-xl:hidden">{t('Alarme')}</span>
       </button>
       {alarmsOpen && <AlarmsModal symbol={symbol} onClose={() => setAlarmsOpen(false)} />}
       <SavedCharts />
@@ -109,7 +114,7 @@ function TimeframePicker() {
   return (
     <div className="relative flex rounded-lg bg-bg p-0.5 ring-1 ring-line" role="group" aria-label={t('Zeiteinheit')}>
       {MAIN.map((tf) => (
-        <button key={tf} onClick={() => pick(tf)} aria-pressed={tf === timeframe} className={btn(tf === timeframe)}>
+        <button key={tf} onClick={() => pick(tf)} aria-pressed={tf === timeframe} className={`${btn(tf === timeframe)} max-lg:hidden`}>
           {tfLabel(tf)}
         </button>
       ))}
@@ -117,11 +122,12 @@ function TimeframePicker() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label={t('Alle Kerzengrößen')}
+        aria-label={`${t('Alle Kerzengrößen')}: ${tfLabel(timeframe)}`}
         title={t('Alle Kerzengrößen')}
-        className={`${btn(other)} flex items-center gap-0.5 ${other ? '' : 'px-1'}`}
+        className={`${btn(other)} flex items-center gap-0.5 ${other ? '' : 'max-lg:bg-brand max-lg:text-white max-lg:shadow-glow'}`}
       >
-        {other && tfLabel(timeframe)}
+        {/* Narrow: the buttons are hidden, so the dropdown names the size in use. */}
+        {other ? tfLabel(timeframe) : <span className="hidden max-lg:inline">{tfLabel(timeframe)}</span>}
         <ChevronDown size={14} />
       </button>
       {open && (
@@ -194,19 +200,24 @@ function FeedBadge({ onClick }: { onClick: () => void }) {
     <button
       onClick={onClick}
       title={details.filter(Boolean).join('\n')}
-      className="ml-auto flex items-center gap-1.5 rounded px-2 py-1 text-xs text-muted hover:bg-line hover:text-white"
+      className="ml-auto flex min-w-0 items-center gap-1.5 rounded px-2 py-1 text-xs text-muted hover:bg-line hover:text-white"
     >
-      <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden />
-      {t(label)}
-      {yahooExtra && ' + Yahoo'}
-      {stockError && <span className="ml-1 text-down">({stockError})</span>}
+      <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden />
+      {/* Narrow: only the dots, the details are in the tooltip; a long text gives way instead of pushing the bar wider. */}
+      <span className="min-w-0 truncate max-xl:hidden">
+        {t(label)}
+        {yahooExtra && ' + Yahoo'}
+        {stockError && <span className="ml-1 text-down">({stockError})</span>}
+      </span>
       {finnhub && (
         <>
-          <span className={`ml-2 h-2 w-2 rounded-full ${finnhub[0]}`} aria-hidden />
-          {t(finnhub[1])}
+          <span className={`ml-2 h-2 w-2 shrink-0 rounded-full ${finnhub[0]}`} aria-hidden />
+          <span className="min-w-0 truncate max-xl:hidden">
+            {t(finnhub[1])}
+            {feed.state === 'error' && feed.detail && <span className="ml-1.5 text-down">({feed.detail})</span>}
+          </span>
         </>
       )}
-      {feed.state === 'error' && feed.detail && <span className="text-down">({feed.detail})</span>}
     </button>
   )
 }

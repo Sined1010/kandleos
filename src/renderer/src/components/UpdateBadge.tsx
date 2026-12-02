@@ -28,9 +28,14 @@ export default function UpdateBadge() {
       target="_blank"
       rel="noreferrer"
       title={t('Neue Version auf GitHub herunterladen')}
+      aria-label={`${t('Update')} ${latest}`}
       className="flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-0.5 text-xs font-medium text-white shadow-glow hover:brightness-110"
     >
-      <Download size={13} /> {t('Update')} {latest}
+      <Download size={13} />
+      {/* The top bar shrinks below 1280 px (TopBar.tsx): only the icon then. */}
+      <span className="max-xl:hidden">
+        {t('Update')} {latest}
+      </span>
     </a>
   )
 }

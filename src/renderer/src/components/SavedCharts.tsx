@@ -41,12 +41,13 @@ export default function SavedCharts() {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-label={t('Chart-Stände')}
-        title={t('Chart-Stände')}
+        // Below 1280 px the linked chart's name is hidden, so the tooltip carries it.
+        aria-label={linked ? `${t('Chart-Stände')}: ${linked.name}` : t('Chart-Stände')}
+        title={linked ? `${t('Chart-Stände')}: ${linked.name}` : t('Chart-Stände')}
         className="flex items-center gap-1.5 rounded px-2 py-1 text-muted hover:bg-line hover:text-white"
       >
         <Bookmark size={15} />
-        <span className="max-w-40 truncate">{linked ? linked.name : t('Charts')}</span>
+        <span className="max-w-40 truncate max-xl:hidden">{linked ? linked.name : t('Charts')}</span>
         {dirty && (
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" title={t('Ungespeicherte Änderungen')} aria-label={t('Ungespeicherte Änderungen')} />
         )}
@@ -55,7 +56,7 @@ export default function SavedCharts() {
         <>
           {/* Above the chart's forecast button (z-30), which the menu reaches across. */}
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div data-menu className="absolute left-0 top-full z-50 mt-1 w-80 rounded-lg border border-line bg-panel/95 p-2 text-sm shadow-2xl shadow-black/50 backdrop-blur">
+          <div data-menu className="absolute left-0 top-full max-xl:left-auto max-xl:right-0 z-50 mt-1 w-80 rounded-lg border border-line bg-panel/95 p-2 text-sm shadow-2xl shadow-black/50 backdrop-blur">
             <SavedChartsPanel onDone={() => setOpen(false)} onSaveAs={() => setSaving(true)} />
           </div>
         </>

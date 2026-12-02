@@ -5,6 +5,7 @@ import { useStore } from '../store/useStore'
 
 /**
  * PC and phone: "☆ Watchlist" while the symbol is in no folder; once added, the button shrinks to a filled star.
+ * The PC top bar below 1280 px shows only the star (TopBar.tsx).
  * The text's max-width animates to 0 (5em is a little more than the word, so it is never cut), and the name
  * beside it follows.
  */
@@ -26,7 +27,7 @@ export default function WatchStar(p: { on: boolean; onClick(): void; title: stri
       <span
         className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity,padding] duration-200 ease-out motion-reduce:transition-none ${
           p.on ? 'max-w-0 pl-0 opacity-0' : 'max-w-[5em] pl-1'
-        }`}
+        } ${p.small ? '' : 'max-xl:hidden'}`}
       >
         Watchlist
       </span>
