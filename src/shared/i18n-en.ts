@@ -629,8 +629,8 @@ export const EN: Record<string, string> = {
     'Crypto prices from Binance, no sign-up. Stocks can be added at any time.',
   'Yahoo Finance – Aktienkurse, Symbolsuche, Namen und Unternehmensinfos, nur wenn als Datenquelle gewählt (Nutzung nur für private Zwecke)':
     'Yahoo Finance – stock prices, symbol search, names and company info, only if chosen as the data source (for private use only)',
-  'Positionsgröße – Wechselkurs von Binance (EUR/USDT) oder, wenn als Datenquelle gewählt, Yahoo Finance; nur mit eingetragener Kontogröße und wenn Konto- und Kurswährung verschieden sind':
-    'Position size – exchange rate from Binance (EUR/USDT) or, if chosen as the data source, Yahoo Finance; only with an account size entered and when account and price currency differ',
+  'Positionsgröße – Wechselkurs von Binance (EUR/USDT) oder, wenn als Datenquelle gewählt, Yahoo Finance; nur mit eingetragenem Gesamtkapital und wenn Kapital- und Kurswährung verschieden sind':
+    'Position size – exchange rate from Binance (EUR/USDT) or, if chosen as the data source, Yahoo Finance; only with total capital entered and when capital and price currency differ',
   'Finnhub – Echtzeit-Aktienkurse, Unternehmensinfos, Insider-Geschäfte, Meldungen (8-K) und Firmen-News, nur wenn ein eigener API-Key eingetragen ist':
     'Finnhub – real-time stock prices, company info, insider deals, filings (8-K) and company news, only if you enter your own API key',
   'BaFin – Insider-Geschäfte (Directors’ Dealings) deutscher Werte; bei eingeschalteten Events wird beim Öffnen eines deutschen Werts seine ISIN gesendet. Quelle: © Bundesanstalt für Finanzdienstleistungsaufsicht / www.bafin.de':
@@ -1308,9 +1308,13 @@ export const EN: Record<string, string> = {
   'Adresse ungültig, Beispiel: {url}': 'Invalid address, for example: {url}',
   'Positionsgröße': 'Position size',
   'Ende setzen': 'Set an end',
-  'Kontogröße': 'Account size',
-  'Leere Kontogröße = aus; die Box zeigt dann nur Kurse und Abstände.': 'Empty account size = off; the box then shows only prices and distances.',
-  'Kontowährung': 'Account currency',
+  'Wechselkurs': 'Exchange rate',
+  'Zum Ändern den rechten Rand der Box ziehen': 'Drag the right edge of the box to change it',
+  'Zum Ändern das violette Quadrat ziehen': 'Drag the violet square to change it',
+  'Gesamtkapital': 'Total capital',
+  'Trag hier das Geld ein, das du zum Handeln zur Verfügung hast. Zusammen mit dem Risiko je Trade bestimmt es die Positionsgröße. Leer lassen = aus.':
+    'Enter the money you have available for trading. Together with the risk per trade it sets the position size. Leave empty = off.',
+  'Erklärung': 'Explanation',
   'Risiko je Trade in %': 'Risk per trade in %',
   'Gebühr je Order': 'Fee per order',
   'Bruchstücke erlaubt': 'Fractional shares allowed',
@@ -1318,23 +1322,23 @@ export const EN: Record<string, string> = {
   'Stk.': 'units',
   'Kurs ändern': 'Change rate',
   'Position · {side}': 'Position · {side}',
-  'Konto {amount}': 'Account {amount}',
+  'Kapital {amount}': 'Capital {amount}',
   Stückzahl: 'Units',
   Einsatz: 'Stake',
   'Am Stop': 'At stop',
   'Am Ziel': 'At target',
-  '{pct} % vom Konto': '{pct} % of account',
+  '{pct} % vom Kapital': '{pct} % of capital',
   'ganze Stück, abgerundet': 'whole units, rounded down',
   Bruchstücke: 'fractions',
-  'begrenzt durch Kontogröße': 'capped by account size',
+  'begrenzt durch Gesamtkapital': 'capped by total capital',
   'inkl. {fee} Gebühr': 'incl. {fee} fees',
   'von Hand': 'manual',
   '{stable} ≈ USD': '{stable} ≈ USD',
   Umrechnungskurs: 'Exchange rate',
-  'Positionsgröße: Kontogröße eintragen': 'Position size: enter your account size',
+  'Positionsgröße: Gesamtkapital eintragen': 'Position size: enter your total capital',
   'Währung des Werts unbekannt': 'Currency of this symbol unknown',
   'Kein direkt kaufbarer Wert': 'Not directly tradable',
   'Risiko reicht nicht für 1 Stück': 'Risk is not enough for 1 unit',
-  'Konto reicht nicht für 1 Stück': 'Account too small for 1 unit',
+  'Kapital reicht nicht für 1 Stück': 'Capital too small for 1 unit',
   'Bleibt auf diesem Gerät (und in „Daten sichern“). Wird nicht mit dem Handy abgeglichen und nicht in Chart-Stände gespeichert.': 'Stays on this device (and in “Back up data”). Not synced with the phone and not saved in chart snapshots.'
 }

@@ -35,7 +35,7 @@ import { mainPanePoint, onChartTap, TAP } from '../lib/chartTap'
 import { LINE_REACH, nearestPoint, pickAt, pillLeft } from '../lib/linePick'
 import { aimAt, pinchRange, type PinchStart } from '../lib/touchAim'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
-import { Crosshair, Settings, Trash2 } from 'lucide-react'
+import { Crosshair, Trash2 } from 'lucide-react'
 import { drawingsKey, useQuotes, useStore, type Drawing, type Point, type Tool } from '../store/useStore'
 import { alarmClock, isArmed } from '../../../shared/alarms'
 
@@ -162,7 +162,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
   // End handle being dragged (shown before it is stored), and why the last alarm switch did nothing.
   const [untilDrag, setUntilDrag] = useState<{ id: string; time: number } | null>(null)
   const [alarmHint, setAlarmHint] = useState('')
-  // The box's position size fields, opened by its gear in place of the card.
+  // The box's position size fields, opened by the card's gear in place of the card.
   const [posOpen, setPosOpen] = useState(false)
   useEffect(() => {
     setAlarmHint('')
@@ -1135,13 +1135,17 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
     const tip = boxD ? undefined : lines[0].xy[lines[0].xy.length - 1]
     // The clock sits on each alarmed line where it is now (a horizontal line keeps its tag on the price axis).
     const nowX = toX(now)
+    // A box drawn ahead of now has no line there yet: its clocks sit just left of its edge, clear of the target and
+    // stop handles on the edge (on the phone clear of their touch circle, so a tap still reaches the clock).
+    const boxLeft = boxD ? toX(d.points[0].time) : null
+    const clockX = nowX !== null && boxLeft !== null ? Math.max(nowX, boxLeft - (IS_MOBILE ? LINE_REACH + 12 : 16)) : nowX
     const clocks =
-      d.type === 'hline' || nowX === null || nowX < 0 || nowX > width
+      d.type === 'hline' || clockX === null || clockX < 0 || clockX > width
         ? []
         : lines.flatMap((l) => {
             const price = clockAt(l.k, now, until)
             const y = price === null ? null : toY(price)
-            return y === null ? [] : [{ key: `${d.id}|${l.part}`, x: nowX, y, price: price! }]
+            return y === null ? [] : [{ key: `${d.id}|${l.part}`, x: clockX, y, price: price! }]
           })
     return (
       <g key={`al-${d.id}`}>
@@ -1460,19 +1464,9 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
                 <Trash2 size={22} />
               </button>
             )}
-            {(styled.type === 'long' || styled.type === 'short') && (
-              <button
-                aria-label={t('Positionsgröße')}
-                title={t('Positionsgröße')}
-                aria-pressed={posOpen}
-                onClick={() => setPosOpen(!posOpen)}
-                className={`flex items-center justify-center rounded ${IS_MOBILE ? 'h-9 w-9' : 'h-6 w-6'} ${posOpen ? 'bg-brand text-white' : 'text-muted hover:bg-line hover:text-white'}`}
-              >
-                <Settings size={IS_MOBILE ? 20 : 14} />
-              </button>
-            )}
             {lineParts(styled).length > 0 && (
-              <div role="group" aria-label={t('Alarm')} className="ml-1 flex flex-wrap items-center gap-1 border-l border-line pl-2">
+              // On the PC a box's bar starts with its alarms: no divider in front.
+              <div role="group" aria-label={t('Alarm')} className={`flex flex-wrap items-center gap-1 ${!IS_MOBILE && (styled.type === 'long' || styled.type === 'short') ? '' : 'ml-1 border-l border-line pl-2'}`}>
                 {lineParts(styled).length === 1 ? (
                   <button
                     aria-pressed={alarmsOf(styled.id).length > 0}
@@ -1514,7 +1508,10 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
                   </>
                 )}
                 {alarmsOf(styled.id).length > 0 && styled.alarmUntil !== undefined && (
-                  <span className="flex items-center gap-1 rounded border border-dashed border-violet-400 px-1.5 py-0.5 tabular-nums text-violet-200">
+                  <span
+                    title={styled.type === 'long' || styled.type === 'short' ? t('Zum Ändern den rechten Rand der Box ziehen') : t('Zum Ändern das violette Quadrat ziehen')}
+                    className="flex cursor-help items-center gap-1 rounded border border-dashed border-violet-400 px-1.5 py-0.5 tabular-nums text-violet-200"
+                  >
                     {t('bis {date}', { date: dateLabel(styled.alarmUntil) })}
                     <button aria-label={t('Ende entfernen')} title={t('Ende entfernen')} onClick={() => setAlarmUntil(styled.id, undefined)} className="text-muted hover:text-white">
                       ✕

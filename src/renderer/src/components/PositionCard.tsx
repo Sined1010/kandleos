@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { Settings, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { locale, t } from '../../../shared/i18n'
 import { pairKey, type PositionSetup } from '../lib/fx'
@@ -126,13 +126,24 @@ export default function PositionCard({ type, setup, size, loading = false, setti
   const [editing, setEditing] = useState(false)
   const curPair = 'acc' in setup ? pairKey(setup.acc, setup.code) : ''
   useEffect(() => setEditing(false), [curPair])
-  const panel = `rounded-lg bg-panel/90 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur ${IS_MOBILE ? 'w-[calc(100vw-16px)] px-3 py-2.5' : 'max-w-full px-3.5 py-3'}`
-  const frame = `${panel} ${IS_MOBILE ? '' : 'w-[560px]'}`
-  const note = (text: string) => <div className={`${frame} text-muted`}>{text}</div>
+  const panel = `max-w-full rounded-lg bg-panel/90 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur ${IS_MOBILE ? 'px-3 py-2.5' : 'px-3.5 py-3'}`
+  const frame = `${panel} ${IS_MOBILE ? 'w-[calc(100vw-16px)]' : 'w-[560px]'}`
+  const gear = (
+    <button onClick={() => onSettings(true)} aria-label={t('Positionsgröße')} title={t('Positionsgröße')} className={`flex items-center justify-center rounded ${IS_MOBILE ? 'h-9 w-9' : 'h-6 w-6'} text-muted hover:bg-line hover:text-white`}>
+      <Settings size={IS_MOBILE ? 18 : 14} />
+    </button>
+  )
+  // Notes are only as wide as their text; the gear stays reachable (e.g. to clear the capital).
+  const note = (text: string) => (
+    <div className={`${panel} flex w-max items-center gap-2 text-muted`}>
+      {text}
+      {gear}
+    </div>
+  )
 
   if (settings)
     return (
-      <div className={`${panel} ${IS_MOBILE ? 'max-h-[50vh] overflow-y-auto' : 'w-80'}`}>
+      <div className={`${panel} ${IS_MOBILE ? 'max-h-[50vh] w-[calc(100vw-16px)] overflow-y-auto' : 'w-80'}`}>
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="text-[13px] font-bold">{t('Positionsgröße')}</span>
           <button onClick={() => onSettings(false)} aria-label={t('Schließen')} title={t('Schließen')} className={`flex items-center justify-center rounded px-1 ${IS_MOBILE ? 'h-9 min-w-9' : 'py-0.5'} text-muted hover:bg-line hover:text-white`}>
@@ -144,8 +155,9 @@ export default function PositionCard({ type, setup, size, loading = false, setti
     )
   if (setup.kind === 'off')
     return (
-      <button onClick={() => onSettings(true)} className={`${frame} text-left text-muted hover:text-white`}>
-        {t('Positionsgröße: Kontogröße eintragen')}
+      <button onClick={() => onSettings(true)} className={`${panel} flex w-max items-center gap-2 text-left text-muted hover:text-white`}>
+        {t('Positionsgröße: Gesamtkapital eintragen')}
+        <Settings size={IS_MOBILE ? 18 : 14} aria-hidden />
       </button>
     )
   if (setup.kind === 'blocked') {
@@ -159,7 +171,7 @@ export default function PositionCard({ type, setup, size, loading = false, setti
   const acc = setup.acc
   const rateLine =
     setup.kind === 'ready' && setup.rateFrom !== 'same'
-      ? `1 ${symbolOf(acc)} = ${rateText(setup.rate)} ${symbolOf(setup.code)} (${setup.rateFrom === 'manual' ? t('von Hand') : `${setup.rateFrom.source}, ${clock(setup.rateFrom.at)}`})`
+      ? `${t('Wechselkurs')} 1 ${symbolOf(acc)} = ${rateText(setup.rate)} ${symbolOf(setup.code)} (${setup.rateFrom === 'manual' ? t('von Hand') : `${setup.rateFrom.source}, ${clock(setup.rateFrom.at)}`})`
       : ''
 
   const pair = curPair
@@ -186,7 +198,7 @@ export default function PositionCard({ type, setup, size, loading = false, setti
     <div className={`${frame} flex flex-col gap-2`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[13px] font-bold">{t('Position · {side}', { side: sideName })}</span>
-        <span className="text-muted">{t('Konto {amount}', { amount: money(account ?? 0, acc, true) })}</span>
+        <span className="text-muted">{t('Kapital {amount}', { amount: money(account ?? 0, acc, true) })}</span>
         <span className="ml-auto text-muted">{t('Risiko')}</span>
         {risks.map((r) => (
           <button
@@ -198,6 +210,7 @@ export default function PositionCard({ type, setup, size, loading = false, setti
             {num(r)} %
           </button>
         ))}
+        {gear}
       </div>
       {setup.kind === 'noRate' ? (
         <div className="flex flex-wrap items-center gap-2 text-muted">
@@ -205,7 +218,7 @@ export default function PositionCard({ type, setup, size, loading = false, setti
         </div>
       ) : !size || 'reason' in size ? (
         <div className="text-muted">
-          {size?.reason === 'account' ? t('Konto reicht nicht für 1 Stück') : t('Risiko reicht nicht für 1 Stück')}
+          {size?.reason === 'account' ? t('Kapital reicht nicht für 1 Stück') : t('Risiko reicht nicht für 1 Stück')}
           {rateLine && <div>{rateRow}</div>}
         </div>
       ) : (
@@ -213,18 +226,18 @@ export default function PositionCard({ type, setup, size, loading = false, setti
           <div className={`grid gap-3 ${IS_MOBILE ? 'grid-cols-2' : 'grid-cols-4'}`}>
             <Value label={t('Stückzahl')} big={num(size.qty, 6)} />
             <Value label={t('Einsatz')} big={money(size.stake, acc)} sub={setup.code !== acc ? money(size.stakeQuote, setup.code, false, true) : undefined} />
-            <Value label={t('Am Stop')} big={`−${money(size.atStop, acc)}`} color={THEME.down} sub={t('{pct} % vom Konto', { pct: num(size.atStopPct) })} />
+            <Value label={t('Am Stop')} big={`−${money(size.atStop, acc)}`} color={THEME.down} sub={t('{pct} % vom Kapital', { pct: num(size.atStopPct) })} />
             <Value
               label={t('Am Ziel')}
               big={`${size.atTarget >= 0 ? '+' : '−'}${money(Math.abs(size.atTarget), acc)}`}
               color={size.atTarget >= 0 ? THEME.up : THEME.down}
-              sub={t('{pct} % vom Konto', { pct: num(Math.abs(size.atTargetPct)) })}
+              sub={t('{pct} % vom Kapital', { pct: num(Math.abs(size.atTargetPct)) })}
             />
           </div>
           <div className="text-muted">
             {[
               setup.step >= 1 ? t('ganze Stück, abgerundet') : t('Bruchstücke'),
-              size.capped && t('begrenzt durch Kontogröße'),
+              size.capped && t('begrenzt durch Gesamtkapital'),
               fee > 0 && t('inkl. {fee} Gebühr', { fee: money(2 * fee, acc) })
             ]
               .filter(Boolean)
