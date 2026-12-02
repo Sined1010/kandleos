@@ -229,6 +229,8 @@ interface State extends PositionPrefs {
   instantAlarms: boolean
   /** Drawing magnet (lib/magnet.ts): points near a bar's open/high/low/close snap onto it. Per device. */
   magnet: boolean
+  /** The box's position card folded to its header row. Per device. */
+  posCompact: boolean
   setMagnet: (on: boolean) => void
   addAlarm: (a: Alarm) => void
   removeAlarm: (id: string) => void
@@ -489,6 +491,7 @@ export const useStore = create<State>()(
       sync: emptySync(),
       instantAlarms: false,
       magnet: true,
+      posCompact: false,
       posAccount: null,
       posCurrency: null,
       posRiskPct: 1,
@@ -695,6 +698,7 @@ export const useStore = create<State>()(
         alarms,
         instantAlarms,
         magnet,
+        posCompact,
         posAccount,
         posCurrency,
         posRiskPct,
@@ -749,6 +753,7 @@ export const useStore = create<State>()(
         alarms,
         instantAlarms,
         magnet,
+        posCompact,
         posAccount,
         posCurrency,
         posRiskPct,

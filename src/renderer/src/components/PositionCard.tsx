@@ -1,4 +1,4 @@
-import { Settings, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Settings, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { locale, t } from '../../../shared/i18n'
 import { pairKey, type PositionSetup } from '../lib/fx'
@@ -123,6 +123,7 @@ export default function PositionCard({ type, setup, size, loading = false, setti
   const account = useStore((s) => s.posAccount)
   const riskPct = useStore((s) => s.posRiskPct)
   const fee = useStore((s) => s.posFee)
+  const compact = useStore((s) => s.posCompact)
   const [editing, setEditing] = useState(false)
   const curPair = 'acc' in setup ? pairKey(setup.acc, setup.code) : ''
   useEffect(() => setEditing(false), [curPair])
@@ -194,8 +195,9 @@ export default function PositionCard({ type, setup, size, loading = false, setti
     </>
   )
 
+  // Folded: only the header row, as wide as it needs.
   return (
-    <div className={`${frame} flex flex-col gap-2`}>
+    <div className={`${compact ? `${panel} w-max` : frame} flex flex-col gap-2`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[13px] font-bold">{t('Position · {side}', { side: sideName })}</span>
         <span className="text-muted">{t('Kapital {amount}', { amount: money(account ?? 0, acc, true) })}</span>
@@ -211,8 +213,17 @@ export default function PositionCard({ type, setup, size, loading = false, setti
           </button>
         ))}
         {gear}
+        <button
+          onClick={() => useStore.setState({ posCompact: !compact })}
+          aria-label={compact ? t('Aufklappen') : t('Zuklappen')}
+          title={compact ? t('Aufklappen') : t('Zuklappen')}
+          aria-expanded={!compact}
+          className={`-ml-1 flex items-center justify-center rounded ${IS_MOBILE ? 'h-9 w-9' : 'h-6 w-6'} text-muted hover:bg-line hover:text-white`}
+        >
+          {compact ? <ChevronUp size={IS_MOBILE ? 18 : 14} /> : <ChevronDown size={IS_MOBILE ? 18 : 14} />}
+        </button>
       </div>
-      {setup.kind === 'noRate' ? (
+      {compact ? null : setup.kind === 'noRate' ? (
         <div className="flex flex-wrap items-center gap-2 text-muted">
           <RateInput key={setup.pair} acc={acc} code={setup.code} pair={setup.pair} />
         </div>

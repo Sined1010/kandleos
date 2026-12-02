@@ -1087,6 +1087,9 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
   const view = chart.timeScale().getVisibleLogicalRange()
   const rightTime = view && axis.length ? logicalToTime(axis, Math.ceil(view.to), step) : now
   const leftTime = view && axis.length ? logicalToTime(axis, Math.floor(view.from), step) : now
+  // A line without an end stops a whole bar inside the chart's right side, so its end handle is fully visible there.
+  const edgeLogical = chart.timeScale().coordinateToLogical(width - 10)
+  const edgeTime = edgeLogical !== null && axis.length ? logicalToTime(axis, Math.floor(edgeLogical), step) : rightTime
   const alarmLines = (d: Drawing) => {
     const mine = alarmsOf(d.id)
     if (!mine.length) return null
@@ -1115,7 +1118,8 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
     const start = d.type === 'hline' || !lastPt ? minute : Math.min(minute, lastPt.time)
     // While the end handle moves, the stored table (or a year) is reused and only the drawn part follows the handle.
     const tableEnd = (untilDrag?.id === d.id ? undefined : d.alarmUntil) ?? Math.floor(now / 86_400) * 86_400 + LINE_HORIZON
-    const end = Math.min(until ?? Infinity, rightTime)
+    // The live bar itself at that edge (panned there) would leave no line at all: then up to the visible edge.
+    const end = Math.min(until ?? (edgeTime > start ? edgeTime : rightTime), rightTime)
     if (end <= start) return null
     const color = selected ? ALARM : (d.color ?? COLOR)
     const from = boxD ? (until === undefined ? Math.max(start, d.points[3].time) : Infinity) : start
@@ -1135,10 +1139,14 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
     const tip = boxD ? undefined : lines[0].xy[lines[0].xy.length - 1]
     // The clock sits on each alarmed line where it is now (a horizontal line keeps its tag on the price axis).
     const nowX = toX(now)
-    // A box drawn ahead of now has no line there yet: its clocks sit just left of its edge, clear of the target and
-    // stop handles on the edge (on the phone clear of their touch circle, so a tap still reaches the clock).
+    // A box's clocks sit just right of its right edge, where nothing else is drawn (left of it lie the newest bars with
+    // their pattern pills, and the handles); clear of the entry's handle there, on the phone of its touch circle. While
+    // that edge is off the chart they stay at the chart's right side.
+    const boxRight = boxD ? toX(d.points[3].time) : null
     const boxLeft = boxD ? toX(d.points[0].time) : null
-    const clockX = nowX !== null && boxLeft !== null ? Math.max(nowX, boxLeft - (IS_MOBILE ? LINE_REACH + 12 : 16)) : nowX
+    // Without an end its dashed lines run on past a right edge scrolled off to the left: the clock stays on them.
+    const boxClock = boxRight === null ? null : Math.min(boxRight + (IS_MOBILE ? LINE_REACH + 12 : 16), width - 12)
+    const clockX = !boxD ? nowX : boxLeft === null || boxClock === null || boxLeft > width ? null : until === undefined ? Math.max(12, boxClock) : boxClock
     const clocks =
       d.type === 'hline' || clockX === null || clockX < 0 || clockX > width
         ? []
@@ -1196,7 +1204,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
           />
         ) : selected ? (
           // No end yet: the handle sits at the right edge and pulling it left sets one.
-          <rect x={tip[0] - 6} y={tip[1] - 6} width={12} height={12} rx={3} fill="none" stroke={ALARM} strokeWidth={1.5} style={{ cursor: 'ew-resize', pointerEvents: 'all' }} onPointerDown={(e) => startUntilDrag(e, d)} />
+          <rect x={tip[0] - 7} y={tip[1] - 7} width={14} height={14} rx={3} fill={ALARM} fillOpacity={0.35} stroke={ALARM} strokeWidth={2} style={{ cursor: 'ew-resize', pointerEvents: 'all' }} onPointerDown={(e) => startUntilDrag(e, d)} />
         ) : d.type === 'hline' ? (
           <text x={tip[0] + 4} y={tip[1] + 4} fontSize={11} opacity={0.8} pointerEvents="none">
             ⏰
@@ -1307,7 +1315,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
   }
   // "ohne Ende" clicked: an end again (lib/positionBox endAgain), BOX_BARS whole bars ahead at least; the handle fine-tunes it.
   // No bars loaded yet: no time to count from (it would store NaN).
-  const limitAlarms = (d: Drawing) => axis.length > 0 && updateDrawing(endAgain(d, logicalToTime(axis, Math.ceil(logicalOf(now)) + BOX_BARS, step), rightTime))
+  const limitAlarms = (d: Drawing) => axis.length > 0 && updateDrawing(endAgain(d, logicalToTime(axis, Math.ceil(logicalOf(now)) + BOX_BARS, step), edgeTime))
   const partLabel = (part: string) =>
     part === 'top'
       ? t('oben')
