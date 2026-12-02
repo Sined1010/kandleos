@@ -251,7 +251,9 @@ export default function PatternLayer({ chart, series, data, symbol, timeframe, t
   const left = Math.max(0, Math.min(beside, width - box.w))
   const top = Math.max(0, Math.min(top0, height - box.h))
   return (
-    <div ref={boxRef} className="absolute z-40" style={{ left, top }}>
+    // Opened by hover it lets the mouse through, wrapper included: over the pill it would take the hover from the chart
+    // and close again at once (it opens right over the pill when that is wider than the frame).
+    <div ref={boxRef} className={`absolute z-40 ${open?.pinned ? '' : 'pointer-events-none'}`} style={{ left, top }}>
       <PatternCard items={shown.items} step={step} onClose={open?.pinned ? () => usePatternsUi.setState({ open: null }) : undefined} className={open?.pinned ? 'relative' : 'pointer-events-none relative'} />
     </div>
   )
