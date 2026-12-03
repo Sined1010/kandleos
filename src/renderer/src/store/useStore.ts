@@ -307,7 +307,10 @@ function stepDrawing(dir: Dir): 'done' | 'empty' | 'gone' {
   const key = drawingsKey(s)
   const q = useQuotes.getState().quotes[s.symbol]
   const now = alarmClock(q?.time)
-  const r = runStep(s, key, dir, now, (a, d, drawings) => restartAlarm(a, d, drawings, q?.price, now))
+  // Without a price an armed line alarm comes back off: its old side could fire at once (a box waits for its entry).
+  const r = runStep(s, key, dir, now, (a, d, drawings) =>
+    q?.price === undefined && isArmed(a) && !(a.box && isBox(d)) ? null : restartAlarm(a, d, drawings, q?.price, now)
+  )
   if (r.kind === 'gone') useStore.setState({ history: r.history })
   // A tool still in hand (half a drawing on the phone) keeps the selection off, so Delete cannot hit a hidden pick.
   if (r.kind === 'done') useStore.setState({ drawings: r.drawings, alarms: r.alarms, history: r.history, selectedId: s.tool === 'cursor' ? r.selectedId : null })

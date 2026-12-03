@@ -159,6 +159,49 @@ test('runStep: a deleted line comes back without its passed end and with its ala
   assert.equal(r.selectedId, 'a')
 })
 
+test('runStep: an alarm the store turns off (no price) does not come back with its line', () => {
+  const line = h('a', 1)
+  const w1 = al('w1', 'a')
+  const s = { drawings: { k: [] }, alarms: [], history: { k: pushStep(undefined, step([{ id: 'a', before: line, after: null }], [w1])) } }
+  const r = runStep(s, 'k', 'undo', 100, () => null)
+  assert.ok(r.kind === 'done')
+  if (r.kind !== 'done') return
+  assert.deepEqual(r.drawings.k, [line])
+  assert.deepEqual(r.alarms, [])
+  // It stays in the step: deleting again and undoing with a price brings it back.
+  const again = runStep({ drawings: r.drawings, alarms: r.alarms, history: r.history }, 'k', 'redo', 100, (x) => x)
+  assert.ok(again.kind === 'done')
+  if (again.kind !== 'done') return
+  const back = runStep({ drawings: again.drawings, alarms: again.alarms, history: again.history }, 'k', 'undo', 100, (x) => x)
+  assert.ok(back.kind === 'done' && back.alarms.some((a) => a.id === 'w1'))
+})
+
+test('runStep: a line armed again meanwhile gets no second alarm from the step', () => {
+  const line = h('a', 1)
+  const w1 = al('w1', 'a')
+  const s = { drawings: { k: [] }, alarms: [], history: { k: pushStep(undefined, step([{ id: 'a', before: line, after: null }], [w1])) } }
+  const off = runStep(s, 'k', 'undo', 100, () => null)
+  assert.ok(off.kind === 'done')
+  if (off.kind !== 'done') return
+  const w2 = al('w2', 'a')
+  const del = runStep({ drawings: off.drawings, alarms: [w2], history: off.history }, 'k', 'redo', 100, (x) => x)
+  assert.ok(del.kind === 'done')
+  if (del.kind !== 'done') return
+  const back = runStep({ drawings: del.drawings, alarms: del.alarms, history: del.history }, 'k', 'undo', 100, (x) => x)
+  assert.ok(back.kind === 'done')
+  assert.deepEqual(back.kind === 'done' && back.alarms.map((a) => a.id), ['w2'])
+})
+
+test('settleAlarms: undoing a move without a price turns the alarm off, redo brings it back', () => {
+  const s = step([{ id: 'a', before: h('a', 1), after: h('a', 2) }])
+  const w1 = al('w1', 'a')
+  const off = settleAlarms([w1], 'k', s, applyStep([h('a', 2)], s, 'undo'), () => null)
+  assert.deepEqual(off.alarms, [])
+  assert.deepEqual(off.dropped, [w1])
+  const on = settleAlarms(off.alarms, 'k', { ...s, alarms: off.dropped }, applyStep([h('a', 1)], { ...s, alarms: off.dropped }, 'redo'), (a) => a)
+  assert.deepEqual(on.alarms, [w1])
+})
+
 test('runStep: undoing an add leaves nothing selected, redo selects it again', () => {
   const A = h('a', 1)
   const s = { drawings: { k: [A] }, alarms: [], history: { k: pushStep(undefined, step([{ id: 'a', before: null, after: A }])) } }

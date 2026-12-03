@@ -100,13 +100,13 @@ export function applyStep(list: Drawing[], step: Step, dir: Dir): Applied {
   return out
 }
 
-/** Alarm bookkeeping of one undo/redo; `restart` is the store's rule (restartLine / armBox with price and clock). */
+/** Alarm bookkeeping of one undo/redo; `restart` is the store's rule (restartLine / armBox with price and clock), null = off. */
 export function settleAlarms(
   alarms: Alarm[],
   key: string,
   step: Step,
   res: Applied,
-  restart: (a: Alarm, d: Drawing) => Alarm
+  restart: (a: Alarm, d: Drawing) => Alarm | null
 ): { alarms: Alarm[]; dropped: Alarm[] } {
   const mine = (a: Alarm, id: string) => a.line?.key === key && a.line.drawing === id
   const dropped: Alarm[] = []
@@ -115,15 +115,25 @@ export function settleAlarms(
     if (gone) dropped.push(a)
     return !gone
   })
+  // A line deleted again keeps the alarms it still holds turned off in the step.
+  const held = new Set(dropped.map((a) => a.id))
+  dropped.push(...step.alarms.filter((a) => res.vanished.some((id) => mine(a, id)) && !held.has(a.id)))
+  // An alarm turned off stays in the step, so the opposite step (with a price then) brings it back.
+  const again = (a: Alarm, d: Drawing): Alarm[] => {
+    const r = restart(a, d)
+    if (!r) dropped.push(a)
+    return r ? [r] : []
+  }
   const back = [...res.appeared, ...res.edited.map((e) => e.now)]
   for (const d of back) {
-    const ids = new Set(out.map((a) => a.id))
     const parts = lineParts(d)
-    out = [...out, ...step.alarms.filter((a) => mine(a, d.id) && !ids.has(a.id) && parts.includes(a.line!.part)).map((a) => restart(a, d))]
+    // One alarm per line part: one armed again meanwhile (arming is no step) wins over a kept one (dropped lists live ones first).
+    const taken = (a: Alarm) => out.some((x) => x.id === a.id || (mine(x, d.id) && x.line!.part === a.line!.part))
+    for (const a of step.alarms) if (mine(a, d.id) && parts.includes(a.line!.part) && !taken(a)) out = [...out, ...again(a, d)]
   }
   const restored = new Set(step.alarms.map((a) => a.id))
   for (const { old, now } of res.edited) {
-    if (lineMoved(old, now)) out = out.map((a) => (mine(a, now.id) && !restored.has(a.id) ? restart(a, now) : a))
+    if (lineMoved(old, now)) out = out.flatMap((a) => (mine(a, now.id) && !restored.has(a.id) ? again(a, now) : a))
   }
   return { alarms: out, dropped }
 }
@@ -144,7 +154,7 @@ export type StepResult =
  * Undo or redo the last step of chart `key`. `restart` is the store's alarm rule (restartLine / armBox with price and
  * clock) and gets the new drawing lists; `now` is the alarm clock (seconds).
  */
-export function runStep(s: UndoState, key: string, dir: Dir, now: number, restart: (a: Alarm, d: Drawing, drawings: Lists) => Alarm): StepResult {
+export function runStep(s: UndoState, key: string, dir: Dir, now: number, restart: (a: Alarm, d: Drawing, drawings: Lists) => Alarm | null): StepResult {
   const h = s.history[key]
   const stack = (dir === 'undo' ? h?.undo : h?.redo) ?? []
   const step = stack.at(-1)
