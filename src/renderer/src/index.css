@@ -286,3 +286,38 @@ input[type='number']::-webkit-inner-spin-button {
     3%, 94% { opacity: 1; }
   }
 }
+
+/* Short notes (mobile/Notice.tsx): slide up in, slide down out (OUT_MS there = 180 ms). */
+.note-in {
+  animation: note-in 200ms ease-out;
+}
+.note-out {
+  animation: note-out 180ms ease-in forwards;
+}
+@keyframes note-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@keyframes note-out {
+  to { opacity: 0; transform: translateY(12px); }
+}
+/* Phone: the chosen drawing tool's name, shown briefly above the drawing bar (mobile/DrawTools.tsx). */
+.tool-flash {
+  animation: tool-flash 1600ms ease-out forwards;
+}
+@keyframes tool-flash {
+  0% { opacity: 0; transform: translateY(6px); }
+  12%, 75% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes note-in {
+    from { opacity: 0; }
+  }
+  @keyframes note-out {
+    to { opacity: 0; }
+  }
+  @keyframes tool-flash {
+    0%, 100% { opacity: 0; }
+    12%, 75% { opacity: 1; }
+  }
+}

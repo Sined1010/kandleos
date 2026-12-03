@@ -18,16 +18,21 @@ import {
   Shuffle,
   Slash,
   Spline,
+  Redo2,
   Trash2,
   TrendingDown,
   TrendingUp,
   Triangle,
   Type,
+  Undo2,
   X,
   type LucideIcon
 } from 'lucide-react'
 import { msg, t } from '../../../shared/i18n'
 import { ask } from '../../../mobile/MessageBox'
+import { hideNotice, notice } from '../../../mobile/Notice'
+import { IS_MOBILE } from '../lib/platform'
+import { isTop } from '../lib/undo'
 import { drawingsKey, useStore, type Tool } from '../store/useStore'
 
 export const TOOLS: [Tool, LucideIcon, string][] = [
@@ -58,6 +63,36 @@ export const TOOLS: [Tool, LucideIcon, string][] = [
 // A thin divider before each group: Fibonacci, Elliott, the rest.
 const GROUP_STARTS = new Set<Tool>(['fib', 'elliott', 'sine'])
 
+/** Undo (or redo) the last drawing step of the visible chart (store undoDrawing/redoDrawing, lib/undo.ts). */
+export function stepBack(redo = false): void {
+  // A delete note's "Undo" no longer means what it says once the steps moved.
+  hideNotice()
+  const s = useStore.getState()
+  if ((redo ? s.redoDrawing() : s.undoDrawing()) === 'gone') notice(t('Schritt nicht mehr möglich'))
+}
+
+/** Runs an explicit delete; if it made a step, a note offers "Undo" for that step only (not whatever is on top later). */
+export function deleteWithNote(run: () => void, count: number): void {
+  const top = () => {
+    const s = useStore.getState()
+    return s.history[drawingsKey(s)]?.undo.at(-1)
+  }
+  const before = top()
+  run()
+  const step = top()
+  if (!step || step === before) return
+  const key = drawingsKey(useStore.getState())
+  const own = () => {
+    const s = useStore.getState()
+    if (drawingsKey(s) === key && isTop(s.history[key], step)) stepBack()
+  }
+  const text = count === 1 ? t('Zeichnung gelöscht') : t('{count} Zeichnungen gelöscht', { count })
+  notice(text, { label: t('Rückgängig'), run: own, hint: IS_MOBILE ? undefined : t('Strg+Z') }, 5000)
+}
+
+/** Whether there is a step to undo (or redo) in the visible chart. */
+export const useCanStep = (redo: boolean): boolean => useStore((s) => !!s.history[drawingsKey(s)]?.[redo ? 'redo' : 'undo'].length)
+
 export default function DrawingToolbar() {
   const tool = useStore((s) => s.tool)
   const setTool = useStore((s) => s.setTool)
@@ -68,6 +103,8 @@ export default function DrawingToolbar() {
   const clearDrawings = useStore((s) => s.clearDrawings)
   const magnet = useStore((s) => s.magnet)
   const setMagnet = useStore((s) => s.setMagnet)
+  const canUndo = useCanStep(false)
+  const canRedo = useCanStep(true)
 
   const btn = 'flex h-8 w-8 items-center justify-center rounded-lg transition'
   return (
@@ -97,9 +134,27 @@ export default function DrawingToolbar() {
       >
         <Magnet size={17} />
       </button>
+      <button
+        onClick={() => stepBack()}
+        disabled={!canUndo}
+        title={t('Rückgängig (Strg+Z)')}
+        aria-label={t('Rückgängig')}
+        className={`${btn} shrink-0 text-muted enabled:hover:bg-line enabled:hover:text-white disabled:opacity-30`}
+      >
+        <Undo2 size={17} />
+      </button>
+      <button
+        onClick={() => stepBack(true)}
+        disabled={!canRedo}
+        title={t('Wiederholen (Strg+Y)')}
+        aria-label={t('Wiederholen')}
+        className={`${btn} shrink-0 text-muted enabled:hover:bg-line enabled:hover:text-white disabled:opacity-30`}
+      >
+        <Redo2 size={17} />
+      </button>
       {selectedId && (
         <button
-          onClick={() => removeDrawing(selectedId)}
+          onClick={() => deleteWithNote(() => removeDrawing(selectedId), 1)}
           title={t('Ausgewählte Zeichnung löschen (Entf)')}
           aria-label={t('Ausgewählte Zeichnung löschen')}
           className={`${btn} text-down hover:bg-line`}
@@ -108,7 +163,7 @@ export default function DrawingToolbar() {
         </button>
       )}
       <button
-        onClick={async () => count && (await ask(t('Alle {count} Zeichnungen für {symbol} löschen?', { count, symbol }), t('Löschen'), { danger: true })) && clearDrawings()}
+        onClick={async () => count && (await ask(t('Alle {count} Zeichnungen für {symbol} löschen?', { count, symbol }), t('Löschen'), { danger: true })) && deleteWithNote(clearDrawings, count)}
         disabled={!count}
         title={t('Alle Zeichnungen für {symbol} löschen', { symbol })}
         aria-label={t('Alle Zeichnungen löschen')}

@@ -38,6 +38,8 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { Crosshair, Trash2 } from 'lucide-react'
 import { drawingsKey, useQuotes, useStore, type Drawing, type Point, type Tool } from '../store/useStore'
 import { alarmClock, isArmed } from '../../../shared/alarms'
+import { hideNotice } from '../../../mobile/Notice'
+import { deleteWithNote, stepBack } from './DrawingToolbar'
 
 const FIB_COLORS = ['#787b86', '#f23645', '#ff9800', '#4caf50', '#089981', '#00bcd4', '#787b86']
 const COLOR = THEME.drawing
@@ -231,20 +233,33 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
     setAim(null)
   }, [tool, symbol])
 
+  // Ctrl+Z that stopped half a drawing: its key repeats must not undo real steps.
+  const stoppedRef = useRef(false)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as Element).closest?.('input, textarea, select, [contenteditable="true"]')) return
-      if (e.key === 'Escape') {
+      const cancel = () => {
         setTool('cursor')
         dragRef.current = null
         setDrag(null)
         setPosOpen(false)
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) removeDrawing(selectedId)
+      // By the character, not the key position (German keyboards swap Z and Y); AltGr arrives as Ctrl+Alt.
+      const k = e.key.toLowerCase()
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === 'z' || k === 'y')) {
+        e.preventDefault()
+        if (!e.repeat) stoppedRef.current = false
+        // Half a drawing or a drag in progress: Ctrl+Z only stops it, like Escape; held down, it undoes nothing more.
+        if (draft.length > 0 || dragRef.current) (cancel(), (stoppedRef.current = true))
+        else if (!stoppedRef.current) stepBack(k === 'y' || e.shiftKey)
+        return
+      }
+      if (e.key === 'Escape') cancel()
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) deleteWithNote(() => removeDrawing(selectedId), 1)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selectedId, setTool, removeDrawing])
+  }, [selectedId, setTool, removeDrawing, draft.length])
 
   const logicalOf = (time: number) => timeToLogical(axis, time, step)
   const toY = (price: number) => series.priceToCoordinate(price)
@@ -465,6 +480,8 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
   }
   const addPoint = (p: Point | null) => {
     if (!p || tool === 'cursor') return
+    // Drawing on: the delete note's "Undo" would no longer mean what it says.
+    hideNotice()
     if (tool === 'long' || tool === 'short') {
       // One click: a box with ATR distances, BOX_BARS wide. No alarms yet: many boxes are only a "what if"; target or
       // stop in the bar below arms the pair with one click.
@@ -1468,7 +1485,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
             )}
             {IS_MOBILE && (
               // No Delete key on the phone.
-              <button onClick={() => removeDrawing(styled.id)} aria-label={t('Zeichnung löschen')} className="ml-1 flex h-9 w-9 items-center justify-center border-l border-line pl-2 text-down">
+              <button onClick={() => deleteWithNote(() => removeDrawing(styled.id), 1)} aria-label={t('Zeichnung löschen')} className="ml-1 flex h-9 w-9 items-center justify-center border-l border-line pl-2 text-down">
                 <Trash2 size={22} />
               </button>
             )}

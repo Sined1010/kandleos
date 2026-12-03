@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import MessageBox from '../../mobile/MessageBox'
+import Notice from '../../mobile/Notice'
 import AboutModal from './components/AboutModal'
 import ChartArea from './components/ChartArea'
 import ChartBoundary from './components/ChartBoundary'
@@ -76,6 +77,7 @@ export default function App() {
           </div>
           {/* Questions and notices in KandleOS style; in here so they also show in fullscreen. */}
           <MessageBox />
+          <Notice />
         </div>
         <Watchlist />
       </div>

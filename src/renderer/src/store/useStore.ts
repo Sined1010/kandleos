@@ -13,6 +13,7 @@ import { armBox, settlePairs } from '../../../shared/boxAlarm'
 import type { BoxDrawing } from '../lib/positionBox'
 import { cleanPositionPrefs, type PositionPrefs } from '../lib/fx'
 import { lineNow } from '../lib/lineAlarms'
+import { pushStep, recordStep, runStep, type Dir, type History } from '../lib/undo'
 import { cleanIndicators, emptySync, MAX_TABS, type SyncState } from '../../../shared/sync'
 import { STORE_VERSION, storeShapeOk } from '../../../shared/storeShape'
 import type { FeedStatus } from '../services/marketData'
@@ -213,6 +214,11 @@ interface State extends PositionPrefs {
   updateDrawing: (d: Drawing) => void
   removeDrawing: (id: string) => void
   clearDrawings: () => void
+  /** Undo steps per drawingsKey (lib/undo.ts); memory only, not in partialize. */
+  history: Record<string, History>
+  /** 'empty': nothing to do; 'gone': the step no longer fits (changed elsewhere) and was dropped. */
+  undoDrawing: () => 'done' | 'empty' | 'gone'
+  redoDrawing: () => 'done' | 'empty' | 'gone'
   charts: SavedChart[]
   /** Saves the active chart; with overwriteId replaces that saved chart (same id). Links the active tab. Returns the id. */
   saveChart: (name: string, overwriteId?: string) => string
@@ -279,6 +285,34 @@ const endsAhead = (drawings: Record<string, Drawing[]>, key: string, id: string,
 }
 const isBox = (d: Drawing | undefined): d is BoxDrawing => d?.type === 'long' || d?.type === 'short'
 const BOX_PAIR = ['target', 'stop']
+/** A line alarm after its drawing changed: it starts watching anew (shared/alarms.ts restartLine). */
+function restartAlarm(a: Alarm, d: Drawing, drawings: Record<string, Drawing[]>, price: number | undefined, now: number): Alarm {
+  // A box's target and stop keep their fixed direction and look at the entry anew.
+  if (a.box && isBox(d)) return isArmed(a) ? armBox(a, d, price, now) : a
+  const at = lineNow(a, drawings, now)
+  return at === null ? a : restartLine(a, now, price ?? at, at)
+}
+/** A drawing action's result with its undo step added (lib/undo.ts); alarms compare by id (restarts are new objects). */
+function recorded(s: State, patch: Partial<State>): Partial<State> {
+  const key = drawingsKey(s)
+  const before = s.drawings[key] ?? []
+  const kept = patch.alarms && new Set(patch.alarms.map((a) => a.id))
+  const dropped = kept ? s.alarms.filter((a) => a.line?.key === key && !kept.has(a.id)) : []
+  const step = recordStep(before, patch.drawings?.[key] ?? before, dropped)
+  return step ? { ...patch, history: { ...s.history, [key]: pushStep(s.history[key], step) } } : patch
+}
+/** Undo or redo the visible chart's last drawing step; a step changed elsewhere since is dropped ('gone'). */
+function stepDrawing(dir: Dir): 'done' | 'empty' | 'gone' {
+  const s = useStore.getState()
+  const key = drawingsKey(s)
+  const q = useQuotes.getState().quotes[s.symbol]
+  const now = alarmClock(q?.time)
+  const r = runStep(s, key, dir, now, (a, d, drawings) => restartAlarm(a, d, drawings, q?.price, now))
+  if (r.kind === 'gone') useStore.setState({ history: r.history })
+  // A tool still in hand (half a drawing on the phone) keeps the selection off, so Delete cannot hit a hidden pick.
+  if (r.kind === 'done') useStore.setState({ drawings: r.drawings, alarms: r.alarms, history: r.history, selectedId: s.tool === 'cursor' ? r.selectedId : null })
+  return r.kind
+}
 /** Target and stop of a box armed (again) at `now`; the entry line and other alarms stay as they are. */
 function armedBox(alarms: Alarm[], symbol: string, key: string, d: BoxDrawing, now: number, current: number | undefined): Alarm[] {
   const mine = (part: string) => (a: Alarm) => a.line?.key === key && a.line.drawing === d.id && a.line.part === part
@@ -327,10 +361,11 @@ export const useStore = create<State>()(
           // A closed tab's drawings can never be shown again, nor their line alarms fire.
           const drawings = Object.fromEntries(Object.entries(s.drawings).filter(([k]) => !k.startsWith(`${id}:`)))
           const alarms = dropAlarmsOfTab(s.alarms, id)
+          const history = Object.fromEntries(Object.entries(s.history).filter(([k]) => !k.startsWith(`${id}:`)))
           // Closing the active tab shows its right neighbour, or the left one at the end.
           return id === s.activeTab
-            ? { tabs, drawings, alarms, ...showTab(tabs[Math.min(i, tabs.length - 1)]) }
-            : { tabs, drawings, alarms }
+            ? { tabs, drawings, alarms, history, ...showTab(tabs[Math.min(i, tabs.length - 1)]) }
+            : { tabs, drawings, alarms, history }
         }),
       selectTab: (id) =>
         set((s) => {
@@ -422,33 +457,33 @@ export const useStore = create<State>()(
       setIndicators: (patch) => set((s) => ({ indicators: { ...s.indicators, ...patch } })),
       setTool: (tool) => set({ tool, selectedId: null }),
       select: (selectedId) => set({ selectedId }),
-      addDrawing: (d) => set((s) => withDrawings(s, [...(s.drawings[drawingsKey(s)] ?? []), d])),
+      addDrawing: (d) => set((s) => recorded(s, withDrawings(s, [...(s.drawings[drawingsKey(s)] ?? []), d]))),
       updateDrawing: (d) =>
         set((s) => {
           const key = drawingsKey(s)
           const old = (s.drawings[key] ?? []).find((x) => x.id === d.id)
           const next = withDrawings(s, (s.drawings[key] ?? []).map((x) => (x.id === d.id ? d : x)))
-          if (!old || !lineMoved(old, d) || !s.alarms.some((a) => a.line?.key === key && a.line.drawing === d.id)) return next
-          // A moved line starts watching anew (shared/alarms.ts restartLine).
+          if (!old || !lineMoved(old, d) || !s.alarms.some((a) => a.line?.key === key && a.line.drawing === d.id)) return recorded(s, next)
           const q = useQuotes.getState().quotes[s.symbol]
           const now = alarmClock(q?.time)
           // A line the edit took away (a ray turned to the left) takes its alarm with it.
-          const alarms = s.alarms.filter((a) => a.line?.key !== key || a.line.drawing !== d.id || lineParts(d).includes(a.line.part)).map((a) => {
-            if (a.line?.key !== key || a.line.drawing !== d.id) return a
-            // A box's target and stop keep their fixed direction and look at the entry anew.
-            if (a.box && isBox(d)) return isArmed(a) ? armBox(a, d, q?.price, now) : a
-            const at = lineNow(a, next.drawings, now)
-            return at === null ? a : restartLine(a, now, q?.price ?? at, at)
-          })
-          return { ...next, alarms }
+          const alarms = s.alarms
+            .filter((a) => a.line?.key !== key || a.line.drawing !== d.id || lineParts(d).includes(a.line.part))
+            .map((a) => (a.line?.key !== key || a.line.drawing !== d.id ? a : restartAlarm(a, d, next.drawings, q?.price, now)))
+          return recorded(s, { ...next, alarms })
         }),
       removeDrawing: (id) =>
-        set((s) => ({
-          ...withDrawings(s, (s.drawings[drawingsKey(s)] ?? []).filter((d) => d.id !== id)),
-          alarms: dropAlarmsOf(s.alarms, drawingsKey(s), [id]),
-          selectedId: null
-        })),
-      clearDrawings: () => set((s) => ({ ...withDrawings(s, []), alarms: dropAlarmsOf(s.alarms, drawingsKey(s)), selectedId: null })),
+        set((s) =>
+          recorded(s, {
+            ...withDrawings(s, (s.drawings[drawingsKey(s)] ?? []).filter((d) => d.id !== id)),
+            alarms: dropAlarmsOf(s.alarms, drawingsKey(s), [id]),
+            selectedId: null
+          })
+        ),
+      clearDrawings: () => set((s) => recorded(s, { ...withDrawings(s, []), alarms: dropAlarmsOf(s.alarms, drawingsKey(s)), selectedId: null })),
+      history: {},
+      undoDrawing: () => stepDrawing('undo'),
+      redoDrawing: () => stepDrawing('redo'),
       toggleLineAlarm: (drawingId, part, now, current) => {
         const s = get()
         const key = drawingsKey(s)
@@ -477,13 +512,16 @@ export const useStore = create<State>()(
         }),
       setAlarmUntil: (drawingId, until) =>
         set((s) =>
-          withDrawings(
+          recorded(
             s,
-            (s.drawings[drawingsKey(s)] ?? []).map((x) => {
-              if (x.id !== drawingId) return x
-              const { alarmUntil: _, ...rest } = x
-              return (until === undefined ? rest : { ...rest, alarmUntil: until }) as Drawing
-            })
+            withDrawings(
+              s,
+              (s.drawings[drawingsKey(s)] ?? []).map((x) => {
+                if (x.id !== drawingId) return x
+                const { alarmUntil: _, ...rest } = x
+                return (until === undefined ? rest : { ...rest, alarmUntil: until }) as Drawing
+              })
+            )
           )
         ),
       charts: [],
@@ -542,7 +580,9 @@ export const useStore = create<State>()(
           const key = drawingsKey({ activeTab: s.activeTab, symbol: c.symbol })
           // Drawings unchanged since saving keep their alarms (loading the chart open again); replaced ones lose theirs.
           const loaded = reloadDrawings(c.drawings, s.drawings[key] ?? [])
+          const { [key]: _, ...history } = s.history
           return {
+            history,
             tabs,
             symbol: c.symbol,
             timeframe: c.timeframe,
