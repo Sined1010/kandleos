@@ -1,0 +1,154 @@
+import { CircleQuestionMark, Pause, Play, SkipForward, X } from 'lucide-react'
+import { useState } from 'react'
+import { locale, msg, t } from '../../../shared/i18n'
+import { isCrypto, TF_SECONDS } from '../../../shared/types'
+import { notice } from '../../../mobile/Notice'
+import { presentEdge } from '../lib/replay'
+import { replayOf, useStore } from '../store/useStore'
+
+const SPEEDS = [1, 3, 10] as const
+const AHEAD = { loading: msg('Lade weitere Kerzen …'), end: msg('Gegenwart erreicht'), error: msg('Weitere Kerzen konnten nicht geladen werden') }
+const btn = 'rounded px-1.5 py-0.5 text-muted enabled:hover:bg-line enabled:hover:text-white disabled:opacity-40'
+
+/** The bar at the bottom of the chart; shows the replay time itself. */
+export default function ReplayBar(p: {
+  /** 'pick': choosing the start (hint, date field, Start, ✕); 'on': replay runs (▶/⏸, ⏭, speed, ?, ✕). */
+  mode: 'pick' | 'on'
+  playing: boolean
+  speed: 1 | 3 | 10
+  /** Why no further candle comes. */
+  ahead: 'loading' | 'end' | 'error' | null
+  /** Start of the last candle shown. */
+  last?: number
+  onPlay: () => void
+  onNext: () => void
+  onSpeed: (s: 1 | 3 | 10) => void
+  /** Pick mode: the entered date in unix seconds. */
+  onStartAt: (time: number) => void
+  /** Ends the replay or the picking. */
+  onExit: () => void
+  onHelp: () => void
+}): React.JSX.Element {
+  const time = useStore((s) => replayOf(s)?.time)
+  const tf = useStore((s) => s.timeframe)
+  const zone = useStore((s) => replayOf(s)?.timeZone)
+  const [date, setDate] = useState('')
+  const start = (e: React.FormEvent) => {
+    e.preventDefault()
+    const s = useStore.getState()
+    // datetime-local is read in the local zone; an empty field gives NaN.
+    const at = new Date(date).getTime() / 1000
+    if (!(at <= Date.now() / 1000)) return notice(t('Der Zeitpunkt liegt in der Zukunft'))
+    if (at > presentEdge(Date.now() / 1000, s.timeframe, isCrypto(s.symbol))) return notice(t('So nah an der Gegenwart ist noch kein Replay möglich'))
+    p.onStartAt(at)
+  }
+  const exit = p.mode === 'on' ? t('Replay beenden (Übungszeichnungen verschwinden)') : t('Schließen')
+  return (
+    <div
+      onPointerDown={(e) => e.stopPropagation()}
+      className="flex items-center gap-1.5 rounded-lg bg-panel/90 px-2 py-1.5 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur"
+    >
+      {p.mode === 'pick' ? (
+        <form onSubmit={start} className="flex items-center gap-1.5">
+          <span className="text-muted">{t('Kerze im Chart anklicken oder Datum wählen')}</span>
+          <input
+            type="datetime-local"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            aria-label={t('Startzeitpunkt')}
+            title={t('Startzeitpunkt')}
+            className="rounded bg-bg px-1.5 py-0.5 text-slate-200 ring-1 ring-line [color-scheme:dark] focus:outline-none focus:ring-accent"
+          />
+          <button type="submit" title={t('Starten')} aria-label={t('Starten')} className="rounded bg-brand px-2 py-0.5 font-semibold text-white hover:brightness-110">
+            {t('Starten')}
+          </button>
+        </form>
+      ) : (
+        <>
+          <button onClick={p.onPlay} disabled={p.ahead === 'end'} title={p.playing ? t('Anhalten') : t('Abspielen')} aria-label={p.playing ? t('Anhalten') : t('Abspielen')} className={btn}>
+            {p.playing ? <Pause size={14} /> : <Play size={14} />}
+          </button>
+          <button onClick={p.onNext} disabled={p.ahead === 'end'} title={t('Eine Kerze weiter')} aria-label={t('Eine Kerze weiter')} className={btn}>
+            <SkipForward size={14} />
+          </button>
+          <div className="flex items-center gap-0.5 border-l border-line pl-1.5">
+            {SPEEDS.map((n) => (
+              <button
+                key={n}
+                onClick={() => p.onSpeed(n)}
+                aria-pressed={p.speed === n}
+                title={t('Tempo {n}×', { n })}
+                aria-label={t('Tempo {n}×', { n })}
+                className={`rounded px-1.5 py-0.5 tabular-nums ${p.speed === n ? 'bg-brand text-white' : 'text-muted hover:bg-line hover:text-white'}`}
+              >
+                {n}×
+              </button>
+            ))}
+          </div>
+          {time !== undefined && (
+            <span className="border-l border-line pl-1.5 tabular-nums">
+              {/* Day candles and larger: the date the chart gives the last candle (the replay time may lie days after it). */}
+              {t('bis {date}', {
+                date:
+                  TF_SECONDS[tf] >= 86400
+                    ? new Date((p.last ?? time) * 1000).toLocaleDateString(locale(), { dateStyle: 'medium', timeZone: zone ?? 'UTC' })
+                    : new Date(time * 1000).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
+              })}
+            </span>
+          )}
+          {/* Only once no candle is left ahead, so the bar rarely changes width. */}
+          {p.ahead && <span className="border-l border-line pl-1.5 text-muted">{t(AHEAD[p.ahead])}</span>}
+          <button onClick={p.onHelp} title={t('Tastenkürzel')} aria-label={t('Tastenkürzel')} className={btn}>
+            <CircleQuestionMark size={14} />
+          </button>
+        </>
+      )}
+      <button onClick={p.onExit} title={exit} aria-label={exit} className={btn}>
+        <X size={14} />
+      </button>
+    </div>
+  )
+}
+
+/** The keyboard shortcuts (PC), centred over the chart; '?' or the bar's ? button opens it, Esc closes it (ChartArea). */
+export function ShortcutHelp({ onClose }: { onClose: () => void }): React.JSX.Element {
+  const rows: [key: string, label: string, replayOnly?: boolean][] = [
+    [t('Leertaste'), `${t('Abspielen')} / ${t('Anhalten')}`, true],
+    ['→', t('Eine Kerze weiter'), true],
+    ['←', t('Eine Kerze zurück'), true],
+    ['Esc', t('Zeichnung oder Auswahl abbrechen, sonst Replay beenden')],
+    [t('Strg+Z'), t('Rückgängig')],
+    [t('Strg+Y, Strg+Umschalt+Z'), t('Wiederholen')],
+    [t('Entf, Rücktaste'), t('Ausgewählte Zeichnung löschen')],
+    [t('Umschalt+F'), t('Vollbild')],
+    ['?', t('Diese Übersicht')]
+  ]
+  return (
+    <div
+      role="dialog"
+      aria-label={t('Tastenkürzel')}
+      onPointerDown={(e) => e.stopPropagation()}
+      className="absolute left-1/2 top-1/2 z-40 w-96 max-w-[calc(100%-16px)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-line bg-panel/95 p-3 text-xs text-slate-300 shadow-2xl backdrop-blur"
+    >
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-sm font-semibold text-white">{t('Tastenkürzel')}</span>
+        <button onClick={onClose} title={t('Schließen')} aria-label={t('Schließen')} className="text-muted hover:text-white">
+          <X size={16} />
+        </button>
+      </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        {rows.map(([key, label, replayOnly]) => (
+          <div key={key} className="contents">
+            <dt>
+              <kbd className="rounded bg-bg px-1.5 py-0.5 font-sans text-white ring-1 ring-line">{key}</kbd>
+            </dt>
+            <dd>
+              {label}
+              {replayOnly && <span className="text-muted"> · {t('Nur im Replay')}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}

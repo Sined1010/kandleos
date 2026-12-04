@@ -1346,5 +1346,35 @@ export const EN: Record<string, string> = {
   'Kein direkt kaufbarer Wert': 'Not directly tradable',
   'Risiko reicht nicht für 1 Stück': 'Risk is not enough for 1 unit',
   'Kapital reicht nicht für 1 Stück': 'Capital too small for 1 unit',
-  'Bleibt auf diesem Gerät (und in „Daten sichern“). Wird nicht mit dem Handy abgeglichen und nicht in Chart-Stände gespeichert.': 'Stays on this device (and in “Back up data”). Not synced with the phone and not saved in chart snapshots.'
+  'Bleibt auf diesem Gerät (und in „Daten sichern“). Wird nicht mit dem Handy abgeglichen und nicht in Chart-Stände gespeichert.': 'Stays on this device (and in “Back up data”). Not synced with the phone and not saved in chart snapshots.',
+
+  // Bar replay (PC)
+  Replay: 'Replay',
+  'Replay: an einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen':
+    'Replay: jump to a point in the past and let the candles play on one by one',
+  'Kerze im Chart anklicken oder Datum wählen': 'Click a candle in the chart or pick a date',
+  Startzeitpunkt: 'Starting point',
+  Starten: 'Start',
+  'Die laufende Kerze ist kein Startpunkt': 'The candle still forming cannot be the starting point',
+  'So nah an der Gegenwart ist noch kein Replay möglich': 'Replay cannot start this close to the present yet',
+  'Der Zeitpunkt liegt in der Zukunft': 'That point in time is in the future',
+  'Für diese Kerzengröße gibt es so alte Daten nicht': 'This candle size has no data that far back',
+  Abspielen: 'Play',
+  Anhalten: 'Pause',
+  'Eine Kerze weiter': 'Next candle',
+  'Tempo {n}×': 'Speed {n}×',
+  'Lade weitere Kerzen …': 'Loading more candles …',
+  'Gegenwart erreicht': 'Reached the present',
+  'Weitere Kerzen konnten nicht geladen werden': 'Could not load more candles',
+  'Replay beenden (Übungszeichnungen verschwinden)': 'Exit replay (practice drawings are discarded)',
+  Tastenkürzel: 'Keyboard shortcuts',
+  Leertaste: 'Space',
+  'Eine Kerze zurück': 'Previous candle',
+  'Nur im Replay': 'Replay only',
+  'Zeichnung oder Auswahl abbrechen, sonst Replay beenden': 'Cancel drawing or selection, otherwise exit replay',
+  'Strg+Y, Strg+Umschalt+Z': 'Ctrl+Y, Ctrl+Shift+Z',
+  'Entf, Rücktaste': 'Delete, Backspace',
+  'Umschalt+F': 'Shift+F',
+  'Diese Übersicht': 'This overview',
+  'Im Replay nicht verfügbar': 'Not available in replay'
 }

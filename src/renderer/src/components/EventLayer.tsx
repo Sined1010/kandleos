@@ -5,12 +5,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { timeZoneForSymbol } from '../../../shared/calendar'
 import { candleDates, candleIndex, candleMarks, shortMoney, sinceChange } from '../../../shared/eventChart'
-import type { ChartEvent } from '../../../shared/events'
+import { clusterOf, type ChartEvent } from '../../../shared/events'
 import { locale, t } from '../../../shared/i18n'
 import { TF_SECONDS, type Candle, type Timeframe } from '../../../shared/types'
 import { mainPanePoint, onChartTap, TAP, type TapHandler } from '../lib/chartTap'
 import { EventBadges, type Badge } from '../lib/eventBadges'
 import { isEventBadge } from '../lib/patternHit'
+import { knownEvents } from '../lib/replay'
 import { IS_MOBILE } from '../lib/platform'
 import { openEvents, useEventsData } from '../services/events'
 import { useEventsUi } from '../store/eventsUi'
@@ -28,6 +29,8 @@ interface Props {
   timeframe: Timeframe
   timeZone?: string
   currency: string
+  /** Replay time: only events known by then. */
+  until?: number
 }
 
 const NO_EVENTS: ChartEvent[] = []
@@ -35,12 +38,11 @@ const GAP = 14
 /** Phone: how far (px) a tap may miss a marked bar. */
 const FINGER = 16
 
-/** The cluster an in-cluster buy belongs to (clusters span their first to their last buy). */
-const clusterOf = (e: ChartEvent, all: ChartEvent[]): ChartEvent | undefined =>
-  e.inCluster ? all.find((c) => c.kind === 'cluster' && c.id.split('|')[1] <= e.date && e.date <= c.date) : undefined
-
-export default function EventLayer({ chart, series, data, symbol, timeframe, timeZone, currency }: Props) {
-  const all = useEventsData((s) => (s.symbol === symbol ? s.events : NO_EVENTS))
+export default function EventLayer({ chart, series, data, symbol, timeframe, timeZone, currency, until }: Props) {
+  const zone = timeZone ?? timeZoneForSymbol(symbol) ?? 'UTC'
+  const loaded = useEventsData((s) => (s.symbol === symbol ? s.events : NO_EVENTS))
+  // Before anything else: a later event would land on the last candle shown (candleIndex).
+  const all = useMemo(() => (until === undefined ? loaded : knownEvents(loaded, until, zone)), [loaded, until, zone])
   const filters = useStore((s) => s.eventFilters)
   const patternSpan = usePatternsUi((s) => s.span)
   const patternNames = usePatternsUi((s) => s.current)
@@ -50,7 +52,6 @@ export default function EventLayer({ chart, series, data, symbol, timeframe, tim
 
   // Bar dates and the bar of each event: rebuilt when bars are added (or the chart reloads), not on every tick.
   const barsKey = `${data.length}|${data[0]?.time}|${data.at(-1)?.time}`
-  const zone = timeZone ?? timeZoneForSymbol(symbol) ?? 'UTC'
   const base = useMemo(() => {
     if (!all.length) return { times: [] as number[], dates: [] as string[], index: new Map<string, number>() }
     const times = data.map((c) => c.time)

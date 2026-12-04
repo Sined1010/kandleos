@@ -16,9 +16,9 @@ import {
   type UTCTimestamp
 } from 'lightweight-charts'
 import { Moon, SlidersHorizontal, Sparkles, Sunrise, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { barZone, futureTimes } from '../../../shared/calendar'
+import { barZone, futureTimes, wall } from '../../../shared/calendar'
 import { fillGap, mergeTick } from '../../../shared/candles'
 import { flowAsset, flowsPerBar } from '../../../shared/chain'
 import { candleDates } from '../../../shared/eventChart'
@@ -37,7 +37,8 @@ import {
   tfLabel,
   type Candle,
   type CandleData,
-  type CandleProvider
+  type CandleProvider,
+  type Timeframe
 } from '../../../shared/types'
 import { BandSeries, ShadeSeries } from '../lib/bandSeries'
 import { VolumeProfileView } from '../lib/volumeProfileView'
@@ -54,7 +55,9 @@ import MobileKiButton from '../../../mobile/MobileKiButton'
 import PriceTags, { noteTicks, trackTicks, type Tag } from '../../../mobile/PriceTag'
 import { useBack } from '../../../mobile/useBack'
 import { metaFor, useChartMeta } from '../store/chartMeta'
-import { drawingsKey, useQuotes, useStore } from '../store/useStore'
+import { drawingsKey, replayOf, useQuotes, useStore } from '../store/useStore'
+import { aheadBefore, appendNewer, barEnd, finished, presentEdge, replayBundleMs } from '../lib/replay'
+import { notice } from '../../../mobile/Notice'
 import { alarmClock, isArmed } from '../../../shared/alarms'
 import { drawingOf, lineNow } from '../lib/lineAlarms'
 import AgentsPanel from './AgentsPanel'
@@ -71,6 +74,8 @@ import FullscreenButton from './FullscreenButton'
 import { ForecastSettings, ForecastSummary, ForecastTip, type ForecastResult } from './ForecastInfo'
 import IndicatorLegend, { type LegendGroup } from './IndicatorLegend'
 import MarketBadge, { QuoteChip } from './MarketBadge'
+import ReplayBar, { ShortcutHelp } from './ReplayBar'
+import { usePatternsUi } from '../store/patternsUi'
 
 const { up: UP, down: DOWN, line: LINE } = THEME
 /** Exchange flows: coins onto exchanges (grey) and withdrawn (indigo); neutral, as neither is a buy or a sale. */
@@ -83,6 +88,9 @@ const FORECAST = '#ffd54f'
 const ALARM = '#a78bfa'
 // Bars left of the view at which the section before the oldest bar is loaded.
 const OLDER_MARGIN = 50
+// Replay: candles left ahead at which the next section loads; empty sections in a row that end it (a halted stock).
+const AHEAD_LOW = 30
+const EMPTY_MAX = 5
 const OLDER_HINT = {
   loading: msg('Lade ältere Kerzen …'),
   end: msg('Keine älteren Daten'),
@@ -141,14 +149,12 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   const yahooExtra = useStore((s) => s.yahooExtra)
   const indicators = useStore((s) => s.indicators)
   // BTC/ETH exchange flows (Events): bars in their own pane from daily candles up, holdings as a line on request.
-  const flowDays = useEventsData((s) => (eventsOn && s.symbol === symbol ? s.result?.flows : undefined))
+  const loadedFlows = useEventsData((s) => (eventsOn && s.symbol === symbol ? s.result?.flows : undefined))
   // The pane follows the coin and the settings, not the data: it must not come and go (and rebuild every indicator
   // pane twice) while the flows load. Until they are there it stays empty.
   const flowCoin = eventsOn && TF_SECONDS[timeframe] >= 86400 ? flowAsset(symbol) : undefined
   const flowBars = useStore((s) => s.flowBars) && !!flowCoin
   const flowSupply = useStore((s) => s.flowSupply)
-  const flowsRef = useRef(flowDays)
-  flowsRef.current = flowDays
   const select = useStore((s) => s.select)
   const range = useStore((s) => s.range)
   const setRange = useStore((s) => s.setRange)
@@ -157,6 +163,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   // Pre-market and after-hours candles exist only for intraday stock charts.
   const extendable = !isCrypto(symbol) && TF_SECONDS[timeframe] < 86400
   const extended = extendedHours && extendable
+  // Bar replay (PC only): running in this tab, or waiting for the start.
+  const replayOn = useStore((s) => !IS_MOBILE && !!replayOf(s))
+  const replayPick = useStore((s) => !IS_MOBILE && s.replayPick)
   const quote = useQuotes((s) => s.quotes[symbol])
   const forecastView = useStore((s) => s.forecastView)
   const forecastRun = useStore((s) => s.forecastRun)
@@ -173,6 +182,21 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   // Currency and exchange time zone of the loaded candles; the phone's header reads them too. The forecast's time
   // axis follows that exchange's calendar.
   const { currency, timeZone: exchangeZone } = metaFor(useChartMeta(), symbol)
+  // Replay time: the end of the last candle shown. Nothing from after it may show (events, flows, quotes, alarms).
+  // Capped by the stored replay time: after a candle size change the old bars stay for a frame, and the end of an
+  // hour bar read as a day bar lies a day ahead.
+  const replayTime = useStore((s) => (IS_MOBILE ? undefined : replayOf(s)?.time))
+  const until =
+    replayTime === undefined ? undefined : Math.min(replayTime, data.length ? barEnd(data[data.length - 1].time, timeframe, exchangeZone) : Infinity)
+  // Exchange flows of the UTC days over by then; the same object while that day stays (flowsPerBar keeps its
+  // unusual days per list).
+  const untilDay = until === undefined ? undefined : wall(until, 'UTC').date
+  const flowDays = useMemo(
+    () => (loadedFlows && untilDay ? { ...loadedFlows, days: loadedFlows.days.filter((d) => d.date < untilDay) } : loadedFlows),
+    [loadedFlows, untilDay]
+  )
+  const flowsRef = useRef(flowDays)
+  flowsRef.current = flowDays
   const timezoneRef = useRef<string | undefined>(undefined)
   const [fc, setFc] = useState<{
     state: 'idle' | 'loading' | 'shown' | 'error'
@@ -189,7 +213,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   // "Prognose-Qualität" panel (from the forecast card); it takes the same right edge as the analysis panel.
   const [qualityOpen, setQualityOpen] = useState(false)
   // On the phone the panels cover the screen; nothing beside them moves aside.
-  const sideOpen = !IS_MOBILE && (agentsOpen || qualityOpen)
+  const sideOpen = !IS_MOBILE && !replayOn && (agentsOpen || qualityOpen)
   useBack('forecast-menu', fcMenu, () => setFcMenu(false))
   useBack('agents', agentsOpen, () => setAgentsOpen(false))
   useBack('quality', qualityOpen, () => setQualityOpen(false))
@@ -209,6 +233,13 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   const older = useRef({ gen: 0, ready: false, busy: false, done: false, retryAt: 0, provider: undefined as CandleProvider | undefined })
   const [olderHint, setOlderHint] = useState<'loading' | 'end' | 'limit' | 'error' | null>(null)
   const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // The last candle size whose replay cut had candles; a size without such old data goes back to it.
+  const goodTf = useRef<{ timeframe: Timeframe; range: RangeId | null } | null>(null)
+  // Replay steps of the load effect; `flush` shows a step still bundled.
+  const stepRef = useRef<{ forward: (bundled?: boolean) => boolean; back: () => void; flush: () => void } | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState<1 | 3 | 10>(1)
+  const [ahead, setAhead] = useState<'loading' | 'end' | 'error' | null>(null)
 
   /** Shows a hint at the left edge; all but "loading" fade after a few seconds. */
   const hint = (h: typeof olderHint) => {
@@ -306,11 +337,31 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
     // Dragging a price axis turns its auto-scale off; a new symbol or candle size would keep the old price range.
     api.chart.panes().forEach((p) => p.priceScale('right').applyOptions({ autoScale: true }))
     setStatus(t('Lade {symbol} …', { symbol }))
-    useChartMeta.setState({ symbol, currency: '', timeZone: undefined })
+    // A replay is the same symbol: currency and zone stay while its cut loads (show sets the replay's own).
+    if (!replayOn) useChartMeta.setState({ symbol, currency: '', timeZone: undefined })
 
     // The candle moves with every tick; the indicators and the rest that read `data` follow at most 4 times a
     // second: a busy stock sends several trades a second, and each copy recomputes every indicator over all bars.
+    // In replay they follow at most every 0.5 or 1 s (replayBundleMs), and the replay time with them.
     let soon: ReturnType<typeof setTimeout> | undefined
+    // Written to this chart's tab: a tab switch remounts the chart after activeTab has changed. An ended replay stays ended.
+    const tab = useStore.getState().activeTab
+    const writeTime = () => {
+      const last = dataRef.current.at(-1)
+      if (!replayOn || !last) return
+      const time = barEnd(last.time, timeframe, timezoneRef.current)
+      useStore.setState((s) => {
+        const r = s.replay[tab]
+        return r?.symbol === symbol && r.time !== time ? { replay: { ...s.replay, [tab]: { ...r, time } } } : {}
+      })
+    }
+    const commit = () => {
+      clearTimeout(soon)
+      soon = undefined
+      if (!active) return
+      setData([...dataRef.current])
+      writeTime()
+    }
     const push = (bar: Candle) => {
       const arr = dataRef.current
       if (!active || !arr.length || bar.time < arr[arr.length - 1].time) return
@@ -328,15 +379,11 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         dataRef.current = kept
         // Full again: scrolling left would only find what was just cut.
         older.current.done = true
-        setData([...kept])
-        return
+        return commit()
       }
       api.candles.update(toBar(bar))
       api.volume.update(toVol(bar))
-      soon ??= setTimeout(() => {
-        soon = undefined
-        if (active) setData([...dataRef.current])
-      }, 250)
+      soon ??= setTimeout(commit, replayOn ? replayBundleMs(arr.length) : 250)
     }
 
     // fresh: from the source; otherwise the stored copy (phone: file, PC: memory), shown at once until fresh candles arrive.
@@ -379,6 +426,131 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           if (shownFrom < OLDER_MARGIN) loadOlderRef.current()
         })
       }
+    if (replayOn) {
+      const r = replayOf(useStore.getState())
+      // A sync may have ended it since the render; the next render runs this again.
+      if (!r) return
+      // Finnhub has no sections with pre-market candles (stocks.ts stockCandles): Yahoo sends them then.
+      const provider = r.provider === 'finnhub' && extended ? 'yahoo' : r.provider
+      const section = (before: number) => loadCandles(symbol, timeframe, finnhubKey, extended, { before, provider }).then((d) => d.candles)
+      // An empty cut means the source has nothing that old in this candle size: back to the last size that worked.
+      const tooOld = () => {
+        notice(t('Für diese Kerzengröße gibt es so alte Daten nicht'))
+        const good = goodTf.current
+        const s = useStore.getState()
+        if (!good || good.timeframe === timeframe) s.endReplay()
+        else if (good.range) s.setRange(good.range)
+        else s.setTimeframe(good.timeframe)
+      }
+      // The candles after the replay time, loaded a section ahead; `reach`: `before` of the last section.
+      const crypto = isCrypto(symbol)
+      const st = { ready: false, ahead: [] as Candle[], reach: 0, empty: 0, state: null as 'loading' | 'end' | 'error' | null }
+      // The bar names why no candle comes only once the buffer is empty: "end" with candles left would grey out ⏭.
+      const showAhead = () => setAhead(st.ahead.length ? null : st.state)
+      const mark = (state: typeof st.state) => {
+        st.state = state
+        showAhead()
+      }
+      mark(null)
+      const more = (): void => {
+        if (!st.ready || st.state === 'loading' || st.state === 'end') return
+        const last = (st.ahead.at(-1) ?? dataRef.current.at(-1)!).time
+        // Whole seconds: Yahoo answers a fractional period with HTTP 400.
+        const edge = presentEdge(Math.floor(Date.now() / 1000), timeframe, crypto)
+        const before = aheadBefore(last, st.reach, timeframe, crypto, edge)
+        mark('loading')
+        section(before).then(
+          (candles) => {
+            if (!active) return
+            const add = appendNewer(last, candles, before, timeframe, r.timeZone, st.reach)
+            // No bar to connect to: a hint, never a gap in the chart.
+            if (!add) return mark('error')
+            st.reach = before
+            st.ahead.push(...add)
+            st.empty = add.length ? 0 : st.empty + 1
+            // Nothing new up to the present, or five empty sections in a row (a halted stock): the end.
+            const end = !add.length && (before >= edge || st.empty >= EMPTY_MAX)
+            mark(end ? 'end' : null)
+            if (!add.length && !end) more()
+          },
+          () => active && mark('error')
+        )
+      }
+      /** Reveals the next candle; false when none comes now (end, error). `bundled`: playback, the rest follows with push's timer. */
+      const forward = (bundled = false): boolean => {
+        if (!st.ready) return true
+        const bar = st.ahead.shift()
+        if (!bar) {
+          const was = st.state
+          // After an error one new try per step, but playback stops.
+          if (was === null || was === 'error') more()
+          return was === null || was === 'loading'
+        }
+        push(bar)
+        // Not after an error: playback would ask again on every tick.
+        if (st.ahead.length < AHEAD_LOW && st.state === null) more()
+        showAhead()
+        if (!bundled) commit()
+        return true
+      }
+      const back = (): void => {
+        const bars = dataRef.current
+        if (!st.ready || bars.length < 2) return
+        st.ahead.unshift(bars.at(-1)!)
+        const kept = bars.slice(0, -1)
+        api.candles.setData(kept.map(toBar))
+        api.volume.setData(kept.map(toVol))
+        dataRef.current = kept
+        if (st.state === 'end') st.state = null
+        showAhead()
+        dropForecast()
+        commit()
+      }
+      // Pause: shows a pending step at once.
+      stepRef.current = {
+        forward,
+        back,
+        flush: () => {
+          if (soon) commit()
+        }
+      }
+      let retry: ReturnType<typeof setTimeout> | undefined
+      const load = (): void => {
+        const time = replayOf(useStore.getState())?.time
+        if (time === undefined) return
+        // Not past the present edge: after a size change Alpaca would be asked for recent bars it refuses.
+        section(Math.min(time, presentEdge(Math.floor(Date.now() / 1000), timeframe, crypto))).then(
+          (candles) => {
+            if (!active) return
+            const shown = finished(candles, time, timeframe, r.timeZone)
+            if (!shown.length) return tooOld()
+            show({ candles: shown, currency: r.currency, timezone: r.timeZone, provider })
+            goodTf.current = { timeframe, range: useStore.getState().range }
+            st.ready = true
+            more()
+          },
+          (e: Error) => {
+            if (!active) return
+            setStatus(ipcError(e))
+            retry = setTimeout(load, 15_000)
+          }
+        )
+      }
+      load()
+      return () => {
+        // Steps still bundled (playing): a size change, tab switch or reload starts at the last candle shown.
+        if (soon) writeTime()
+        active = false
+        stepRef.current = null
+        fcRun.current++
+        clearTimeout(retry)
+        clearTimeout(soon)
+      }
+    }
+    goodTf.current = null
+    // A sync can switch the tab's symbol past setSymbol: a replay left from the old symbol would come back with it.
+    const st = useStore.getState()
+    if (!IS_MOBILE && st.replay[st.activeTab] && st.replay[st.activeTab].symbol !== symbol) st.endReplay()
     const kept = cachedCandles(symbol, timeframe, extended)
     if (kept?.candles.length) show(kept, false)
     // Without fresh candles the stored ones come back (stale); it keeps asking until fresh ones arrive.
@@ -476,7 +648,57 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       clearInterval(wake)
       stop()
     }
-  }, [api, symbol, timeframe, finnhubKey, extended, stockSource, yahooExtra])
+  }, [api, symbol, timeframe, finnhubKey, extended, stockSource, yahooExtra, replayOn])
+
+  // Replay playback; declared after the load effect, whose cleanup drops the steps first. Pausing shows the last step at once.
+  useEffect(() => {
+    if (!replayOn) return setPlaying(false)
+    if (!playing) return
+    const id = setInterval(() => stepRef.current?.forward(true) === false && setPlaying(false), 1000 / speed)
+    return () => {
+      clearInterval(id)
+      stepRef.current?.flush()
+    }
+  }, [playing, speed, replayOn])
+
+  // Keys (PC): '?' toggles the shortcut list; Space, arrows and Esc drive the replay. Capture phase, so this decides
+  // before the drawing overlay and the chart tabs (Space selects a tab there). Store state is read at the key press.
+  const [help, setHelp] = useState(false)
+  useEffect(() => {
+    if (IS_MOBILE) return
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as Element).closest?.('input, textarea, select, [contenteditable="true"]')) return
+      const s = useStore.getState()
+      // A window or menu is open: its keys and buttons get the key (MessageBox carries only aria-modal).
+      const popup = !!document.querySelector('[role="dialog"], [role="menu"], [aria-modal="true"], [data-esc]')
+      // The overview is a dialog itself: '?' still closes it.
+      if (e.key === '?') {
+        if (!e.repeat && (help || !popup)) setHelp((h) => !h)
+        return
+      }
+      if (e.key === 'Escape') {
+        if (help) setHelp(false)
+        // A draft, tool, selection, pattern card, fullscreen or popup takes Esc first.
+        else if (s.tool !== 'cursor' || s.selectedId !== null || document.fullscreenElement || usePatternsUi.getState().open || popup) return
+        else if (s.replayPick) s.setReplayPick(false)
+        else if (replayOf(s)) s.endReplay()
+        else return
+        e.stopPropagation()
+        return
+      }
+      if (!replayOf(s) || e.ctrlKey || e.altKey || e.metaKey || popup) return
+      // Held Space does not toggle again; it is still kept from a focused button, which would toggle twice.
+      if (e.key === ' ') {
+        if (!e.repeat) setPlaying((p) => !p)
+      } else if (e.key === 'ArrowRight') stepRef.current?.forward(e.repeat)
+      else if (e.key === 'ArrowLeft') stepRef.current?.back()
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [help])
 
   // Insider dealings, filings and news of the open symbol, refreshed every 15 minutes (main keeps them as long).
   // A failed source is asked once more after about a minute, when main has let go of the failed answer.
@@ -528,7 +750,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
 
   // Whether the last bar is still forming: the squeeze leaves it unjudged until it is finished. Re-checked every
   // 30 s so the bell (close, open) is noticed; an unchanged answer does not re-render.
-  const [lastRunning, setLastRunning] = useState(true)
+  const [running, setLastRunning] = useState(true)
+  // In replay the last candle shown is finished.
+  const lastRunning = running && !replayOn
   const lastTime = data.at(-1)?.time
   useEffect(() => {
     const check = () =>
@@ -815,6 +1039,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
     timeZone: timezoneRef.current,
     auto
   })
+  // A forecast made in replay is practice: it never goes into the archive (the mode it was made in counts).
+  const keep = (r: ForecastResult, auto: boolean) => !replayOn && archiveForecast(r, archiveContext(auto))
 
   // Settle this symbol's finished forecasts when it is opened.
   useEffect(() => {
@@ -833,7 +1059,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
     const update = (patch: Partial<ForecastResult>) =>
       setFc((f) => (run === fcRun.current && f.result ? { ...f, result: { ...f.result, ...patch } } : f))
     // With calibration the forecast is archived once its factor is known (or without one if the check fails).
-    const archiveNow = (scale: number | null) => calibrate && archiveForecast({ ...shown, bandScale: scale }, archiveContext(false))
+    const archiveNow = (scale: number | null) => calibrate && keep({ ...shown, bandScale: scale }, false)
     // The bars can be reloaded without a new forecast (extended hours, source or key changed); this check's
     // fetchOlder still carries the old settings then, so it must stop before it touches the new bars.
     const gen = older.current.gen
@@ -933,7 +1159,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       setFc({ state: 'shown', result })
       // Archived as shown: with calibration that waits for the check's factor.
       const awaitFactor = calibrate && backtestRuns > 0 && !reuse
-      if (!awaitFactor) archiveForecast(result, archiveContext(quiet))
+      if (!awaitFactor) keep(result, quiet)
       if (backtestRuns && !reuse) void runCheck(run, result, n, backtestRuns, calibrate)
     } catch (e) {
       const error = ipcError(e)
@@ -956,7 +1182,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   useEffect(() => {
     const grew = lastNewest.current > 0 && newest > lastNewest.current
     lastNewest.current = newest
-    if (grew && forecastRun.autoUpdate && fc.state === 'shown') void runForecast(true)
+    if (grew && forecastRun.autoUpdate && fc.state === 'shown' && !replayOn) void runForecast(true)
   }, [newest])
 
   // Draws a computed forecast the way the forecast settings say; a settings change only redraws.
@@ -1022,9 +1248,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   }, [api, fc.result, forecastView])
 
   // Price target, entry and stop of the TradingAgents analysis as labelled lines on the price axis.
-  const levels = agentLevelList(agentLevels)
+  const levels = replayOn ? [] : agentLevelList(agentLevels)
   useEffect(() => {
-    if (!api || !agentLevels) return
+    if (!api || !agentLevels || replayOn) return
     // Lines only: their tags and titles are drawn rounded by PriceTags.
     const lines = levels.flatMap(([price, color, , lineStyle]) =>
       price === null ? [] : [api.candles.createPriceLine({ price, color, lineStyle, lineWidth: 1, axisLabelVisible: false })]
@@ -1043,11 +1269,12 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       lines.forEach((l) => api.candles.removePriceLine(l))
       api.candles.applyOptions({ autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => original() })
     }
-  }, [api, agentLevels])
+  }, [api, agentLevels, replayOn])
 
   // US stocks outside the regular session: the pre-/after-market price, or with those candles shown the regular close.
   // Orange (sunrise) and indigo (moon) as the watchlist icons, long dashes: the forecast line is yellow and short-dashed.
-  const session = sessionLine(quote, extended)
+  // In replay the live quote, its alarms and the analysis levels belong to the future.
+  const session = replayOn ? null : sessionLine(quote, extended)
   useEffect(() => {
     if (!api || !session) return
     const close = session.kind === 'close'
@@ -1065,14 +1292,14 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
 
   // Armed price alarms of this symbol as dashed lines (set on the phone). Line alarms show along their line instead
   // (DrawingOverlay), with a tag where the line is now.
-  const alarmPrices = useStore((s) => s.alarms.filter((a) => a.symbol === symbol && !a.line && isArmed(a)).map((a) => a.price).join(','))
+  const alarmPrices = useStore((s) => (replayOn ? '' : s.alarms.filter((a) => a.symbol === symbol && !a.line && isArmed(a)).map((a) => a.price).join(',')))
   const listKey = useStore(drawingsKey)
   const lineAlarmList = useStore((s) => s.alarms)
   const drawingLists = useStore((s) => s.drawings)
   const quoteTime = useQuotes((s) => s.quotes[symbol]?.time)
   // Only a horizontal line's value is fixed, so only it keeps a tag on the price axis; a sloped line shows its clock
   // on the line itself (DrawingOverlay).
-  const lineTags = lineAlarmList.flatMap((a) => {
+  const lineTags = replayOn ? [] : lineAlarmList.flatMap((a) => {
     if (a.line?.key !== listKey || !isArmed(a) || drawingOf(a, drawingLists)?.type !== 'hline') return []
     const price = lineNow(a, drawingLists, alarmClock(quoteTime))
     return price === null ? [] : [{ price, color: ALARM, ink: THEME.bg, label: '⏰' }]
@@ -1099,6 +1326,26 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       setFcHover(null)
     }
   }, [api, fc.result, forecastView.hover])
+
+  /** Starts the replay at `time` with the live load's source, currency and zone; not over stored or missing candles. */
+  const startAt = (time: number) => {
+    if (dataRef.current.length && !status) useStore.getState().startReplay(time, { provider: older.current.provider, currency, timeZone: timezoneRef.current })
+  }
+  // Picking the start: a click on a finished candle starts there; the chart stays movable.
+  useEffect(() => {
+    if (!api || !replayPick) return
+    const onClick = (p: MouseEventParams<Time>) => {
+      if (p.time === undefined) return
+      const end = barEnd(p.time as number, timeframe, timezoneRef.current)
+      if (end > Date.now() / 1000) notice(t('Die laufende Kerze ist kein Startpunkt'))
+      else if (end > presentEdge(Date.now() / 1000, timeframe, isCrypto(symbol))) notice(t('So nah an der Gegenwart ist noch kein Replay möglich'))
+      else startAt(end)
+    }
+    api.chart.subscribeClick(onClick)
+    return () => api.chart.unsubscribeClick(onClick)
+  }, [api, replayPick, timeframe, symbol, status, currency])
+  // A tab switch remounts the chart: picking ends with it.
+  useEffect(() => () => useStore.getState().setReplayPick(false), [])
 
   // Declared last on purpose: React runs effect cleanups in declaration order, so the chart is removed after its series.
   useEffect(() => {
@@ -1201,6 +1448,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       onSetup={() => setAgentsSetup(true)}
       onClose={() => setFcMenu(false)}
       onOpenAnalysis={() => {
+        if (replayOn) return notice(t('Im Replay nicht verfügbar'))
         setQualityOpen(false)
         setAgentsOpen(true)
       }}
@@ -1214,10 +1462,12 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       symbol={symbol}
       timeframe={timeframe}
       onDetails={() => {
+        if (replayOn) return notice(t('Im Replay nicht verfügbar'))
         setAgentsOpen(false)
         setQualityOpen(true)
       }}
       onOpenAnalysis={() => {
+        if (replayOn) return notice(t('Im Replay nicht verfügbar'))
         setQualityOpen(false)
         setAgentsOpen(true)
       }}
@@ -1229,7 +1479,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       <div className="relative min-h-0 flex-1" onPointerDown={(e) => e.isPrimary && select(null)}>
         {/* isolate: keeps the chart canvases' z-indexes from stacking above the drawing overlay */}
         {/* The analysis panel takes the right edge; the chart narrows so its price axis (with the target line) stays visible. */}
-        <div ref={containerRef} className="absolute inset-0 isolate" style={{ right: sideOpen ? AGENTS_WIDTH : 0 }} />
+        <div ref={containerRef} className={`absolute inset-0 isolate ${replayPick ? 'cursor-crosshair' : ''}`} style={{ right: sideOpen ? AGENTS_WIDTH : 0 }} />
         {api && currency && (
           // In the empty corner below the price axis (the chart library has no axis title; tick labels fill the axis itself).
           <span
@@ -1247,8 +1497,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         {api && indicators.patterns.on && (
           <PatternLayer chart={api.chart} series={api.candles} data={data} symbol={symbol} timeframe={timeframe} timeZone={exchangeZone} extended={extended} lastRunning={lastRunning} />
         )}
-        {api && eventsOn && <EventLayer chart={api.chart} series={api.candles} data={data} symbol={symbol} timeframe={timeframe} timeZone={exchangeZone} currency={currency} />}
-        {api && <DrawingOverlay chart={api.chart} series={api.candles} data={data} timeZone={exchangeZone} />}
+        {api && eventsOn && <EventLayer chart={api.chart} series={api.candles} data={data} symbol={symbol} timeframe={timeframe} timeZone={exchangeZone} currency={currency} until={until} />}
+        {api && <DrawingOverlay chart={api.chart} series={api.candles} data={data} timeZone={exchangeZone} replayTime={until} />}
         {api && data.length > 0 && (
           <PriceTags
             chart={api.chart}
@@ -1293,7 +1543,12 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
                 <span>
                   <span className="font-semibold text-white">{symbol}</span> · {tfLabel(timeframe)}
                 </span>
-                <QuoteChip quote={quote} currency={currency} />
+                {/* In replay the live quote is the chart's future. */}
+                {replayOn ? (
+                  <span className="rounded bg-brand px-1.5 py-0.5 text-[11px] font-semibold text-white">{t('Replay')}</span>
+                ) : (
+                  <QuoteChip quote={quote} currency={currency} />
+                )}
                 <MarketBadge symbol={symbol} timeZone={exchangeZone} />
                 <EventsButton />
               </>
@@ -1392,6 +1647,24 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
             candles={forecastView.style === 'candles'}
           />
         )}
+        {!IS_MOBILE && (replayOn || replayPick) && (
+          <div className="absolute left-1/2 z-30 -translate-x-1/2" style={{ bottom: (api?.chart.timeScale().height() ?? 28) + 8 }}>
+            <ReplayBar
+              mode={replayOn ? 'on' : 'pick'}
+              playing={playing}
+              speed={speed}
+              ahead={ahead}
+              last={data.at(-1)?.time}
+              onPlay={() => setPlaying((p) => !p)}
+              onNext={() => stepRef.current?.forward()}
+              onSpeed={setSpeed}
+              onStartAt={startAt}
+              onExit={() => (replayOn ? useStore.getState().endReplay() : useStore.getState().setReplayPick(false))}
+              onHelp={() => setHelp((h) => !h)}
+            />
+          </div>
+        )}
+        {help && <ShortcutHelp onClose={() => setHelp(false)} />}
         {status && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted">
             {/* A new symbol or candle size loading into the empty chart. */}
@@ -1406,7 +1679,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           </div>
         )}
         <AgentsPanel
-          open={agentsOpen}
+          open={agentsOpen && !replayOn}
           setupOpen={agentsSetup}
           symbol={symbol}
           price={quote?.price ?? data[data.length - 1]?.close}
@@ -1415,7 +1688,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           onLevels={setAgentLevels}
         />
         <ForecastQuality
-          open={qualityOpen}
+          open={qualityOpen && !replayOn}
           symbol={symbol}
           timeframe={timeframe}
           result={fc.result ?? null}

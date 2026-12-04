@@ -10,7 +10,7 @@ import { isCrypto, TF_SECONDS } from '../../../shared/types'
 import { formatPrice, wholeCoins } from '../lib/format'
 import { useEventsData } from '../services/events'
 import { useEventsUi } from '../store/eventsUi'
-import { useStore } from '../store/useStore'
+import { replayOf, useStore } from '../store/useStore'
 import { toggleEvents } from './EventsButton'
 
 const roleText = (role: string | undefined): string | undefined =>
@@ -245,7 +245,10 @@ export default function EventsPanel({ page, onJump }: { page?: boolean; onJump?(
   const flowSupply = useStore((s) => s.flowSupply)
   // From the open symbol, not the result: while loading (or after a failed call) the list must not show the stock head.
   const crypto = useStore((s) => isCrypto(s.symbol))
+  // The PC side panel would list what came after the replay time.
+  const replay = useStore((s) => !page && !!replayOf(s))
 
+  if (replay) return <p className="px-3 py-3 text-xs text-muted">{t('Im Replay nicht verfügbar')}</p>
   if (!on) {
     return (
       <div className="space-y-2 px-3 py-3 text-xs text-muted">

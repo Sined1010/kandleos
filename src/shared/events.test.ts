@@ -39,6 +39,8 @@ test('two managers buying within five days are a cluster', () => {
   assert.deepEqual(list.map((e) => e.id), ['C|2026-01-29|2', 'I|2026-01-30|B|buy', 'I|2026-01-29|A|buy'])
   assert.deepEqual([list[0].level, list[0].date, list[0].persons, Math.round(list[0].volume!), list[0].currency], [3, '2026-01-30', 2, 1_364_541, 'EUR'])
   assert.ok(list[1].inCluster && list[2].inCluster)
+  // Published: the latest publication of its buys, not of its last trade.
+  assert.equal(ev([deal({ published: '2026-02-04' }), deal({ person: 'B', date: '2026-01-30', published: '2026-02-02' })])[0].published, '2026-02-04')
   assert.equal(ev([deal(), deal({ person: 'B', date: '2026-02-03' })])[0].kind, 'cluster') // 5 days apart
   assert.equal(ev([deal(), deal({ person: 'B', date: '2026-02-04' })]).some((e) => e.kind === 'cluster'), false)
   assert.equal(ev([deal(), deal({ date: '2026-01-30' })]).some((e) => e.kind === 'cluster'), false) // same person

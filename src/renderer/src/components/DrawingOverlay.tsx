@@ -36,7 +36,7 @@ import { LINE_REACH, nearestPoint, pickAt, pillLeft } from '../lib/linePick'
 import { aimAt, pinchRange, type PinchStart } from '../lib/touchAim'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { Crosshair, Trash2 } from 'lucide-react'
-import { drawingsKey, useQuotes, useStore, type Drawing, type Point, type Tool } from '../store/useStore'
+import { drawingsKey, replayOf, shownDrawings, useQuotes, useStore, type Drawing, type Point, type Tool } from '../store/useStore'
 import { alarmClock, isArmed } from '../../../shared/alarms'
 import { hideNotice } from '../../../mobile/Notice'
 import { deleteWithNote, stepBack } from './DrawingToolbar'
@@ -121,13 +121,17 @@ interface Props {
   data: Candle[]
   /** Exchange time zone of the symbol (stocks), for the trading calendar right of the last candle. */
   timeZone?: string
+  /** Replay time: the clock for box states and alarm lines; no alarm buttons then. */
+  replayTime?: number
 }
 
 /** SVG layer over the main pane. Drawings are stored as {time, price} and projected to pixels on every render. */
-export default function DrawingOverlay({ chart, series, data, timeZone }: Props) {
+export default function DrawingOverlay({ chart, series, data, timeZone, replayTime }: Props) {
   const symbol = useStore((s) => s.symbol)
   const timeframe = useStore((s) => s.timeframe)
-  const drawings = useStore((s) => s.drawings[drawingsKey(s)] ?? NO_DRAWINGS)
+  const drawings = useStore((s) => shownDrawings(s) ?? NO_DRAWINGS)
+  // In replay and while picking its start the bars at the bottom centre sit above ChartArea's replay bar (about 70 px high from the chart's bottom).
+  const bottomBar = useStore((s) => !IS_MOBILE && (!!replayOf(s) || s.replayPick)) ? 'bottom-20' : 'bottom-12'
   const tool = useStore((s) => s.tool)
   const setTool = useStore((s) => s.setTool)
   const selectedId = useStore((s) => s.selectedId)
@@ -569,7 +573,8 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
     const [xl, , , xr] = xs
     const [ye, yt, yst] = ys
     const mine = alarmsOf(d.id)
-    const state = boxState(mine, d, alarmClock(quote?.time))
+    // Not alarmClock(replayTime): it never goes more than 2 h behind now.
+    const state = boxState(mine, d, replayTime ?? alarmClock(quote?.time))
     const n = boxNumbers(d)
     const grey = state === 'expired'
     const upColor = grey ? BOX_GREY : THEME.up
@@ -1100,7 +1105,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
 
   // Line alarms: each armed line runs on dashed to its end, drawn from the same table the alarm checks, so what is
   // shown is what reports. The end handle sets when the alarms stop (alarmUntil).
-  const now = alarmClock(quote?.time)
+  const now = replayTime ?? alarmClock(quote?.time)
   const view = chart.timeScale().getVisibleLogicalRange()
   const rightTime = view && axis.length ? logicalToTime(axis, Math.ceil(view.to), step) : now
   const leftTime = view && axis.length ? logicalToTime(axis, Math.floor(view.from), step) : now
@@ -1451,7 +1456,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
         // Bottom centre like the click hint, which only shows while a tool is active. Own mousedown, so the
         // chart underneath does not clear the selection. One column: the box's card sits above the bar whatever its height.
         <div
-          className={`pointer-events-none absolute bottom-12 left-1/2 z-10 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1.5 ${styled.type === 'long' || styled.type === 'short' ? 'w-max' : ''}`}
+          className={`pointer-events-none absolute ${bottomBar} left-1/2 z-10 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1.5 ${styled.type === 'long' || styled.type === 'short' ? 'w-max' : ''}`}
         >
           {(styled.type === 'long' || styled.type === 'short') && (
             <div className="pointer-events-auto max-w-full" onMouseDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
@@ -1489,7 +1494,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
                 <Trash2 size={22} />
               </button>
             )}
-            {lineParts(styled).length > 0 && (
+            {replayTime === undefined && lineParts(styled).length > 0 && (
               // On the PC a box's bar starts with its alarms: no divider in front.
               <div role="group" aria-label={t('Alarm')} className={`flex flex-wrap items-center gap-1 ${!IS_MOBILE && (styled.type === 'long' || styled.type === 'short') ? '' : 'ml-1 border-l border-line pl-2'}`}>
                 {lineParts(styled).length === 1 ? (
@@ -1583,7 +1588,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone }: Props)
       )}
       {tool !== 'cursor' && CLICKS[tool] > 1 && (
         // Bottom centre: the top is taken by the legend row.
-        <div className="pointer-events-none absolute bottom-12 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-panel/90 px-2.5 py-1 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur">
+        <div className={`pointer-events-none absolute ${bottomBar} left-1/2 z-10 -translate-x-1/2 rounded-lg bg-panel/90 px-2.5 py-1 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur`}>
           {IS_MOBILE
             ? t('Fadenkreuz schieben · ⊕ setzt Punkt {n} von {total}', { n: draft.length + 1, total: CLICKS[tool] })
             : t('Punkt {n} von {total} · Esc bricht ab', { n: draft.length + 1, total: CLICKS[tool] })}

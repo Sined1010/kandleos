@@ -21,7 +21,7 @@ import { t } from '../../../shared/i18n'
 import { isCrypto, type Quote } from '../../../shared/types'
 import { formatChange, formatPrice } from '../lib/format'
 import { insertTarget } from '../lib/watchlist'
-import { MAX_TABS, useQuotes, useStore, type Folder } from '../store/useStore'
+import { MAX_TABS, replayOf, useQuotes, useStore, type Folder } from '../store/useStore'
 import AlarmsModal from './AlarmsModal'
 import { useUnseen } from './EventsButton'
 import EventsPanel from './EventsPanel'
@@ -29,7 +29,7 @@ import { openEvents } from '../services/events'
 import { useEventsUi } from '../store/eventsUi'
 import { InfoPanel } from './CompanyInfo'
 import { ExtIcon, extTitle, MarketDot } from './MarketBadge'
-import { AlarmMark, AvgText, ChangePill, folderOf, FolderAvg, round2, sortOptions, usePinned, useSortedSymbols } from './WatchParts'
+import { AlarmMark, AvgText, ChangePill, folderOf, FolderAvg, round2, sortOptions, usePinned, useReplayedSymbol, useSortedSymbols } from './WatchParts'
 import { avgChange } from '../lib/watchlist'
 import SymbolSearch from './SymbolSearch'
 import { removeFromWatchlist } from './WatchStar'
@@ -471,7 +471,8 @@ function FolderSection(props: SectionProps) {
   const sorting = useStore((s) => s.watchlistSort) !== 'own'
   // Only this folder's quotes, in display order: a tick of any other symbol must not re-render it.
   const folderQuotes = useQuotes(useShallow((s) => order.map((sym) => s.quotes[sym])))
-  const avg = round2(avgChange(folderQuotes.map((q) => q?.changePct)))
+  const replayed = useReplayedSymbol()
+  const avg = round2(avgChange(folderQuotes.map((q, i) => (order[i] === replayed ? undefined : q?.changePct))))
   const names = useStore((s) => s.names)
   const setName = useStore((s) => s.setName)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -695,8 +696,8 @@ function FolderSection(props: SectionProps) {
                   {names[s] && <span className="block truncate text-[10px] text-muted">{s}</span>}
                 </span>
               )
-            const price = <RowPrice q={q} tiles={tiles} />
-            const change = <RowChange q={q} tiles={tiles} />
+            const price = <RowPrice symbol={s} q={q} tiles={tiles} />
+            const change = <RowChange symbol={s} q={q} tiles={tiles} />
             const buttons = (
               <div
                 className={`hidden gap-1.5 group-hover/row:flex ${
@@ -810,7 +811,11 @@ function FolderSection(props: SectionProps) {
   )
 }
 
-function RowPrice({ q, tiles }: { q?: Quote; tiles: boolean }) {
+/** The active tab replays `symbol`: its live quote would be that chart's future. Other symbols stay live. */
+const useReplayed = (symbol: string) => useStore((st) => st.symbol === symbol && !!replayOf(st))
+
+function RowPrice({ symbol, q, tiles }: { symbol: string; q?: Quote; tiles: boolean }) {
+  if (useReplayed(symbol)) return <span className={`text-muted ${tiles ? 'text-xs' : 'text-right'}`}>{t('Replay')}</span>
   return (
     <span className={`tabular-nums ${tiles ? 'text-xs' : 'text-right'}`}>
       {q ? formatPrice(q.price) : '—'}
@@ -824,7 +829,8 @@ function RowPrice({ q, tiles }: { q?: Quote; tiles: boolean }) {
   )
 }
 
-function RowChange({ q, tiles }: { q?: Quote; tiles: boolean }) {
+function RowChange({ symbol, q: live, tiles }: { symbol: string; q?: Quote; tiles: boolean }) {
+  const q = useReplayed(symbol) ? undefined : live
   return (
     <span className={`text-right tabular-nums ${tiles ? 'ml-auto shrink-0' : 'w-16 group-hover/row:hidden'}`}>
       <ChangePill change={q?.changePct} className={tiles ? 'inline-block px-1.5 py-px text-[11px]' : 'block py-0.5 text-[11px]'} />
@@ -908,13 +914,13 @@ function PinnedRow({ symbol: s, tiles, onMenu }: { symbol: string; tiles: boolea
       </span>
       {tiles ? (
         <span className="flex flex-wrap items-start justify-between gap-x-1 gap-y-0.5">
-          <RowPrice q={q} tiles />
-          <RowChange q={q} tiles />
+          <RowPrice symbol={s} q={q} tiles />
+          <RowChange symbol={s} q={q} tiles />
         </span>
       ) : (
         <>
-          <RowPrice q={q} tiles={false} />
-          <RowChange q={q} tiles={false} />
+          <RowPrice symbol={s} q={q} tiles={false} />
+          <RowChange symbol={s} q={q} tiles={false} />
         </>
       )}
       <div className={`hidden gap-1.5 group-hover/row:flex ${tiles ? 'absolute right-1 top-1 rounded bg-panel/90 px-1 py-0.5' : 'w-16 justify-end'}`}>

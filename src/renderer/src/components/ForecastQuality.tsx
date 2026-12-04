@@ -184,6 +184,8 @@ export default function ForecastQuality({ open, symbol, timeframe, result, onClo
   const tabClass = (on: boolean) => `rounded-md px-2.5 py-1 ${on ? 'bg-brand text-white shadow-glow' : 'text-muted hover:text-white'}`
   return (
     <aside
+      // Always mounted: marks itself as an Esc owner only while open (the replay's Esc waits for it).
+      data-esc={open || undefined}
       className={`${SIDE_PANEL} flex-col text-xs ${open ? 'flex' : 'hidden'}`}
       onPointerDown={(e) => e.stopPropagation()}
       aria-label={t('Prognose-Qualität')}

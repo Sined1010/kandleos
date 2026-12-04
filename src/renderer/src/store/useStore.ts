@@ -14,6 +14,7 @@ import type { BoxDrawing } from '../lib/positionBox'
 import { cleanPositionPrefs, type PositionPrefs } from '../lib/fx'
 import { lineNow } from '../lib/lineAlarms'
 import { pushStep, recordStep, runStep, type Dir, type History } from '../lib/undo'
+import { historyKey, replayOf, shownDrawings, withShown, type ReplayTab } from '../lib/replay'
 import { cleanIndicators, emptySync, MAX_TABS, type SyncState } from '../../../shared/sync'
 import { STORE_VERSION, storeShapeOk } from '../../../shared/storeShape'
 import type { FeedStatus } from '../services/marketData'
@@ -39,7 +40,7 @@ export type Drawing = { color?: string; alarmUntil?: number } & (
   | { id: string; type: 'long' | 'short'; points: Point[] }
 )
 export type Tool = 'cursor' | Drawing['type']
-export { drawingsKey, type SavedChart }
+export { drawingsKey, historyKey, replayOf, shownDrawings, type SavedChart }
 export interface Folder {
   id: string
   name: string
@@ -214,8 +215,15 @@ interface State extends PositionPrefs {
   updateDrawing: (d: Drawing) => void
   removeDrawing: (id: string) => void
   clearDrawings: () => void
-  /** Undo steps per drawingsKey (lib/undo.ts); memory only, not in partialize. */
+  /** Undo steps per historyKey (lib/undo.ts, lib/replay.ts); memory only, not in partialize. */
   history: Record<string, History>
+  /** Bar replay per tab id (lib/replay.ts); memory only, not in partialize nor synced. */
+  replay: Record<string, ReplayTab>
+  /** Waiting for the start: a click on a candle or a date (ChartArea). */
+  replayPick: boolean
+  setReplayPick: (on: boolean) => void
+  startReplay: (time: number, src: Pick<ReplayTab, 'provider' | 'currency' | 'timeZone'>) => void
+  endReplay: () => void
   /** 'empty': nothing to do; 'gone': the step no longer fits (changed elsewhere) and was dropped. */
   undoDrawing: () => 'done' | 'empty' | 'gone'
   redoDrawing: () => 'done' | 'empty' | 'gone'
@@ -276,7 +284,14 @@ const showTab = (t: ChartTab) => ({
   selectedId: null,
   tool: 'cursor' as const
 })
-const withDrawings = (s: State, list: Drawing[]) => ({ drawings: { ...s.drawings, [drawingsKey(s)]: list } })
+/** Tab `tab`'s replay ended: its entry and its practice undo stack go. */
+const replayEnded = (s: State, tab: string) => {
+  const r = s.replay[tab]
+  if (!r) return { replay: s.replay, history: s.history }
+  const { [tab]: _, ...replay } = s.replay
+  const { [`${tab}:${r.symbol}:replay`]: _h, ...history } = s.history
+  return { replay, history }
+}
 /** The drawing lists with one drawing's passed alarm end removed (shared/lineAlarm.ts endAhead). */
 const endsAhead = (drawings: Record<string, Drawing[]>, key: string, id: string, now: number) => {
   const list = drawings[key]
@@ -294,26 +309,35 @@ function restartAlarm(a: Alarm, d: Drawing, drawings: Record<string, Drawing[]>,
 }
 /** A drawing action's result with its undo step added (lib/undo.ts); alarms compare by id (restarts are new objects). */
 function recorded(s: State, patch: Partial<State>): Partial<State> {
-  const key = drawingsKey(s)
-  const before = s.drawings[key] ?? []
+  const key = historyKey(s)
+  const before = shownDrawings(s) ?? []
   const kept = patch.alarms && new Set(patch.alarms.map((a) => a.id))
-  const dropped = kept ? s.alarms.filter((a) => a.line?.key === key && !kept.has(a.id)) : []
-  const step = recordStep(before, patch.drawings?.[key] ?? before, dropped)
+  const dropped = kept ? s.alarms.filter((a) => a.line?.key === drawingsKey(s) && !kept.has(a.id)) : []
+  const step = recordStep(before, shownDrawings({ ...s, ...patch }) ?? before, dropped)
   return step ? { ...patch, history: { ...s.history, [key]: pushStep(s.history[key], step) } } : patch
 }
 /** Undo or redo the visible chart's last drawing step; a step changed elsewhere since is dropped ('gone'). */
 function stepDrawing(dir: Dir): 'done' | 'empty' | 'gone' {
   const s = useStore.getState()
-  const key = drawingsKey(s)
+  const key = historyKey(s)
+  const practice = replayOf(s)
   const q = useQuotes.getState().quotes[s.symbol]
   const now = alarmClock(q?.time)
-  // Without a price an armed line alarm comes back off: its old side could fire at once (a box waits for its entry).
-  const r = runStep(s, key, dir, now, (a, d, drawings) =>
-    q?.price === undefined && isArmed(a) && !(a.box && isBox(d)) ? null : restartAlarm(a, d, drawings, q?.price, now)
-  )
+  const r = practice
+    ? // Practice drawings carry no alarms: their steps run on the practice list alone.
+      runStep({ drawings: { [key]: practice.drawings }, alarms: [], history: s.history }, key, dir, 0, () => null)
+    : // Without a price an armed line alarm comes back off: its old side could fire at once (a box waits for its entry).
+      runStep(s, key, dir, now, (a, d, drawings) =>
+        q?.price === undefined && isArmed(a) && !(a.box && isBox(d)) ? null : restartAlarm(a, d, drawings, q?.price, now)
+      )
   if (r.kind === 'gone') useStore.setState({ history: r.history })
-  // A tool still in hand (half a drawing on the phone) keeps the selection off, so Delete cannot hit a hidden pick.
-  if (r.kind === 'done') useStore.setState({ drawings: r.drawings, alarms: r.alarms, history: r.history, selectedId: s.tool === 'cursor' ? r.selectedId : null })
+  if (r.kind === 'done')
+    useStore.setState({
+      ...(practice ? withShown(s, r.drawings[key]) : { drawings: r.drawings, alarms: r.alarms }),
+      history: r.history,
+      // A tool still in hand (half a drawing on the phone) keeps the selection off, so Delete cannot hit a hidden pick.
+      selectedId: s.tool === 'cursor' ? r.selectedId : null
+    })
   return r.kind
 }
 /** Target and stop of a box armed (again) at `now`; the entry line and other alarms stay as they are. */
@@ -365,10 +389,11 @@ export const useStore = create<State>()(
           const drawings = Object.fromEntries(Object.entries(s.drawings).filter(([k]) => !k.startsWith(`${id}:`)))
           const alarms = dropAlarmsOfTab(s.alarms, id)
           const history = Object.fromEntries(Object.entries(s.history).filter(([k]) => !k.startsWith(`${id}:`)))
+          const { replay } = replayEnded(s, id)
           // Closing the active tab shows its right neighbour, or the left one at the end.
           return id === s.activeTab
-            ? { tabs, drawings, alarms, history, ...showTab(tabs[Math.min(i, tabs.length - 1)]) }
-            : { tabs, drawings, alarms, history }
+            ? { tabs, drawings, alarms, history, replay, ...showTab(tabs[Math.min(i, tabs.length - 1)]) }
+            : { tabs, drawings, alarms, history, replay }
         }),
       selectTab: (id) =>
         set((s) => {
@@ -412,7 +437,8 @@ export const useStore = create<State>()(
       drawings: {},
       tool: 'cursor',
       selectedId: null,
-      setSymbol: (symbol) => set((s) => ({ ...syncTab(s, { symbol }), selectedId: null, tool: 'cursor' })),
+      setSymbol: (symbol) =>
+        set((s) => ({ ...syncTab(s, { symbol }), ...(symbol !== s.symbol && replayEnded(s, s.activeTab)), selectedId: null, tool: 'cursor' })),
       setTimeframe: (timeframe) => set((s) => syncTab(s, { timeframe, range: null })),
       range: null,
       setRange: (range) => set((s) => syncTab(s, { range, timeframe: rangeById(range).tf })),
@@ -460,13 +486,15 @@ export const useStore = create<State>()(
       setIndicators: (patch) => set((s) => ({ indicators: { ...s.indicators, ...patch } })),
       setTool: (tool) => set({ tool, selectedId: null }),
       select: (selectedId) => set({ selectedId }),
-      addDrawing: (d) => set((s) => recorded(s, withDrawings(s, [...(s.drawings[drawingsKey(s)] ?? []), d]))),
+      addDrawing: (d) => set((s) => recorded(s, withShown(s, [...(shownDrawings(s) ?? []), d]))),
       updateDrawing: (d) =>
         set((s) => {
           const key = drawingsKey(s)
-          const old = (s.drawings[key] ?? []).find((x) => x.id === d.id)
-          const next = withDrawings(s, (s.drawings[key] ?? []).map((x) => (x.id === d.id ? d : x)))
-          if (!old || !lineMoved(old, d) || !s.alarms.some((a) => a.line?.key === key && a.line.drawing === d.id)) return recorded(s, next)
+          const old = (shownDrawings(s) ?? []).find((x) => x.id === d.id)
+          const next = withShown(s, (shownDrawings(s) ?? []).map((x) => (x.id === d.id ? d : x)))
+          // A practice patch (no `drawings`) never touches alarms.
+          if (!('drawings' in next) || !old || !lineMoved(old, d) || !s.alarms.some((a) => a.line?.key === key && a.line.drawing === d.id))
+            return recorded(s, next)
           const q = useQuotes.getState().quotes[s.symbol]
           const now = alarmClock(q?.time)
           // A line the edit took away (a ray turned to the left) takes its alarm with it.
@@ -475,20 +503,38 @@ export const useStore = create<State>()(
             .map((a) => (a.line?.key !== key || a.line.drawing !== d.id ? a : restartAlarm(a, d, next.drawings, q?.price, now)))
           return recorded(s, { ...next, alarms })
         }),
+      // In replay the real drawings keep their alarms: no `alarms` in the patch.
       removeDrawing: (id) =>
         set((s) =>
           recorded(s, {
-            ...withDrawings(s, (s.drawings[drawingsKey(s)] ?? []).filter((d) => d.id !== id)),
-            alarms: dropAlarmsOf(s.alarms, drawingsKey(s), [id]),
+            ...withShown(s, (shownDrawings(s) ?? []).filter((d) => d.id !== id)),
+            ...(!replayOf(s) && { alarms: dropAlarmsOf(s.alarms, drawingsKey(s), [id]) }),
             selectedId: null
           })
         ),
-      clearDrawings: () => set((s) => recorded(s, { ...withDrawings(s, []), alarms: dropAlarmsOf(s.alarms, drawingsKey(s)), selectedId: null })),
+      clearDrawings: () =>
+        set((s) =>
+          recorded(s, { ...withShown(s, []), ...(!replayOf(s) && { alarms: dropAlarmsOf(s.alarms, drawingsKey(s)) }), selectedId: null })
+        ),
       history: {},
+      replay: {},
+      replayPick: false,
+      setReplayPick: (on) => set(on ? { replayPick: true, tool: 'cursor', selectedId: null } : { replayPick: false }),
+      startReplay: (time, src) =>
+        set((s) => {
+          // A stack left from an earlier replay of this symbol (orphaned by a sync) would only hold dead steps.
+          const { [`${drawingsKey(s)}:replay`]: _, ...history } = s.history
+          const replay = { ...s.replay, [s.activeTab]: { symbol: s.symbol, time, ...src, drawings: [] } }
+          return { replay, history, replayPick: false, selectedId: null, tool: 'cursor' as const }
+        }),
+      endReplay: () =>
+        set((s) => (s.replay[s.activeTab] ? { ...replayEnded(s, s.activeTab), selectedId: null, tool: 'cursor' as const } : {})),
       undoDrawing: () => stepDrawing('undo'),
       redoDrawing: () => stepDrawing('redo'),
       toggleLineAlarm: (drawingId, part, now, current) => {
         const s = get()
+        // Practice drawings carry no alarms.
+        if (replayOf(s)) return
         const key = drawingsKey(s)
         const mine = s.alarms.find((a) => a.line?.key === key && a.line.drawing === drawingId && a.line.part === part)
         if (mine) return void set({ alarms: s.alarms.filter((a) => a !== mine) })
@@ -508,6 +554,7 @@ export const useStore = create<State>()(
       },
       armBoxAlarms: (drawingId, now, current) =>
         set((s) => {
+          if (replayOf(s)) return {}
           const key = drawingsKey(s)
           const d = s.drawings[key]?.find((x) => x.id === drawingId)
           if (!isBox(d)) return {}
@@ -517,9 +564,9 @@ export const useStore = create<State>()(
         set((s) =>
           recorded(
             s,
-            withDrawings(
+            withShown(
               s,
-              (s.drawings[drawingsKey(s)] ?? []).map((x) => {
+              (shownDrawings(s) ?? []).map((x) => {
                 if (x.id !== drawingId) return x
                 const { alarmUntil: _, ...rest } = x
                 return (until === undefined ? rest : { ...rest, alarmUntil: until }) as Drawing
@@ -583,8 +630,10 @@ export const useStore = create<State>()(
           const key = drawingsKey({ activeTab: s.activeTab, symbol: c.symbol })
           // Drawings unchanged since saving keep their alarms (loading the chart open again); replaced ones lose theirs.
           const loaded = reloadDrawings(c.drawings, s.drawings[key] ?? [])
-          const { [key]: _, ...history } = s.history
+          const ended = replayEnded(s, s.activeTab)
+          const { [key]: _, ...history } = ended.history
           return {
+            replay: ended.replay,
             history,
             tabs,
             symbol: c.symbol,

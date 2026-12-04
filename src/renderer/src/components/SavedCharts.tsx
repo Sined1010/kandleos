@@ -56,7 +56,7 @@ export default function SavedCharts() {
         <>
           {/* Above the chart's forecast button (z-30), which the menu reaches across. */}
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div data-menu className="absolute left-0 top-full max-xl:left-auto max-xl:right-0 z-50 mt-1 w-80 rounded-lg border border-line bg-panel/95 p-2 text-sm shadow-2xl shadow-black/50 backdrop-blur">
+          <div data-menu data-esc className="absolute left-0 top-full max-xl:left-auto max-xl:right-0 z-50 mt-1 w-80 rounded-lg border border-line bg-panel/95 p-2 text-sm shadow-2xl shadow-black/50 backdrop-blur">
             <SavedChartsPanel onDone={() => setOpen(false)} onSaveAs={() => setSaving(true)} />
           </div>
         </>

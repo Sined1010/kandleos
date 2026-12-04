@@ -1,10 +1,10 @@
-import { Activity, Bell, ChevronDown, Folder as FolderIcon, FolderPlus, Info, Search, Settings } from 'lucide-react'
+import { Activity, Bell, ChevronDown, Folder as FolderIcon, FolderPlus, Info, Rewind, Search, Settings } from 'lucide-react'
 import WatchStar, { removeFromWatchlist } from './WatchStar'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { locale, msg, t } from '../../../shared/i18n'
 import { isCrypto, tfLabel, type StockSource, type Timeframe } from '../../../shared/types'
 import type { FeedStatus } from '../services/marketData'
-import { useQuotes, useStore, type Indicators } from '../store/useStore'
+import { replayOf, useQuotes, useStore, type Indicators } from '../store/useStore'
 import AlarmsModal from './AlarmsModal'
 import CompanyInfoButton from './CompanyInfo'
 import Logo from './Logo'
@@ -20,6 +20,8 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
   const setSymbol = useStore((s) => s.setSymbol)
   const [menuOpen, setMenuOpen] = useState(false)
   const [alarmsOpen, setAlarmsOpen] = useState(false)
+  const replayOn = useStore((s) => !!replayOf(s))
+  const replayPick = useStore((s) => s.replayPick)
 
   return (
     // Narrow window or page zoom: below 1280 px the buttons show only their icon, below 1024 px the search shrinks and the
@@ -67,6 +69,15 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
         <Bell size={15} /> <span className="max-xl:hidden">{t('Alarme')}</span>
       </button>
       {alarmsOpen && <AlarmsModal symbol={symbol} onClose={() => setAlarmsOpen(false)} />}
+      <button
+        onClick={() => (replayOn ? useStore.getState().endReplay() : useStore.getState().setReplayPick(!replayPick))}
+        aria-pressed={replayOn || replayPick}
+        aria-label={t('Replay')}
+        title={t('Replay: an einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen')}
+        className={`flex items-center gap-1.5 rounded px-2 py-1 ${replayOn || replayPick ? 'bg-brand text-white shadow-glow' : 'text-muted hover:bg-line hover:text-white'}`}
+      >
+        <Rewind size={15} /> <span className="max-xl:hidden">{t('Replay')}</span>
+      </button>
       <SavedCharts />
 
       <UpdateBadge />
@@ -323,6 +334,11 @@ export function IndicatorMenu({ onClose }: { onClose: () => void }) {
   const patterns = usePatternsUi((s) => s.current)
   // Setup whose explanation is open.
   const [info, setInfo] = useState<string | null>(null)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
 
   const row = (name: keyof typeof ROWS) => {
     const cfg = indicators[name] as unknown as Record<string, number | boolean>
@@ -367,7 +383,7 @@ export function IndicatorMenu({ onClose }: { onClose: () => void }) {
     <>
       <div className="fixed inset-0 z-10" onClick={onClose} />
       {/* Scrolls instead of running off a small window or phone screen; above the forecast button (z-30). */}
-      <div className="absolute left-0 top-full z-40 mt-1 max-h-[calc(100dvh-7rem)] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-line bg-panel/95 backdrop-blur p-2 shadow-2xl shadow-black/50">
+      <div data-esc className="absolute left-0 top-full z-40 mt-1 max-h-[calc(100dvh-7rem)] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-line bg-panel/95 backdrop-blur p-2 shadow-2xl shadow-black/50">
         <div className={HEAD}>{t('Indikatoren')}</div>
         <div className={SUBHEAD}>{t('Setups')}</div>
         {SETUPS.map((s) => (

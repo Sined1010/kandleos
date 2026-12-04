@@ -33,7 +33,7 @@ import { ask } from '../../../mobile/MessageBox'
 import { hideNotice, notice } from '../../../mobile/Notice'
 import { IS_MOBILE } from '../lib/platform'
 import { isTop } from '../lib/undo'
-import { drawingsKey, useStore, type Tool } from '../store/useStore'
+import { historyKey, shownDrawings, useStore, type Tool } from '../store/useStore'
 
 export const TOOLS: [Tool, LucideIcon, string][] = [
   ['cursor', MousePointer2, msg('Auswahl')],
@@ -75,29 +75,29 @@ export function stepBack(redo = false): void {
 export function deleteWithNote(run: () => void, count: number): void {
   const top = () => {
     const s = useStore.getState()
-    return s.history[drawingsKey(s)]?.undo.at(-1)
+    return s.history[historyKey(s)]?.undo.at(-1)
   }
   const before = top()
   run()
   const step = top()
   if (!step || step === before) return
-  const key = drawingsKey(useStore.getState())
+  const key = historyKey(useStore.getState())
   const own = () => {
     const s = useStore.getState()
-    if (drawingsKey(s) === key && isTop(s.history[key], step)) stepBack()
+    if (historyKey(s) === key && isTop(s.history[key], step)) stepBack()
   }
   const text = count === 1 ? t('Zeichnung gelöscht') : t('{count} Zeichnungen gelöscht', { count })
   notice(text, { label: t('Rückgängig'), run: own, hint: IS_MOBILE ? undefined : t('Strg+Z') }, 5000)
 }
 
 /** Whether there is a step to undo (or redo) in the visible chart. */
-export const useCanStep = (redo: boolean): boolean => useStore((s) => !!s.history[drawingsKey(s)]?.[redo ? 'redo' : 'undo'].length)
+export const useCanStep = (redo: boolean): boolean => useStore((s) => !!s.history[historyKey(s)]?.[redo ? 'redo' : 'undo'].length)
 
 export default function DrawingToolbar() {
   const tool = useStore((s) => s.tool)
   const setTool = useStore((s) => s.setTool)
   const selectedId = useStore((s) => s.selectedId)
-  const count = useStore((s) => s.drawings[drawingsKey(s)]?.length ?? 0)
+  const count = useStore((s) => shownDrawings(s)?.length ?? 0)
   const symbol = useStore((s) => s.symbol)
   const removeDrawing = useStore((s) => s.removeDrawing)
   const clearDrawings = useStore((s) => s.clearDrawings)

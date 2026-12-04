@@ -6,7 +6,10 @@ import { t } from '../../../shared/i18n'
 import { armedFor } from '../../../shared/alarms'
 import { formatChange } from '../lib/format'
 import { avgChange, sortSymbols, upDown, type WatchSort } from '../lib/watchlist'
-import { useQuotes, useStore } from '../store/useStore'
+import { replayOf, useQuotes, useStore } from '../store/useStore'
+
+/** The symbol the active tab replays: its live change would be that chart's future, so it counts as no quote. */
+export const useReplayedSymbol = (): string | undefined => useStore((s) => (replayOf(s) ? s.symbol : undefined))
 
 /** A change worth showing: Binance can send NaN, which counts as "no quote". */
 const known = (c?: number): c is number => c !== undefined && Number.isFinite(c)
@@ -42,7 +45,8 @@ export function AvgText({ avg, className = '' }: { avg?: number; className?: str
 
 /** A folder's average change with its own subscription, for places that do not subscribe to the folder's quotes. */
 export function FolderAvg({ symbols, className }: { symbols: string[]; className?: string }) {
-  const avg = useQuotes((s) => round2(avgChange(symbols.map((x) => s.quotes[x]?.changePct))))
+  const replayed = useReplayedSymbol()
+  const avg = useQuotes((s) => round2(avgChange(symbols.map((x) => (x === replayed ? undefined : s.quotes[x]?.changePct)))))
   return <AvgText avg={avg} className={className} />
 }
 
@@ -74,12 +78,13 @@ export function useSortedSymbols(symbols: string[], fresh?: unknown): string[] {
     const id = setInterval(() => setTick((n) => n + 1), 10_000)
     return () => clearInterval(id)
   }, [byChange])
+  const replayed = useReplayedSymbol()
   const key = symbols.join()
   const sorted = useMemo(
-    () => sortSymbols(symbols, sort, (x) => useQuotes.getState().quotes[x]?.changePct, (x) => names[x] ?? x),
+    () => sortSymbols(symbols, sort, (x) => (x === replayed ? undefined : useQuotes.getState().quotes[x]?.changePct), (x) => names[x] ?? x),
     // `key` stands for `symbols` (a new array with the same content must not re-sort); `tick` is the 10 s beat.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sort, key, tick, names, quoteCount, fresh]
+    [sort, key, tick, names, quoteCount, fresh, replayed]
   )
   return sort === 'own' ? symbols : sorted
 }

@@ -77,6 +77,8 @@ export interface ChartEvent {
   persons?: number
   volume?: number
   currency?: string
+  /** Cluster: the day its last buy was published (replay shows it from then on). */
+  published?: string
   /** Filing and news. */
   title?: string
   url?: string
@@ -186,6 +188,10 @@ export const delayDays = (date: string, published: string): number => Math.round
 
 const isBig = (d: InsiderDeal): boolean => (d.volume ?? 0) >= 100_000 && (d.currency === 'EUR' || d.currency === 'USD')
 
+/** The cluster an in-cluster buy belongs to (clusters span their first to their last buy). */
+export const clusterOf = (e: ChartEvent, all: ChartEvent[]): ChartEvent | undefined =>
+  e.inCluster ? all.find((c) => c.kind === 'cluster' && c.id.split('|')[1] <= e.date && e.date <= c.date) : undefined
+
 /** Turns deals, filings and news into list entries, newest first (on one day the cluster before its buys). News get
  * the date of their exchange zone (`timeZone`), like the bars they sit on. */
 export function buildEvents(r: Pick<EventsResult, 'deals' | 'filings' | 'news'> & Pick<Partial<EventsResult>, 'flows'>, timeZone = 'UTC'): ChartEvent[] {
@@ -223,7 +229,8 @@ export function buildEvents(r: Pick<EventsResult, 'deals' | 'filings' | 'news'> 
     const one = currencies.size === 1 ? window[0].currency : undefined
     clusters.push(clean({
       id: `C|${window[0].date}|${persons}`, kind: 'cluster', group: 'insider', level: 3, date: window.at(-1)!.date, side: 'buy',
-      persons, volume: one ? sum(window.map((d) => d.volume)) : undefined, currency: one
+      persons, volume: one ? sum(window.map((d) => d.volume)) : undefined, currency: one,
+      published: window.map((d) => d.published).sort().at(-1)
     } as ChartEvent))
     i = j
   }

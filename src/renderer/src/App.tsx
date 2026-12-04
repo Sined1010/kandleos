@@ -16,11 +16,15 @@ import { settleDue } from './services/archive'
 import { useQuoteFeed } from './services/quoteFeed'
 import { answerPhone, startStamping } from './services/sync'
 import { startPcAlarmWatch } from './services/alarmWatch'
-import { useStore } from './store/useStore'
+import { replayOf, useStore } from './store/useStore'
 import { setSeenStore } from './services/events'
 
 // Before the first chart loads its events: the list notes seen events in the persisted store.
-setSeenStore({ get: (s) => useStore.getState().eventsSeen[s], mark: (s, ids) => useStore.getState().markEventsSeen(s, ids) })
+setSeenStore({ get: (s) => useStore.getState().eventsSeen[s], mark: (s, ids) => {
+    // In replay the list holds events after the replay time: they must not count as seen.
+    if (!replayOf(useStore.getState())) useStore.getState().markEventsSeen(s, ids)
+  }
+})
 
 export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
