@@ -6,6 +6,7 @@ import ChartArea from './components/ChartArea'
 import ChartBoundary from './components/ChartBoundary'
 import ChartTabs from './components/ChartTabs'
 import DrawingToolbar from './components/DrawingToolbar'
+import JournalModal from './components/JournalModal'
 import { FULLSCREEN_ID } from './components/FullscreenButton'
 import SettingsModal from './components/SettingsModal'
 import TopBar from './components/TopBar'
@@ -24,6 +25,8 @@ import { bookPractice, loadPractice, usePractice } from './services/practice'
 setPracticeHooks({ book: bookPractice, lines: () => usePractice.getState().lines, loaded: () => usePractice.getState().loaded })
 void loadPractice()
 
+const closeJournal = () => useStore.getState().setJournalOpen(false)
+
 // Before the first chart loads its events: the list notes seen events in the persisted store.
 setSeenStore({ get: (s) => useStore.getState().eventsSeen[s], mark: (s, ids) => {
     // In replay the list holds events after the replay time: they must not count as seen.
@@ -41,6 +44,7 @@ export default function App() {
   const stockSource = useStore((s) => s.stockSource)
   const activeTab = useStore((s) => s.activeTab)
   const updateCheck = useStore((s) => s.updateCheck)
+  const journalOpen = useStore((s) => s.journalOpen)
   useQuoteFeed()
   useEffect(() => {
     if (updateCheck) void checkForUpdate()
@@ -94,6 +98,7 @@ export default function App() {
       {/* First start, and once for users from before the stock source choice. */}
       {(!disclaimerAccepted || !stockSource) && <WelcomeModal onOpenAbout={() => setAboutOpen(true)} />}
       {aboutOpen && <AboutModal onClose={() => setAboutOpen(false)} />}
+      {journalOpen && <JournalModal onClose={closeJournal} />}
     </div>
   )
 }

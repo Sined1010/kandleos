@@ -1,23 +1,35 @@
-// Paper trading: booking lines (reset / open / exit) kept in a JSONL file by main, and the ledger derived from them.
+// Paper trading: booking lines (reset / open / exit / after) kept in a JSONL file by main, and the ledger derived from them.
 // Pure functions; the file layer does the JSON.parse and the appending.
+import { PATTERN_LEN, type PatternId } from './patterns.ts'
 import { TF_SECONDS, type Timeframe } from './types.ts'
 
 export const PRACTICE_FORMAT = 1
 
 export type ExitReason = 'target' | 'stop' | 'edge' | 'manual' | 'replayEnd' | 'delete'
 export type ResetRec = { id: string; start: number; currency: string }
+/** Entry context stored with an open line: the replay round and what the chart showed at the entry. */
+export type EntryCtx = { round: number; patterns?: PatternId[]; fc?: 'up' | 'down'; trend?: 'up' | 'down' }
 /**
  * price: fill price including the spread, in chart units. rate: price-currency units per 1 account-currency unit.
  * time (s): the start of the revealed bar it filled in, or the front's time (end of the latest bar) for an immediate fill.
  */
 export type OpenRec = {
   id: string; symbol: string; tf: Timeframe; type: 'long' | 'short'; time: number; price: number
-  qty: number; stop: number; target: number; fee: number; spread: number; rate: number; factor: number; currency: string
+  qty: number; stop: number; target: number; fee: number; spread: number; rate: number; factor: number; currency: string; ctx?: EntryCtx
 }
 /** time (s): the start of the bar for target, stop and an end inside a bar; the box end for an end reached between bars (edge); the front's time (end of the latest bar) for manual, replayEnd and delete. */
 export type ExitRec = { id: string; time: number; price: number; qty: number; fee: number; reason: ExitReason }
-/** at: wall clock (ms) of the booking. */
-export type PracticeLine = { v: 1; at: number } & ({ reset: ResetRec } | { open: OpenRec } | { exit: ExitRec })
+/**
+ * "Would have reached" record written after a trade ended another way. would: target, stop or edge (box end).
+ * time (s): the start of the bar in which target/stop was reached or the end fell inside; the box end for a bar wholly
+ * after the end (edge). price (> 0): fill price before the spread.
+ */
+export type AfterRec = { id: string; would: 'target' | 'stop' | 'edge'; time: number; price: number }
+/**
+ * at: wall clock (ms) of the booking. seen (s): the replay front (end of the latest revealed bar) when it was booked,
+ * i.e. from when on the replay knew it; missing on lines from before this field.
+ */
+export type PracticeLine = { v: 1; at: number; seen?: number } & ({ reset: ResetRec } | { open: OpenRec } | { exit: ExitRec } | { after: AfterRec })
 
 const REASONS: readonly string[] = ['target', 'stop', 'edge', 'manual', 'replayEnd', 'delete']
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -31,15 +43,31 @@ function parseReset(r: unknown): ResetRec | null {
   return { id: r.id, start: r.start, currency: r.currency }
 }
 
+const isPattern = (p: unknown): p is PatternId => typeof p === 'string' && Object.hasOwn(PATTERN_LEN, p)
+const dir = (v: unknown): v is 'up' | 'down' => v === 'up' || v === 'down'
+
+/** A broken ctx becomes undefined; the open line itself is never dropped for it. */
+function parseCtx(v: unknown): EntryCtx | undefined {
+  if (!isObj(v) || !nonNeg(v.round)) return undefined
+  const ctx: EntryCtx = { round: v.round }
+  const patterns = Array.isArray(v.patterns) ? v.patterns.filter(isPattern) : []
+  if (patterns.length) ctx.patterns = patterns
+  if (dir(v.fc)) ctx.fc = v.fc
+  if (dir(v.trend)) ctx.trend = v.trend
+  return ctx
+}
+
 function parseOpen(r: unknown): OpenRec | null {
   if (!isObj(r) || !str(r.id) || !str(r.symbol) || !str(r.currency)) return null
   if (typeof r.tf !== 'string' || !Object.hasOwn(TF_SECONDS, r.tf)) return null
   if (r.type !== 'long' && r.type !== 'short') return null
   if (!num(r.time) || !pos(r.price) || !pos(r.qty) || !num(r.stop) || !num(r.target)) return null
   if (!nonNeg(r.fee) || !nonNeg(r.spread) || !pos(r.rate) || !pos(r.factor)) return null
+  const ctx = parseCtx(r.ctx)
   return {
     id: r.id, symbol: r.symbol, tf: r.tf as Timeframe, type: r.type, time: r.time, price: r.price, qty: r.qty,
     stop: r.stop, target: r.target, fee: r.fee, spread: r.spread, rate: r.rate, factor: r.factor, currency: r.currency,
+    ...(ctx && { ctx }),
   }
 }
 
@@ -49,16 +77,24 @@ function parseExit(r: unknown): ExitRec | null {
   return { id: r.id, time: r.time, price: r.price, qty: r.qty, fee: r.fee, reason: r.reason as ExitReason }
 }
 
+function parseAfter(r: unknown): AfterRec | null {
+  if (!isObj(r) || !str(r.id) || !num(r.time) || !pos(r.price)) return null
+  if (r.would !== 'target' && r.would !== 'stop' && r.would !== 'edge') return null
+  return { id: r.id, would: r.would, time: r.time, price: r.price }
+}
+
 /** Takes an already JSON-parsed value; null when it is not exactly one well-formed booking line. */
 export function parsePracticeLine(v: unknown): PracticeLine | null {
   if (!isObj(v) || v.v !== PRACTICE_FORMAT || !num(v.at)) return null
-  const kinds = (['reset', 'open', 'exit'] as const).filter((k) => v[k] !== undefined)
+  const kinds = (['reset', 'open', 'exit', 'after'] as const).filter((k) => v[k] !== undefined)
   if (kinds.length !== 1) return null
-  const at = v.at
-  if (kinds[0] === 'reset') { const reset = parseReset(v.reset); return reset && { v: 1, at, reset } }
-  if (kinds[0] === 'open') { const open = parseOpen(v.open); return open && { v: 1, at, open } }
-  const exit = parseExit(v.exit)
-  return exit && { v: 1, at, exit }
+  // A broken seen is dropped, never the line.
+  const base: { v: 1; at: number; seen?: number } = { v: 1, at: v.at, ...(nonNeg(v.seen) && { seen: v.seen }) }
+  if (kinds[0] === 'reset') { const reset = parseReset(v.reset); return reset && { ...base, reset } }
+  if (kinds[0] === 'open') { const open = parseOpen(v.open); return open && { ...base, open } }
+  if (kinds[0] === 'exit') { const exit = parseExit(v.exit); return exit && { ...base, exit } }
+  const after = parseAfter(v.after)
+  return after && { ...base, after }
 }
 
 const risk = (o: OpenRec) => (o.qty * Math.abs(o.price - o.stop)) / o.factor / o.rate

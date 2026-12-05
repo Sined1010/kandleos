@@ -5,7 +5,7 @@ import { ledger, type ExitReason } from '../../../shared/practice'
 import { TF_SECONDS, type Timeframe } from '../../../shared/types'
 import { ask } from '../../../mobile/MessageBox'
 import { accountCurrency } from '../lib/fx'
-import { accountChange, running, tradeView } from '../lib/practice'
+import { accountChange, hasLeft, running, tradeView } from '../lib/practice'
 import { usePractice } from '../services/practice'
 import { useStore } from '../store/useStore'
 import { money } from './PositionCard'
@@ -13,7 +13,16 @@ import { resultColor, signedMoney, signedPct, signedR, STATE_LABEL } from './Pra
 
 const NONE = { time: 0, close: 0 }
 /** Exit reasons booked at the front's time (the end of the latest bar). */
-const AT_FRONT: ExitReason[] = ['manual', 'replayEnd', 'delete']
+export const AT_FRONT: ExitReason[] = ['manual', 'replayEnd', 'delete']
+
+// Day bars and larger: the date only, read in the zone the chart reads it in (barZone; the device's zone when no tab
+// knows the symbol's). An exit at the front carries the end of the last shown bar (shared/practice.ts ExitRec): shown
+// with the date of the second before it, so the end of a Friday bar says Friday.
+export const when = (time: number, tf: Timeframe, atFront: boolean, tabZone: string | undefined): string => {
+  if (TF_SECONDS[tf] < 86400) return new Date(time * 1000).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' })
+  const timeZone = barZone([time], tabZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
+  return new Date((atFront ? time - 1 : time) * 1000).toLocaleString(locale(), { dateStyle: 'short', timeZone })
+}
 
 /** The Practice tab beside the watchlist (replay only): balance, the trades newest booking first, and the reset. */
 export default function PracticePanel(): React.JSX.Element {
@@ -28,6 +37,10 @@ export default function PracticePanel(): React.JSX.Element {
   const { balance, pct } = accountChange(l, posAccount)
   const cur = l.currency ?? acc
   const start = l.currency === null ? balance : l.start
+  // Closed trades only (nothing left of the position), as the journal counts them.
+  const done = l.trades.filter((x) => !hasLeft(x))
+  const hitRate = done.length ? Math.round((done.filter((x) => x.result > 0).length / done.length) * 100) : null
+  const avgR = done.length ? done.reduce((s, x) => s + x.r, 0) / done.length : null
   // Trades of every replay tab, with that tab's front: one open elsewhere is neither missed nor "abgebrochen".
   const lives = Object.values(replay).flatMap((r) => r.trades.map((tr) => ({ tr, front: r.front })))
   const open = lives.filter((x) => x.tr.state === 'open').length
@@ -43,14 +56,6 @@ export default function PracticePanel(): React.JSX.Element {
     if (await ask(t('Übungskonto auf {amount} zurücksetzen? Die Liste beginnt neu.', { amount: money(posAccount, acc) }), t('Zurücksetzen'), { danger: true }))
       useStore.getState().resetPractice(posAccount, acc)
   }
-  // Day bars and larger: the date only, read in the zone the chart reads it in (barZone; the device's zone when no tab
-  // knows the symbol's). An exit at the front carries the end of the last shown bar (shared/practice.ts ExitRec): shown
-  // with the date of the second before it, so the end of a Friday bar says Friday.
-  const when = (time: number, tf: Timeframe, atFront: boolean, tabZone: string | undefined) => {
-    if (TF_SECONDS[tf] < 86400) return new Date(time * 1000).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' })
-    const timeZone = barZone([time], tabZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
-    return new Date((atFront ? time - 1 : time) * 1000).toLocaleString(locale(), { dateStyle: 'short', timeZone })
-  }
   return (
     <div className="flex flex-1 flex-col overflow-hidden text-xs">
       <div className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-0.5 border-b border-line px-2.5 py-2 tabular-nums">
@@ -62,6 +67,10 @@ export default function PracticePanel(): React.JSX.Element {
         </span>
         <span className="text-muted">{t('Offene Trades')}</span>
         <span className="text-right">{open}</span>
+        <span className="text-muted">{t('Trefferquote')}</span>
+        <span className="text-right">{hitRate === null ? '–' : `${hitRate} %`}</span>
+        <span className="text-muted">{t('Schnitt je Trade')}</span>
+        <span className="text-right">{avgR === null ? '–' : signedR(avgR)}</span>
       </div>
       <div className="flex-1 overflow-y-auto">
         {!l.trades.length && <div className="px-2.5 py-3 text-muted">{t('Noch keine Übungs-Trades')}</div>}
@@ -93,6 +102,12 @@ export default function PracticePanel(): React.JSX.Element {
         })}
       </div>
       <div className="flex flex-col items-start gap-1 border-t border-line px-2.5 py-2">
+        <button
+          onClick={() => useStore.getState().setJournalOpen(true)}
+          className="rounded border border-line px-2 py-0.5 text-slate-300 hover:bg-line hover:text-white"
+        >
+          {t('Journal öffnen')}
+        </button>
         <button
           onClick={reset}
           disabled={!!blocked}

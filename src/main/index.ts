@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, net, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, net, session, shell } from 'electron'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -275,6 +275,17 @@ ipcMain.handle('practice:list', () => practice().list())
 ipcMain.handle('practice:append', (_e, lines) => {
   if (!Array.isArray(lines)) throw new Error('invalid practice lines')
   return practice().append(lines)
+})
+// Journal CSV: the window sends the text, main shows the save dialog and writes it (no path from the window).
+ipcMain.handle('journal:saveCsv', async (e, text, name) => {
+  if (typeof text !== 'string' || text.length > 20e6) throw new Error('invalid csv')
+  if (typeof name !== 'string' || !/^[\w.-]+\.csv$/.test(name)) throw new Error('invalid csv name')
+  const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender)!, {
+    title: t('Journal exportieren'), defaultPath: name, filters: [{ name: 'CSV', extensions: ['csv'] }]
+  })
+  if (canceled || !filePath) return null
+  await writeFileAtomic(filePath, text)
+  return filePath
 })
 // Comprehensive analysis with TradingAgents (see agents.ts). Keys only go in, never back out to the window.
 ipcMain.handle('agents:status', () => agentsStatus())

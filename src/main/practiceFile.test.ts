@@ -57,3 +57,27 @@ test('a missing file reads as empty; any other read error rejects list and expor
   await assert.rejects(p.list())
   await assert.rejects(p.exportData())
 })
+
+const open: PracticeLine = {
+  v: 1, at: 1, seen: 3600, open: {
+    id: 'a', symbol: 'AAPL', tf: '1h', type: 'long', time: 1, price: 100, qty: 1, stop: 95, target: 110, fee: 0, spread: 0,
+    rate: 1, factor: 1, currency: 'EUR', ctx: { round: 2, patterns: ['hammer'], fc: 'up', trend: 'down' },
+  },
+}
+const after: PracticeLine = { v: 1, at: 2, seen: 7200, after: { id: 'a', would: 'edge', time: 9, price: 101 } }
+
+test('append then list keeps ctx, after and seen', async () => {
+  const d = await dir()
+  await createPracticeFile(d).append([open, after])
+  assert.deepEqual(await createPracticeFile(d).list(), [open, after])
+})
+
+test('exportData/importData round-trip keeps ctx, after and seen', async () => {
+  const a = createPracticeFile(await dir())
+  await a.append([reset('r'), open, after, { ...exit('a'), seen: 7200 }])
+  const text = await a.exportData()
+  const b = createPracticeFile(await dir())
+  await b.importData(text)
+  assert.deepEqual(await b.list(), [reset('r'), open, after, { ...exit('a'), seen: 7200 }])
+  assert.equal(await b.exportData(), text)
+})

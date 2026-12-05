@@ -27,7 +27,8 @@ import { backtest, bandScale, checkCutoffs, forecastCandles, historyNeeded, Q, s
 import type { Decision } from '../../../shared/agents'
 import { locale, msg, t } from '../../../shared/i18n'
 import { phaseAt } from '../../../shared/market'
-import { barsKey } from '../../../shared/patterns'
+import { barsKey, regularBars } from '../../../shared/patterns'
+import { entryContext } from '../lib/entryContext'
 import {
   FORECAST_MIN_BARS,
   forecastSteps,
@@ -55,7 +56,7 @@ import MobileKiButton from '../../../mobile/MobileKiButton'
 import PriceTags, { noteTicks, trackTicks, type Tag } from '../../../mobile/PriceTag'
 import { useBack } from '../../../mobile/useBack'
 import { metaFor, useChartMeta } from '../store/chartMeta'
-import { drawingsKey, replayOf, useQuotes, useStore } from '../store/useStore'
+import { drawingsKey, replayOf, setEntryContextSource, useQuotes, useStore } from '../store/useStore'
 import { aheadBefore, appendNewer, barEnd, finished, presentEdge, replayBundleMs } from '../lib/replay'
 import { loadReveal, running as tradeRunning, straddles } from '../lib/practice'
 import { notice } from '../../../mobile/Notice'
@@ -205,6 +206,19 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
     error?: string
     result?: ForecastResult
   }>({ state: 'idle' })
+  // A new practice order records the chart around its entry (the journal): same bars as the pattern pills, the shown forecast.
+  const fcRef = useRef<ForecastResult | null>(null)
+  fcRef.current = fc.state === 'shown' && fc.result ? fc.result : null
+  useEffect(() => {
+    const intraday = TF_SECONDS[timeframe] < 86400
+    setEntryContextSource(() => {
+      const front = replayOf(useStore.getState())?.front.time
+      if (front === undefined) return undefined
+      const bars = dataRef.current
+      return entryContext(regularBars(bars, (t) => phaseAt(symbol, exchangeZone, t), extended, intraday).map((i) => bars[i]), fcRef.current, front)
+    })
+    return () => setEntryContextSource(null)
+  }, [symbol, timeframe, exchangeZone, extended])
   // Forecast step under the crosshair, for the value box.
   const [fcHover, setFcHover] = useState<{ x: number; y: number; index: number } | null>(null)
   const [fcMenu, setFcMenu] = useState(false)
@@ -698,8 +712,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         if (help) setHelp(false)
         // A draft, tool, selection, pattern card, fullscreen or popup takes Esc first.
         else if (s.tool !== 'cursor' || s.selectedId !== null || document.fullscreenElement || usePatternsUi.getState().open || popup) return
-        else if (s.replayPick) s.setReplayPick(false)
-        else if (replayOf(s)) s.endReplay()
+        // A held Esc that just closed a window or menu must not go on to end the replay: repeats only swallow the key.
+        else if (s.replayPick) { if (!e.repeat) s.setReplayPick(false) }
+        else if (replayOf(s)) { if (!e.repeat) s.endReplay() }
         else return
         e.stopPropagation()
         return

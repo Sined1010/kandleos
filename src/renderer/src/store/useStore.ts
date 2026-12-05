@@ -2,9 +2,9 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { fileStorage } from './fileStorage'
 import { isCrypto, type Candle, type Quote, type StockSource, type Timeframe } from '../../../shared/types'
-import { ledger, type PracticeLine } from '../../../shared/practice'
+import { ledger, type EntryCtx, type PracticeLine } from '../../../shared/practice'
 import {
-  closeOutLines, exitTrade, fillTrade, immediate, movesFilledEntry, openEndsNotBefore, orderBlock, placeOrder, practiceMoney, reconcile, reveal, steppedBack,
+  atFront, closeOutLines, exitTrade, fillTrade, immediate, movesFilledEntry, openEndsNotBefore, orderBlock, placeOrder, practiceMoney, reconcile, reveal, steppedBack,
   type Front, type Sizing
 } from '../lib/practice'
 import { drawingsKey, reloadDrawings, withoutAlarmEnds, type SavedChart } from '../lib/charts'
@@ -227,6 +227,9 @@ interface State extends PositionPrefs {
   /** Waiting for the start: a click on a candle or a date (ChartArea). */
   replayPick: boolean
   setReplayPick: (on: boolean) => void
+  /** The journal window (JournalModal); memory only, not in partialize. */
+  journalOpen: boolean
+  setJournalOpen: (on: boolean) => void
   /** Over a running replay of the tab its open trades are booked first. */
   startReplay: (time: number, src: Pick<ReplayTab, 'provider' | 'currency' | 'timeZone'>, front: Front) => void
   endReplay: () => void
@@ -304,14 +307,22 @@ const showTab = (t: ChartTab) => ({
 export type PracticeHooks = { book(lines: PracticeLine[]): void; lines(): PracticeLine[]; loaded(): boolean }
 let hooks: PracticeHooks = { book: () => {}, lines: () => [], loaded: () => false }
 export const setPracticeHooks = (h: PracticeHooks): void => void (hooks = h)
+/** The chart's view at the front (ChartArea: patterns, forecast, trend); none until a chart registers. */
+let entrySource: (() => Omit<EntryCtx, 'round'> | undefined) | null = null
+export const setEntryContextSource = (fn: (() => Omit<EntryCtx, 'round'> | undefined) | null): void => void (entrySource = fn)
+/** The entry context of a new order: the round is always there. */
+const ctxNow = (r: ReplayTab): EntryCtx => ({ round: r.round, ...entrySource?.() })
 const allTrades = (replay: Record<string, ReplayTab>) => Object.values(replay).flatMap((r) => r.trades)
 /** Money for a fill, counting the lines this change is about to book. */
 const moneyNow = (s: State, pending: PracticeLine[]) => practiceMoney([...hooks.lines(), ...pending], allTrades(s.replay))
-/** One state change that may book practice lines: `fn` collects them in `out`, booked once the state is set. */
+/**
+ * One state change that may book practice lines: `fn` collects them in `out`, booked once the state is set. Every line
+ * booked here is booked at a front (revealed bars book through revealBar), so each takes its `seen` from atFront.
+ */
 function booking(fn: (s: State, out: PracticeLine[]) => Partial<State>): void {
   const out: PracticeLine[] = []
   useStore.setState((s) => fn(s, out))
-  if (out.length) hooks.book(out)
+  if (out.length) hooks.book(out.map(atFront))
 }
 /** A drawing command: in replay the active tab's trades follow their boxes (reconcile); undo never takes a booking back. */
 function drawingSet(update: (s: State) => Partial<State>): void {
@@ -324,7 +335,7 @@ function drawingSet(update: (s: State) => Partial<State>): void {
     if (movesFilledEntry(before, raw.drawings)) return {}
     // An open trade's end never lies before the front (as when dragging): drawing and trade get the same end.
     const r = openEndsNotBefore(raw)
-    const res = reconcile(r, () => moneyNow(s, out), Date.now())
+    const res = reconcile(r, () => moneyNow(s, out), Date.now(), () => ctxNow(r))
     if (r === raw && !res.lines.length && res.trades.length === r.trades.length && res.trades.every((t, i) => t === r.trades[i])) return patch
     out.push(...res.lines)
     return { ...patch, replay: { ...patch.replay, [s.activeTab]: { ...r, trades: res.trades } } }
@@ -585,12 +596,14 @@ export const useStore = create<State>()(
       replay: {},
       replayPick: false,
       setReplayPick: (on) => set(on ? { replayPick: true, tool: 'cursor', selectedId: null } : { replayPick: false }),
+      journalOpen: false,
+      setJournalOpen: (journalOpen) => set({ journalOpen }),
       startReplay: (time, src, front) =>
         booking((s, out) => {
           const ended = replayEnded(s, s.activeTab, out)
           // A stack left from an earlier replay of this symbol (orphaned by a sync) would only hold dead steps.
           const { [`${drawingsKey(s)}:replay`]: _, ...history } = ended.history
-          const replay = { ...ended.replay, [s.activeTab]: { symbol: s.symbol, time, ...src, front, trades: [], drawings: [] } }
+          const replay = { ...ended.replay, [s.activeTab]: { symbol: s.symbol, time, ...src, front, round: Date.now(), trades: [], drawings: [] } }
           return { replay, history, replayPick: false, selectedId: null, tool: 'cursor' as const }
         }),
       endReplay: () =>
@@ -618,7 +631,7 @@ export const useStore = create<State>()(
           if (orderBlock(r, hooks.loaded(), { kind: (s.posAccount ?? 0) > 0 ? 'ready' : 'off' }, currency, sizing.currency)) return {}
           // First order ever (or none since the file began): the account starts from the position calculator.
           if (currency === null) out.push({ v: 1, at: Date.now(), reset: { id: crypto.randomUUID(), start: s.posAccount!, currency: sizing.currency } })
-          let t = placeOrder(box, s.symbol, s.timeframe, r.front, sizing)
+          let t = placeOrder(box, s.symbol, s.timeframe, r.front, sizing, ctxNow(r))
           if (immediate(t)) {
             const res = fillTrade(t, t.lastClose, r.front.time, moneyNow(s, out), Date.now())
             t = res.trade

@@ -87,6 +87,8 @@ const api = {
     list: (): Promise<PracticeLine[]> => ipcRenderer.invoke('practice:list'),
     append: (lines: PracticeLine[]): Promise<void> => ipcRenderer.invoke('practice:append', lines)
   },
+  /** Journal CSV through a save dialog; resolves to the file path, or null if cancelled. */
+  journal: { saveCsv: (text: string, name: string): Promise<string | null> => ipcRenderer.invoke('journal:saveCsv', text, name) },
   /** Whether the forecast model is downloaded already (about 480 MB otherwise). */
   modelReady: (): Promise<boolean> => ipcRenderer.invoke('forecast:model-ready'),
   /** Model download progress in percent; returns an unsubscribe function. */

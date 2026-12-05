@@ -63,6 +63,8 @@ export interface ReplayTab {
   drawings: Drawing[]
   front: Front
   trades: PracticeTrade[]
+  /** Id of this replay run (its start time), to group its trades in the journal. */
+  round: number
   back?: true
 }
 type Shown = { replay: Record<string, ReplayTab>; drawings: Record<string, Drawing[]>; activeTab: string; symbol: string }

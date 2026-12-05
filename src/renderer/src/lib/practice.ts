@@ -4,7 +4,7 @@
 import type { Alarm } from '../../../shared/alarms.ts'
 import { boxOp, scanBox } from '../../../shared/boxAlarm.ts'
 import { msg } from '../../../shared/i18n.ts'
-import { exitMoney, ledger, type ExitReason, type Ledger, type LedgerTrade, type OpenRec, type PracticeLine } from '../../../shared/practice.ts'
+import { exitMoney, ledger, type EntryCtx, type ExitReason, type Ledger, type LedgerTrade, type OpenRec, type PracticeLine } from '../../../shared/practice.ts'
 import type { Candle, Timeframe } from '../../../shared/types.ts'
 import type { PositionSetup } from './fx.ts'
 import { floorTo, positionSize, type BoxDrawing } from './positionBox.ts'
@@ -32,18 +32,22 @@ export type PracticeTrade = {
   sold: number; outcome?: ExitReason
   /** Cancelled at the fill: the size came to 0 units. */
   zero?: true
+  /** The chart around the entry, for the journal (kept while the entry stays). */
+  ctx?: EntryCtx
+  /** Sold completely by hand: the replay keeps checking it for the journal's "would have" line (memory only). */
+  watch?: true
 }
 type Result = { trade: PracticeTrade; lines: PracticeLine[] }
 
 /** Drawn this close to the entry (share of the stop distance), the order fills at once (armBox "reached"). */
 export const NEAR_ENTRY = 0.1
 
-export function placeOrder(box: BoxDrawing, symbol: string, tf: Timeframe, front: Front, sizing: Sizing): PracticeTrade {
+export function placeOrder(box: BoxDrawing, symbol: string, tf: Timeframe, front: Front, sizing: Sizing, ctx?: EntryCtx): PracticeTrade {
   const [entry, target, stop] = box.points.map((p) => p.price)
   const near = stop > Math.min(front.close, entry) && stop < Math.max(front.close, entry)
   return {
     id: box.id, symbol, tf, type: box.type, state: 'waiting', checkedUntil: front.time, lastClose: front.close,
-    entry, target, stop, until: box.alarmUntil, ...(near && { near: { stop: true } }), sizing, sold: 0
+    entry, target, stop, until: box.alarmUntil, ...(near && { near: { stop: true } }), sizing, sold: 0, ...(ctx && { ctx })
   }
 }
 
@@ -88,7 +92,7 @@ export function fillTrade(t: PracticeTrade, raw: number, time: number, money: Mo
   if (!(size.qty > 0)) return { trade: { ...t, state: 'cancelled', zero: true }, lines: [] }
   const fill: OpenRec = {
     id: t.id, symbol: t.symbol, tf: t.tf, type: t.type, time, price, qty: size.qty,
-    stop: t.stop, target: t.target, fee, spread, rate, factor, currency
+    stop: t.stop, target: t.target, fee, spread, rate, factor, currency, ...(t.ctx && { ctx: t.ctx })
   }
   return { trade: { ...t, state: 'open', fill }, lines: [{ v: 1, at: now, open: fill }] }
 }
@@ -102,7 +106,7 @@ export function exitTrade(t: PracticeTrade, qty: number, raw: number, time: numb
   const q = all ? rest : qty
   const price = spreadPrice(raw, t.type === 'short', t.sizing.spread)
   const line: PracticeLine = { v: 1, at: now, exit: { id: t.id, time, price, qty: q, fee: t.sizing.fee, reason } }
-  const trade: PracticeTrade = all ? { ...t, sold: t.fill.qty, state: 'closed', outcome: reason } : { ...t, sold: t.sold + q }
+  const trade: PracticeTrade = all ? { ...t, sold: t.fill.qty, state: 'closed', outcome: reason, ...(reason === 'manual' && { watch: true as const }) } : { ...t, sold: t.sold + q }
   return { trade, lines: [line] }
 }
 
@@ -160,6 +164,27 @@ export function advance(t: PracticeTrade, bars: Candle[], tf: Timeframe, zone: s
     trade = { ...trade, checkedUntil: end, lastClose: bar.close }
   }
   return { trade, lines }
+}
+
+/** A newly revealed `bar` through a hand-sold trade: books one `after` line (what target, stop or the end would have done) and stops watching. */
+export function watchAfter(t: PracticeTrade, bar: Candle, tf: Timeframe, zone: string | undefined, now: number): Result {
+  if (!t.watch) return { trade: t, lines: [] }
+  if (bar.time < t.checkedUntil) {
+    // Straddles the watch point: part lies after the sale, the order inside is unknown -> stop watching, no line.
+    if (barEnd(bar.time, tf, zone) <= t.checkedUntil) return { trade: t, lines: [] }
+    const { watch: _, ...rest } = t
+    return { trade: rest, lines: [] }
+  }
+  const done = (would: 'target' | 'stop' | 'edge', time: number, price: number): Result => {
+    const { watch: _, ...rest } = t
+    return { trade: rest, lines: [{ v: 1, at: now, after: { id: t.id, would, time, price } }] }
+  }
+  if (t.until !== undefined && bar.time >= t.until) return done('edge', t.until, t.lastClose)
+  const hit = sideHit(t, bar, false)
+  if (hit) return done(hit.part, bar.time, hit.raw)
+  const end = barEnd(bar.time, tf, zone)
+  if (t.until !== undefined && end >= t.until) return done('edge', bar.time, bar.close)
+  return { trade: { ...t, checkedUntil: end, lastClose: bar.close }, lines: [] }
 }
 
 /** Replay ended or box deleted: an open trade exits at the latest close, a waiting order lapses without a line. */
@@ -231,7 +256,7 @@ export function partQty(open: number, value: number, unit: 'qty' | 'pct' | 'mone
 }
 
 /** A rest is left in the bookings (a float rest after several partial exits is none). */
-const hasLeft = (t: LedgerTrade): boolean => t.left > t.open.qty * 1e-9
+export const hasLeft = (t: LedgerTrade): boolean => t.left > t.open.qty * 1e-9
 
 /** Units a practice box shows: the open rest, the frozen fill once ended, what the bookings left of an aborted one; none before a fill. */
 export function unitsOf(p: BoxPractice): number | undefined {
@@ -279,7 +304,9 @@ export function openEndsNotBefore(r: ReplayTab): ReplayTab {
  * "verfallen"); a changed waiting box is a new order from the front;
  * an open box takes its target, stop and end from the drawing. Never a trade for a box that has none.
  */
-export function reconcile(r: ReplayTab, money: () => Money, now: number): { trades: PracticeTrade[]; lines: PracticeLine[] } {
+export function reconcile(
+  r: ReplayTab, money: () => Money, now: number, ctx?: () => EntryCtx | undefined
+): { trades: PracticeTrade[]; lines: PracticeLine[] } {
   const lines: PracticeLine[] = []
   const trades = r.trades.flatMap((t): PracticeTrade[] => {
     if (!running(t)) return [t]
@@ -294,7 +321,7 @@ export function reconcile(r: ReplayTab, money: () => Money, now: number): { trad
     if (t.state === 'open')
       return [target === t.target && stop === t.stop && box.alarmUntil === t.until ? t : { ...t, target, stop, until: box.alarmUntil }]
     if (entry === t.entry && target === t.target && stop === t.stop && box.alarmUntil === t.until) return [t]
-    const again = placeOrder(box, t.symbol, t.tf, r.front, t.sizing)
+    const again = placeOrder(box, t.symbol, t.tf, r.front, t.sizing, entry !== t.entry ? ctx?.() : t.ctx)
     // Trading only at the front: stepped back, the moved order waits.
     if (!immediate(again) || steppedBack(r)) return [again]
     const res = fillTrade(again, again.lastClose, r.front.time, money(), now)
@@ -319,13 +346,27 @@ export function reveal(
   const trades = [...r.trades]
   const lines: PracticeLine[] = []
   trades.forEach((t, i) => {
+    if (t.watch) {
+      const res = watchAfter(t, bar, tf, r.timeZone, now)
+      trades[i] = res.trade
+      lines.push(...res.lines)
+      return
+    }
     if (!running(t)) return
     const res = advance(t, [bar], tf, r.timeZone, () => money(lines, trades), now)
     trades[i] = res.trade
     lines.push(...res.lines)
   })
-  return { tab: { ...tab, front: { time: end, close: bar.close }, trades }, lines }
+  // Known from the new front on (the journal hides it in a replay whose front is still before that).
+  return { tab: { ...tab, front: { time: end, close: bar.close }, trades }, lines: lines.map((l) => ({ ...l, seen: end })) }
 }
+
+/**
+ * `seen` for a line booked at a front (filled at once, sold by hand, replay ended, box deleted): its open/exit time is
+ * that front. reveal() stamps its own lines; reset lines need none.
+ */
+export const atFront = (l: PracticeLine): PracticeLine =>
+  'open' in l ? { ...l, seen: l.open.time } : 'exit' in l ? { ...l, seen: l.exit.time } : l
 
 /** The bar starts before the front and ends after it: with waiting/open trades it must not be revealed (larger size). */
 export const straddles = (bar: Candle, front: number, tf: Timeframe, zone?: string): boolean =>

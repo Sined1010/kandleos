@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  accountChange, advance, boxLook, boxReach, closeOut, endNotBefore, entryMoved, fixedGrip, movesFilledEntry, openRest, partQty, snapEntry, unitsOf, closeOutLines, exitTrade, fillTrade, fixedBox, immediate, loadReveal, lockedBack, orderBlock, placeOrder,
-  openEndsNotBefore, practiceBox, practiceMoney, practiceOf, reconcile, reveal,
+  accountChange, advance, atFront, boxLook, boxReach, closeOut, endNotBefore, entryMoved, fixedGrip, movesFilledEntry, openRest, partQty, snapEntry, unitsOf, closeOutLines, exitTrade, fillTrade, fixedBox, immediate, loadReveal, lockedBack, orderBlock, placeOrder,
+  openEndsNotBefore, practiceBox, practiceMoney, practiceOf, reconcile, reveal, watchAfter,
   spreadPrice, stake, steppedBack, straddles, tradeView,
   type Front, type Money, type PracticeTrade, type Sizing
 } from './practice.ts'
 import type { BoxDrawing } from './positionBox.ts'
 import type { ReplayTab } from './replay.ts'
+import { hideFuture, journalTrades } from '../../../shared/journal.ts'
 import { ledger, type OpenRec, type PracticeLine } from '../../../shared/practice.ts'
 import type { Candle } from '../../../shared/types.ts'
 
@@ -220,7 +221,7 @@ test('closeOut: open → exit at front.close with reason; waiting → cancelled,
 })
 
 const tab = (trades: PracticeTrade[], drawings: BoxDrawing[], front: Front = { time: 2 * H, close: 104 }, back?: true): ReplayTab => ({
-  symbol: 'AAPL', time: front.time, currency: 'USD', drawings, front, trades, ...(back && { back })
+  symbol: 'AAPL', time: front.time, currency: 'USD', drawings, front, trades, round: 1, ...(back && { back })
 })
 const RESET: PracticeLine = { v: 1, at: 1, reset: { id: 'r', start: 10000, currency: 'USD' } }
 
@@ -593,4 +594,113 @@ test('fixedGrip: an open trade frees target, stop and end; entry, whole box and 
   assert.equal(fixedGrip({ booked: ledger([RESET, { v: 1, at: 2, open: o.fill! }]).trades[0] }, 2), true)
   assert.equal(fixedGrip({ live: order() }, 0), false)
   assert.equal(fixedGrip(null, 'move'), false)
+})
+
+test('placeOrder keeps ctx and fillTrade books it', () => {
+  const ctx = { round: 7, patterns: ['hammer' as const], fc: 'up' as const }
+  const t = placeOrder(boxOf(), 'AAPL', '1h', { time: H, close: 101 }, sizing(), ctx)
+  assert.deepEqual(t.ctx, ctx)
+  const res = fillTrade(t, 100, H, money()(), NOW)
+  assert.deepEqual(res.trade.fill?.ctx, ctx)
+  assert.deepEqual((res.lines[0] as { open: OpenRec }).open.ctx, ctx)
+  assert.equal(fillTrade(order(), 100, H, money()(), NOW).trade.fill?.ctx, undefined)
+})
+
+test('reconcile recaptures ctx when the entry moves', () => {
+  const w = placeOrder(boxOf({ id: 'w' }), 'AAPL', '1h', { time: H, close: 101 }, sizing(), { round: 1 })
+  const fresh = { round: 1, trend: 'down' as const }
+  const moved = reconcile(tab([w], [boxOf({ id: 'w', entry: 98, target: 108, stop: 93 })], { time: 3 * H, close: 104 }), money(), NOW, () => fresh)
+  assert.deepEqual(moved.trades[0].ctx, fresh)
+})
+
+test('reconcile keeps ctx when only target moves', () => {
+  const old = { round: 1, fc: 'up' as const }
+  const w = placeOrder(boxOf({ id: 'w' }), 'AAPL', '1h', { time: H, close: 101 }, sizing(), old)
+  const res = reconcile(tab([w], [boxOf({ id: 'w', target: 120 })], { time: 3 * H, close: 104 }), money(), NOW, () => ({ round: 1, trend: 'down' }))
+  assert.deepEqual(res.trades[0].ctx, old)
+  assert.equal(res.trades[0].target, 120)
+})
+
+/** Sold completely by hand at 105 in the bar at 2H: closed and watching, checked up to 2H. */
+const watching = (o: Opts = {}): PracticeTrade => exitTrade(opened(o), 100, 105, 2 * H, 'manual', NOW).trade
+const afterOf = (lines: PracticeLine[]) => lines.flatMap((l) => ('after' in l ? [l.after] : []))
+const revealed = (t: PracticeTrade, b: Candle) => reveal(tab([t], [], { time: 2 * H, close: 104 }), b, '1h', () => money()(), NOW)!
+
+test('manual full exit starts watching, a partial one does not', () => {
+  assert.equal(watching().watch, true)
+  assert.equal(exitTrade(opened(), 5, 105, 2 * H, 'manual', NOW).trade.watch, undefined)
+  assert.equal(exitTrade(opened(), 100, 105, 2 * H, 'target', NOW).trade.watch, undefined)
+})
+
+test('watch books after target', () => {
+  const r = revealed(watching(), bar(2 * H, 104, 112, 103, 111))
+  assert.deepEqual(afterOf(r.lines), [{ id: 'b', would: 'target', time: 2 * H, price: 110 }])
+  assert.equal(r.tab.trades[0].watch, undefined)
+  assert.equal(r.tab.trades[0].state, 'closed')
+})
+
+test('watch books after stop (stop wins in the same bar)', () => {
+  const r = revealed(watching(), bar(2 * H, 104, 112, 94, 100))
+  assert.deepEqual(afterOf(r.lines), [{ id: 'b', would: 'stop', time: 2 * H, price: 95 }])
+})
+
+test('watch books edge at the box end', () => {
+  const t = watching({ until: 4 * H })
+  const a = revealed(t, bar(2 * H, 104, 106, 103, 105))
+  assert.deepEqual(afterOf(a.lines), [])
+  assert.equal(a.tab.trades[0].checkedUntil, 3 * H)
+  const b = reveal({ ...a.tab, front: { time: 3 * H, close: 105 } }, bar(3 * H, 105, 107, 104, 106), '1h', () => money()(), NOW)!
+  assert.deepEqual(afterOf(b.lines), [{ id: 'b', would: 'edge', time: 3 * H, price: 106 }])
+  // A bar wholly after the end: the edge is at until, at the last close.
+  const c = watchAfter(watching({ until: 3 * H }), bar(5 * H, 1, 200, 1, 50), '1h', undefined, NOW)
+  assert.deepEqual(afterOf(c.lines), [{ id: 'b', would: 'edge', time: 3 * H, price: 101 }])
+  assert.equal(c.trade.watch, undefined)
+})
+
+test('watch books nothing before the front reaches it, and once only', () => {
+  const t = watching()
+  assert.deepEqual(watchAfter(t, bar(H, 104, 112, 94, 100), '1h', undefined, NOW), { trade: t, lines: [] })
+  const hit = bar(2 * H, 104, 112, 103, 111)
+  const once = revealed(t, hit)
+  assert.equal(afterOf(once.lines).length, 1)
+  assert.deepEqual(afterOf(reveal(once.tab, hit, '1h', () => money()(), NOW)?.lines ?? []), [])
+  // Booked, watch gone: a later bar that would hit again books nothing.
+  assert.deepEqual(watchAfter(once.tab.trades[0], bar(3 * H, 104, 112, 94, 100), '1h', undefined, NOW).lines, [])
+})
+
+test('a bar straddling the watch point ends the watch without a line', () => {
+  const t = watching()
+  const r = watchAfter(t, bar(H, 104, 112, 94, 100), '2h', undefined, NOW)
+  assert.deepEqual(r.lines, [])
+  assert.equal(r.trade.watch, undefined)
+  assert.equal(r.trade.state, 'closed')
+})
+
+test('closeOutLines books nothing for a watching trade', () => {
+  assert.deepEqual(closeOutLines(tab([watching()], []), NOW), [])
+})
+
+test('reveal stamps seen (the new front) on every line it books; atFront stamps the record time', () => {
+  const k = order({ id: 'k' })
+  const a = reveal(tab([k], [boxOf({ id: 'k' })], { time: H, close: 101 }), bar(H, 101, 102, 99, 101), '1h', () => money()(), NOW)!
+  assert.deepEqual(a.lines.map((l) => l.seen), [2 * H])
+  const b = revealed(watching(), bar(2 * H, 104, 112, 103, 111))
+  assert.deepEqual(b.lines.map((l) => l.seen), [3 * H])
+  const fill = a.tab.trades[0].fill!
+  assert.equal(atFront({ v: 1, at: 1, open: { ...fill, time: 5 * H } }).seen, 5 * H)
+  assert.equal(atFront(closeOutLines(tab([opened()], []), NOW)[0]).seen, 2 * H)
+  assert.deepEqual(atFront(RESET), RESET)
+})
+
+test('two candle sizes: a result booked on a 1h bar stays hidden in a 15m replay until that bar has ended', () => {
+  const k = order({ id: 'k' })
+  const a = reveal(tab([k], [boxOf({ id: 'k' })], { time: H, close: 101 }), bar(H, 101, 102, 99, 101), '1h', () => money()(), NOW)!
+  const b = reveal(a.tab, bar(2 * H, 104, 111, 103, 110.5), '1h', () => money()(), NOW)!
+  const exit = b.lines.flatMap((l) => ('exit' in l ? [l.exit] : []))[0]
+  assert.equal(exit.reason, 'target')
+  assert.equal(exit.time, 2 * H) // the bar start
+  const trades = journalTrades([...a.lines, ...b.lines], new Set())
+  // Another round on 15m bars: at 2:15 the 1h bar that reached the target has not ended yet.
+  assert.equal(hideFuture(trades, { AAPL: 2 * H + 900 }, new Set([2])).hidden, 1)
+  assert.equal(hideFuture(trades, { AAPL: 3 * H }, new Set([2])).hidden, 0)
 })

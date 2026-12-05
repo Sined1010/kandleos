@@ -83,7 +83,7 @@ test('replayBundleMs: 0.5 s up to 4,000 bars, 1 s above', () => {
 
 const d = (id: string) => ({ id, type: 'hline', price: 1 }) as Drawing
 const live = { activeTab: 't1', symbol: 'BTCUSDT', drawings: { 't1:BTCUSDT': [d('real')] }, replay: {} as Record<string, ReplayTab> }
-const on = { ...live, replay: { t1: { symbol: 'BTCUSDT', time: 900, currency: 'USDT', drawings: [d('practice')], front: { time: 900, close: 1 }, trades: [] } } }
+const on = { ...live, replay: { t1: { symbol: 'BTCUSDT', time: 900, currency: 'USDT', drawings: [d('practice')], front: { time: 900, close: 1 }, trades: [], round: 1 } } }
 
 test('replayOf: only while the tab still shows the replayed symbol', () => {
   assert.equal(replayOf(live), undefined)

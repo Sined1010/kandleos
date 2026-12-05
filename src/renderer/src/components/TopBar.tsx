@@ -22,6 +22,14 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
   const [alarmsOpen, setAlarmsOpen] = useState(false)
   const replayOn = useStore((s) => !!replayOf(s))
   const replayPick = useStore((s) => s.replayPick)
+  const [replayMenu, setReplayMenu] = useState(false)
+  const startOrEnd = () => (replayOn ? useStore.getState().endReplay() : useStore.getState().setReplayPick(!replayPick))
+  useEffect(() => {
+    if (!replayMenu) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setReplayMenu(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [replayMenu])
 
   return (
     // Narrow window or page zoom: below 1280 px the buttons show only their icon, below 1024 px the search shrinks and the
@@ -69,15 +77,56 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
         <Bell size={15} /> <span className="max-xl:hidden">{t('Alarme')}</span>
       </button>
       {alarmsOpen && <AlarmsModal symbol={symbol} onClose={() => setAlarmsOpen(false)} />}
-      <button
-        onClick={() => (replayOn ? useStore.getState().endReplay() : useStore.getState().setReplayPick(!replayPick))}
-        aria-pressed={replayOn || replayPick}
-        aria-label={t('Replay')}
-        title={t('Replay: an einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen')}
-        className={`flex items-center gap-1.5 rounded px-2 py-1 ${replayOn || replayPick ? 'bg-brand text-white shadow-glow' : 'text-muted hover:bg-line hover:text-white'}`}
-      >
-        <Rewind size={15} /> <span className="max-xl:hidden">{t('Replay')}</span>
-      </button>
+      <div className="relative flex items-center">
+        <button
+          onClick={startOrEnd}
+          aria-pressed={replayOn || replayPick}
+          aria-label={t('Replay')}
+          title={t('Replay: an einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen')}
+          className={`flex items-center gap-1.5 rounded-l px-2 py-1 ${replayOn || replayPick ? 'bg-brand text-white shadow-glow' : 'text-muted hover:bg-line hover:text-white'}`}
+        >
+          <Rewind size={15} /> <span className="max-xl:hidden">{t('Replay')}</span>
+        </button>
+        <button
+          onClick={() => setReplayMenu((o) => !o)}
+          aria-expanded={replayMenu}
+          aria-haspopup="menu"
+          aria-label={t('Replay-Menü')}
+          title={t('Replay-Menü')}
+          className="rounded-r px-0.5 py-1 text-muted hover:bg-line hover:text-white"
+        >
+          <ChevronDown size={14} />
+        </button>
+        {replayMenu && (
+          <>
+            {/* Above the chart's forecast button (z-30), as in SavedCharts. */}
+            <div className="fixed inset-0 z-40" onClick={() => setReplayMenu(false)} />
+            {/* role="menu" makes ChartArea leave Esc alone, so Esc here only closes the menu. */}
+            <div role="menu" className="absolute left-0 top-full z-50 mt-1 w-44 rounded-lg border border-line bg-panel/95 py-1 shadow-2xl shadow-black/50 backdrop-blur">
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setReplayMenu(false)
+                  startOrEnd()
+                }}
+                className="flex w-full items-center px-3 py-1 text-left text-sm text-white hover:bg-bg"
+              >
+                {replayOn ? t('Replay beenden') : t('Replay starten')}
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setReplayMenu(false)
+                  useStore.getState().setJournalOpen(true)
+                }}
+                className="flex w-full items-center px-3 py-1 text-left text-sm text-white hover:bg-bg"
+              >
+                {t('Journal')}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
       <SavedCharts />
 
       <UpdateBadge />

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { exitMoney, ledger, parsePracticeLine, type ExitRec, type OpenRec, type PracticeLine } from './practice.ts'
+import { PATTERN_LEN, type PatternId } from './patterns.ts'
 
 const open = (o: Partial<OpenRec> = {}): OpenRec => ({
   id: 'A', symbol: 'AAPL', tf: '1h', type: 'long', time: 1000, price: 100, qty: 2, stop: 95, target: 110,
@@ -80,4 +81,51 @@ test('ledger ignores exits of unknown trades and sorts newest booking first', ()
 
 test('ledger without any reset: currency null, start 0, balance 0', () => {
   assert.deepEqual(ledger([]), { currency: null, start: 0, balance: 0, trades: [] })
+})
+
+const viaJson = (l: unknown) => parsePracticeLine(JSON.parse(JSON.stringify(l)))
+const withCtx = (ctx: unknown) => ({ v: 1, at: 1, open: { ...open(), ctx } })
+const pid = Object.keys(PATTERN_LEN)[0] as PatternId
+
+test('parsePracticeLine keeps a valid ctx', () => {
+  const ctx = { round: 1, patterns: [pid], fc: 'up', trend: 'down' }
+  assert.deepEqual((viaJson(withCtx(ctx)) as { open: OpenRec }).open.ctx, ctx)
+})
+
+test('parsePracticeLine drops unknown pattern ids and keeps the line', () => {
+  const l = viaJson(withCtx({ round: 1, patterns: [pid, 'nope'] })) as { open: OpenRec }
+  assert.deepEqual(l.open.ctx?.patterns, [pid])
+})
+
+test('parsePracticeLine keeps the open line without a broken ctx', () => {
+  for (const ctx of [{ round: 'x' }, 5]) {
+    const l = viaJson(withCtx(ctx)) as { open: OpenRec } | null
+    assert.ok(l)
+    assert.equal(l.open.ctx, undefined)
+  }
+})
+
+test('parsePracticeLine reads an after line', () => {
+  const after = { id: 'a', would: 'target', time: 100, price: 105 }
+  const l = { v: 1, at: 1, after }
+  assert.deepEqual(viaJson(l), l)
+  assert.equal(viaJson({ ...l, after: { id: 'a', would: 'target', time: 100 } }), null)
+  assert.equal(viaJson({ ...l, after: { ...after, would: 'x' } }), null)
+  assert.equal(viaJson({ ...l, exit: exit() }), null)
+})
+
+test('ledger ignores after lines', () => {
+  const base = [reset(1, 10000), op(2), ex(3)]
+  const after: PracticeLine = { v: 1, at: 4, after: { id: 'A', would: 'stop', time: 5, price: 95 } }
+  assert.deepEqual(ledger([...base, after]), ledger(base))
+})
+
+test('parsePracticeLine keeps a valid seen and drops a broken one, never the line', () => {
+  for (const l of [{ ...op(1), seen: 7200 }, { ...ex(2), seen: 0 }, { v: 1, at: 3, seen: 5, after: { id: 'A', would: 'edge', time: 4, price: 1 } }])
+    assert.deepEqual(viaJson(l), l)
+  for (const seen of [-1, '5', null, Infinity]) {
+    const l = parsePracticeLine({ ...op(1), seen })
+    assert.deepEqual(l, op(1))
+    assert.equal(l && 'seen' in l, false)
+  }
 })
