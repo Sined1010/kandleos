@@ -25,6 +25,7 @@ import { MAX_TABS, replayOf, useQuotes, useStore, type Folder } from '../store/u
 import AlarmsModal from './AlarmsModal'
 import { useUnseen } from './EventsButton'
 import EventsPanel from './EventsPanel'
+import PracticePanel from './PracticePanel'
 import { openEvents } from '../services/events'
 import { useEventsUi } from '../store/eventsUi'
 import { InfoPanel } from './CompanyInfo'
@@ -117,7 +118,11 @@ export default function Watchlist() {
   const folders = useStore((s) => s.folders)
   const addFolder = useStore((s) => s.addFolder)
   const view = useStore((s) => s.watchlistView)
-  const side = useEventsUi((s) => s.side)
+  // In replay the Practice tab takes the Events tab's place (Events are not available there); outside it the watchlist.
+  const picked = useEventsUi((s) => s.side)
+  const inReplay = useStore((s) => !!replayOf(s))
+  const side = inReplay ? (picked === 'events' ? 'watchlist' : picked) : picked === 'practice' ? 'watchlist' : picked
+  const sideTabs: [typeof picked, string][] = [['watchlist', 'Watchlist'], inReplay ? ['practice', t('Übung')] : ['events', t('Events')]]
   const unseenCount = useUnseen(useStore((s) => s.symbol)).length
   const setView = useStore((s) => s.setWatchlistView)
   const sort = useStore((s) => s.watchlistSort)
@@ -154,7 +159,7 @@ export default function Watchlist() {
   }, [])
   useEffect(() => {
     // The Events tab hides the folders: Backspace must not close one unseen.
-    if (!open || side === 'events') return
+    if (!open || side !== 'watchlist') return
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
       // Backspace while typing edits the text, it does not navigate.
@@ -200,15 +205,10 @@ export default function Watchlist() {
     <aside ref={asideRef} className="flex w-64 shrink-0 flex-col border-l border-line bg-panel">
       <div className="flex flex-wrap items-center justify-between gap-y-1 border-b border-line px-2 py-2">
         <span className="flex items-center gap-0.5">
-          {(
-            [
-              ['watchlist', 'Watchlist'],
-              ['events', t('Events')]
-            ] as const
-          ).map(([tab, label]) => (
+          {sideTabs.map(([tab, label]) => (
             <button
               key={tab}
-              onClick={() => (tab === 'events' ? openEvents() : useEventsUi.setState({ side: 'watchlist' }))}
+              onClick={() => (tab === 'events' ? openEvents() : useEventsUi.setState({ side: tab }))}
               aria-pressed={side === tab}
               className={`flex items-center gap-1 rounded px-1 py-0.5 text-xs font-semibold uppercase ${side === tab ? 'bg-line text-white' : 'text-muted hover:text-white'}`}
             >
@@ -219,7 +219,7 @@ export default function Watchlist() {
             </button>
           ))}
         </span>
-        <span className={`ml-auto flex items-center gap-0.5 ${side === 'events' ? 'hidden' : ''}`}>
+        <span className={`ml-auto flex items-center gap-0.5 ${side !== 'watchlist' ? 'hidden' : ''}`}>
           <span className="mr-0.5 flex overflow-hidden rounded border border-line">
             {(
               [
@@ -283,7 +283,8 @@ export default function Watchlist() {
           <EventsPanel />
         </div>
       )}
-      <div className={`flex-1 overflow-y-auto pb-6 ${side === 'events' ? 'hidden' : ''}`}>
+      {side === 'practice' && <PracticePanel />}
+      <div className={`flex-1 overflow-y-auto pb-6 ${side !== 'watchlist' ? 'hidden' : ''}`}>
         {(view === 'list' || !open) && <PinnedSection tiles={view !== 'list'} onMenu={setMenu} />}
         {(view === 'list' ? folders : open ? [open] : []).map((f) => (
           <FolderSection

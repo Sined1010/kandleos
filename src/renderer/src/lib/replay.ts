@@ -4,6 +4,7 @@ import { clusterOf, type ChartEvent } from '../../../shared/events.ts'
 import { TF_MONTHS, TF_SECONDS, type Candle, type CandleProvider, type Timeframe } from '../../../shared/types.ts'
 import type { Drawing } from '../store/useStore.ts'
 import { drawingsKey } from './charts.ts'
+import type { Front, PracticeTrade } from './practice.ts'
 
 /** End of a bar: one size later; month-based bars end where the next period starts (`zone`: exchange zone). */
 export function barEnd(time: number, tf: Timeframe, zone?: string): number {
@@ -49,7 +50,10 @@ export function appendNewer(last: number, section: Candle[], limit: number, tf: 
   return finished(section, limit, tf, zone).filter((c) => c.time > last)
 }
 
-/** One tab's replay (memory only). `provider`, `currency`, `timeZone`: taken over from the live load. */
+/**
+ * One tab's replay (memory only). `provider`, `currency`, `timeZone`: taken over from the live load. `front`: the latest
+ * revealed bar, where practice trades run (lib/practice.ts); `back`: stepped back from it with ←.
+ */
 export interface ReplayTab {
   symbol: string
   time: number
@@ -57,6 +61,9 @@ export interface ReplayTab {
   currency: string
   timeZone?: string
   drawings: Drawing[]
+  front: Front
+  trades: PracticeTrade[]
+  back?: true
 }
 type Shown = { replay: Record<string, ReplayTab>; drawings: Record<string, Drawing[]>; activeTab: string; symbol: string }
 

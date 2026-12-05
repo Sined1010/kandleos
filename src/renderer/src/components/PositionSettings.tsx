@@ -13,7 +13,7 @@ const show = (n: number | null) => (n == null ? '' : new Intl.NumberFormat(local
  * Text field that writes to the store only while the text is a valid number; otherwise it keeps the text and the old value.
  * `info`: an (i) beside the label; its text shows on hover (PC) and opens below on a click (also on the phone).
  */
-function NumberField({ id, label, field, ok, empty, grouped, info }: { id: string; label: string; field: 'posAccount' | 'posRiskPct' | 'posFee'; ok: (n: number) => boolean; empty?: number | null; grouped?: boolean; info?: string }) {
+function NumberField({ id, label, field, ok, empty, grouped, info }: { id: string; label: string; field: 'posAccount' | 'posRiskPct' | 'posFee' | 'posSpread'; ok: (n: number) => boolean; empty?: number | null; grouped?: boolean; info?: string }) {
   const [showInfo, setShowInfo] = useState(false)
   const [text, setText] = useState(() => show(useStore.getState()[field]))
   const blank = text.trim() === ''
@@ -90,6 +90,8 @@ export default function PositionSettings() {
       </div>
       <NumberField id="pos-risk" label={t('Risiko je Trade in %')} field="posRiskPct" ok={(n) => n > 0 && n <= 100} />
       <NumberField id="pos-fee" label={t('Gebühr je Order')} field="posFee" ok={(n) => n >= 0} empty={0} />
+      {/* Only practice trades use it, and replay is PC only. */}
+      {!IS_MOBILE && <NumberField id="pos-spread" label={t('Spread (%)')} field="posSpread" ok={(n) => n >= 0 && n <= 10} empty={0} />}
       <label className="mb-2 flex cursor-pointer items-start gap-2 text-xs text-muted">
         <input
           type="checkbox"

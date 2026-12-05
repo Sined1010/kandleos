@@ -2,8 +2,8 @@ import { create } from 'zustand'
 
 /** How the Events list and the chart talk to each other (not persisted). */
 export const useEventsUi = create<{
-  /** Which tab the right bar shows (PC). */
-  side: 'watchlist' | 'events'
+  /** Which tab the right bar shows (PC); 'practice' only in replay (Watchlist), else the watchlist. */
+  side: 'watchlist' | 'events' | 'practice'
   /** Entry chosen in the list or through its marker; the list scrolls to it. */
   selected: string | null
   /** List entry under the mouse. */

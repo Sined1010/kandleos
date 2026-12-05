@@ -23,8 +23,15 @@ import {
 } from '../lib/geometry'
 import { anchoredVwap, anchorIndex } from '../lib/indicators'
 import { BOX_BARS, boxNumbers, boxState, dragBox, endAgain, newBox, positionSize, type BoxDrawing } from '../lib/positionBox'
-import { positionSetup } from '../lib/fx'
+import { accountCurrency, positionSetup } from '../lib/fx'
+import {
+  boxLook, boxReach, endNotBefore, fixedBox, fixedGrip, lockedBack, orderBlock, practiceBox, practiceOf, snapEntry, steppedBack, tradeView, unitsOf,
+  type PracticeTrade
+} from '../lib/practice'
+import { ledger } from '../../../shared/practice'
 import { useFxFetch } from '../services/fxRate'
+import { usePractice } from '../services/practice'
+import PracticeCard, { STATE_LABEL } from './PracticeCard'
 import { metaFor, useChartMeta } from '../store/chartMeta'
 import { useShallow } from 'zustand/react/shallow'
 import PositionCard from './PositionCard'
@@ -39,7 +46,7 @@ import { Crosshair, Trash2 } from 'lucide-react'
 import { drawingsKey, replayOf, shownDrawings, useQuotes, useStore, type Drawing, type Point, type Tool } from '../store/useStore'
 import { alarmClock, isArmed } from '../../../shared/alarms'
 import { hideNotice } from '../../../mobile/Notice'
-import { deleteWithNote, stepBack } from './DrawingToolbar'
+import { deleteWithNote, refusedBack, stepBack } from './DrawingToolbar'
 
 const FIB_COLORS = ['#787b86', '#f23645', '#ff9800', '#4caf50', '#089981', '#00bcd4', '#787b86']
 const COLOR = THEME.drawing
@@ -101,6 +108,8 @@ interface DragState {
   from: { logical: number; price: number }
   orig: Drawing
   current: Drawing
+  /** The practice trade's state at the start: a change of it (filled mid-drag) drops the drag. */
+  trade?: PracticeTrade['state']
 }
 
 const pointsOf = (d: Drawing): Point[] => ('points' in d ? d.points : 'p1' in d ? [d.p1, d.p2] : [])
@@ -139,6 +148,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
   const addDrawing = useStore((s) => s.addDrawing)
   const removeDrawing = useStore((s) => s.removeDrawing)
   const updateDrawing = useStore((s) => s.updateDrawing)
+  const closePracticeTrade = useStore((s) => s.closePracticeTrade)
   const listKey = useStore(drawingsKey)
   const allAlarms = useStore((s) => s.alarms)
   const toggleLineAlarm = useStore((s) => s.toggleLineAlarm)
@@ -154,7 +164,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
   // Position size: what the boxes need to size a position (and the rate fetch, only while a box exists).
   const language = useStore((s) => s.language)
   const posPrefs = useStore(
-    useShallow((s) => ({ posAccount: s.posAccount, posCurrency: s.posCurrency, posRiskPct: s.posRiskPct, posFee: s.posFee, posFractional: s.posFractional, fxRates: s.fxRates, fxManual: s.fxManual }))
+    useShallow((s) => ({ posAccount: s.posAccount, posCurrency: s.posCurrency, posRiskPct: s.posRiskPct, posFee: s.posFee, posSpread: s.posSpread, posFractional: s.posFractional, fxRates: s.fxRates, fxManual: s.fxManual }))
   )
   const { currency } = metaFor(useChartMeta(), symbol)
   const setup = positionSetup(symbol, currency, language, posPrefs)
@@ -165,6 +175,14 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     return positionSize({ entry, target, stop, account: setup.account, riskPct: setup.riskPct, fee: setup.fee, rate: setup.rate, step: setup.step })
   }
   const alarmsOf = (id: string) => allAlarms.filter((a) => a.line?.key === listKey && a.line.drawing === id)
+  // Paper trading: this tab's replay (front, trades) and the bookings; a box with neither trade nor booking stays a drawing.
+  const replayTab = useStore(replayOf)
+  const practiceLines = usePractice((s) => s.lines)
+  const practiceLoaded = usePractice((s) => s.loaded)
+  const book = useMemo(() => ledger(practiceLines), [practiceLines])
+  const practiceOfBox = (id: string) => (replayTab ? practiceOf(id, replayTab, book.trades) : null)
+  const accCurrency = accountCurrency(posPrefs.posCurrency, language)
+  const blockOf = (r: NonNullable<typeof replayTab>) => orderBlock(r, practiceLoaded, setup, book.currency, accCurrency)
   // End handle being dragged (shown before it is stored), and why the last alarm switch did nothing.
   const [untilDrag, setUntilDrag] = useState<{ id: string; time: number } | null>(null)
   const [alarmHint, setAlarmHint] = useState('')
@@ -259,7 +277,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
         return
       }
       if (e.key === 'Escape') cancel()
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) deleteWithNote(() => removeDrawing(selectedId), 1)
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId && !refusedBack([selectedId])) deleteWithNote(() => removeDrawing(selectedId), 1)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -328,9 +346,12 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     e.stopPropagation()
     e.preventDefault()
     select(d.id)
+    // A filled practice box keeps its entry and place (an open one lets target, stop and end move): it is only selected.
+    if (fixedGrip(practiceOfBox(d.id), handle)) return
     const from = logicalAt(e)
     if (!from) return
-    dragRef.current = { pointerId: e.pointerId, start: { x: e.clientX, y: e.clientY }, moved: false, handle, from, orig: d, current: d }
+    const trade = replayTab?.trades.find((x) => x.id === d.id)?.state
+    dragRef.current = { pointerId: e.pointerId, start: { x: e.clientX, y: e.clientY }, moved: false, handle, from, orig: d, current: d, trade }
     setDrag(dragRef.current)
   }
 
@@ -407,10 +428,19 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
       // Phone: a finger wobbles on a tap; only a move past that (as lightweight-charts counts a tap) drags.
       // PC: a mouse jitter while clicking is no drag either (a moved box would restart its alarms).
       if (!d.moved && Math.abs(e.clientX - d.start.x) + Math.abs(e.clientY - d.start.y) < (IS_MOBILE ? TAP_SLOP : CLICK_SLOP)) return
+      // Stepped back, a box with a practice trade does not move (checked here, not on press: a click only selects).
+      if (!d.moved && refusedBack([d.orig.id])) {
+        dragRef.current = null
+        setDrag(null)
+        return
+      }
       const dPrice = at.price - d.from.price
       // Shift in bar space, not seconds, so a shape keeps its form across weekend/overnight gaps.
       const shiftTime = (t: number) => logicalToTime(axis, logicalOf(t) + at.logical - d.from.logical, step)
       const o = d.orig
+      // A practice box's end never lies before the front, dragged at its edge or moved whole (read fresh: this handler outlives renders).
+      const r = replayOf(useStore.getState())
+      const minEnd = r?.trades.some((x) => x.id === o.id) ? r.front.time : -Infinity
       const cursor = { time: logicalToTime(axis, at.logical, step), price: at.price }
       const current: Drawing =
         o.type === 'hline'
@@ -419,13 +449,18 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
             ? { ...o, time: shiftTime(o.time) }
             : o.type === 'long' || o.type === 'short'
               ? // The entry grip puts the entry where the (snapped) pointer is; the body moves by the pointer's way.
-                dragBox(
-                  o,
-                  d.handle === 'move' ? 0 : (d.handle as 0 | 1 | 2 | 3),
-                  cursor,
-                  // The grip shifts by bars from the entry to the (snapped) pointer, so the box stays on whole bars.
-                  d.handle === 0 ? (t: number) => logicalToTime(axis, logicalOf(t) + logicalOf(cursor.time) - logicalOf(o.points[0].time), step) : shiftTime,
-                  d.handle === 0 ? cursor.price - o.points[0].price : dPrice
+                endNotBefore(
+                  dragBox(
+                    o,
+                    d.handle === 'move' ? 0 : (d.handle as 0 | 1 | 2 | 3),
+                    cursor,
+                    // The grip shifts by bars from the entry to the (snapped) pointer, so the box stays on whole bars.
+                    d.handle === 0 ? (t: number) => logicalToTime(axis, logicalOf(t) + logicalOf(cursor.time) - logicalOf(o.points[0].time), step) : shiftTime,
+                    d.handle === 0 ? cursor.price - o.points[0].price : dPrice,
+                    // An open practice trade's stop may cross the entry (securing a gain); real boxes keep their sides.
+                    d.trade === 'open'
+                  ),
+                  minEnd
                 )
             : o.type === 'avwap'
               ? // The anchor only moves along the time axis; its price is never used.
@@ -439,8 +474,14 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     const onUp = (e: PointerEvent) => {
       const d = dragRef.current
       if (d && e.pointerId !== d.pointerId) return
+      // Read fresh: the trade may have filled mid-drag (playing), or ← stepped back.
+      const rep = replayOf(useStore.getState())
+      const live = rep?.trades.find((x) => x.id === d?.orig.id)
+      const stale = !!d && !!rep && (live?.state !== d.trade || lockedBack(rep, [d.orig.id]))
       if (d && d.current !== d.orig) {
-        updateDrawing(d.current)
+        // A moved waiting order counts as newly drawn: next to the close it fills there, its entry with it.
+        const box = d.current.type === 'long' || d.current.type === 'short' ? d.current : null
+        if (!stale) updateDrawing(rep && box && live?.state === 'waiting' ? snapEntry(box, rep.front) : d.current)
         // Moving a line sets its alarms again at a new value: show it.
         showPillRef.current(pillsOf(d.orig.id))
       } else if (d && IS_MOBILE && svgRef.current) {
@@ -490,7 +531,16 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
       // One click: a box with ATR distances, BOX_BARS wide. No alarms yet: many boxes are only a "what if"; target or
       // stop in the bar below arms the pair with one click.
       const id = crypto.randomUUID()
-      addDrawing(newBox(tool, id, p, data, logicalToTime(axis, logicalOf(p.time) + BOX_BARS, step)))
+      const box = newBox(tool, id, p, data, logicalToTime(axis, logicalOf(p.time) + BOX_BARS, step))
+      // In replay every box is a practice order, unless orderBlock says why not (then the card shows it). Read fresh:
+      // `data` lags behind the front during play.
+      const r = replayOf(useStore.getState())
+      if (r && !blockOf(r) && setup.kind === 'ready') {
+        // Built complete before it is added: the store places the order from the drawing as it is.
+        addDrawing(practiceBox(box, r.front))
+        const { rate, factor, step: unit, riskPct, fee, spread, acc } = setup
+        useStore.getState().placePracticeOrder(id, { rate, factor, step: unit, riskPct, fee, spread, currency: acc })
+      } else addDrawing(box)
       setTool('cursor')
       select(id)
       return
@@ -573,8 +623,13 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     const [xl, , , xr] = xs
     const [ye, yt, yst] = ys
     const mine = alarmsOf(d.id)
-    // Not alarmClock(replayTime): it never goes more than 2 h behind now.
-    const state = boxState(mine, d, replayTime ?? alarmClock(quote?.time))
+    // A practice box shows its trade: waiting/open as watching, closed at target or stop with that side, else grey.
+    const pr = practiceOfBox(d.id)
+    const view = pr && replayTab ? tradeView(pr.booked, pr.live, replayTab.front) : null
+    const state = view
+      ? boxLook(view.state, pr?.live?.outcome ?? pr?.booked?.exits.at(-1)?.reason)
+      : // Not alarmClock(replayTime): it never goes more than 2 h behind now.
+        boxState(mine, d, replayTime ?? alarmClock(quote?.time))
     const n = boxNumbers(d)
     const grey = state === 'expired'
     const upColor = grey ? BOX_GREY : THEME.up
@@ -586,7 +641,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     const sign = (v: number) => (v >= 0 ? '+' : '−')
     const pct = (v: number) => `${sign(v)}${Math.abs(v).toFixed(2)} %`
     const amt = (v: number) => `${sign(v)}${fmt(Math.abs(v))}`
-    const ratio = `${n.ratio.toFixed(1)} : 1`
+    const ratio = `${Number.isFinite(n.ratio) ? n.ratio.toFixed(1) : '∞'} : 1`
     const full = !preview && (selected || (!IS_MOBILE && hoverBox === d.id))
     // Inside the zone, next to its line: below the line for the upper zone, above it for the lower one.
     const inside = (y: number) => (y < ye ? y + 14 : y - 6)
@@ -599,17 +654,23 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
       !outside ? { x: left + 6, textAnchor: 'start' as const } : left - 6 - labelWidth(label) < 4 ? { x: 4, textAnchor: 'start' as const } : { x: left - 6, textAnchor: 'end' as const }
     const targetLabel = `${t('Ziel')} ${fmt(d.points[1].price)} · ${pct(n.targetPct)} · ${amt(n.targetAbs)}`
     const stopLabel = `${t('Stop')} ${fmt(d.points[2].price)} · ${pct(n.stopPct)} · ${amt(n.stopAbs)}`
-    const size = sizeOf(d)
-    const qty = size && size.qty > 0 ? size.qty.toLocaleString(locale(), { maximumFractionDigits: 6 }) : null
+    // A practice box: the frozen units of its fill (the open rest); before the fill none, the calculator's would mislead.
+    const units = pr ? unitsOf(pr) : sizeOf(d)?.qty
+    const qty = units && units > 0 ? units.toLocaleString(locale(), { maximumFractionDigits: 6 }) : null
     const sideLabel = `${d.type === 'long' ? 'Long' : 'Short'} ${ratio}${qty ? ` · ${t('{n} Stück', { n: qty })}` : ''}`
     const halo = { paintOrder: 'stroke' as const, stroke: THEME.bg, strokeWidth: 3, strokeLinejoin: 'round' as const }
     const reached = mine.find((a) => a.triggeredAt !== undefined && (a.line?.part === 'target' || a.line?.part === 'stop'))
     const checkX = reached ? toX(reached.triggeredAt!) : null
     const checkY = reached ? (reached.line!.part === 'target' ? yt : yst) : null
+    // A stop moved past the entry: the box spans entry, target and stop; the original stop stays as a dashed line.
+    const top = Math.min(yt, yst, ye)
+    const fill = pr?.live?.fill ?? pr?.booked?.open
+    const origY = fill && fill.stop !== d.points[2].price ? toY(fill.stop) : null
     return (
       <g key={d.id}>
         <rect {...zone(yt)} fill={upColor} fillOpacity={opacity('target')} />
-        <rect {...zone(yst)} fill={downColor} fillOpacity={opacity('stop')} />
+        {/* No loss zone for a stop on the profit side. */}
+        {n.stopAbs < 0 && <rect {...zone(yst)} fill={downColor} fillOpacity={opacity('stop')} />}
         <line x1={left} x2={left + w} y1={yt} y2={yt} stroke={upColor} strokeWidth={selected ? 2 : 1} />
         <line x1={left} x2={left + w} y1={yst} y2={yst} stroke={downColor} strokeWidth={selected ? 2 : 1} />
         <line x1={left} x2={left + w} y1={ye} y2={ye} stroke={grey ? BOX_GREY : BOX_ENTRY} strokeWidth={1} />
@@ -617,12 +678,12 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
         {!preview && !IS_MOBILE && selected && (
           <rect
             x={left}
-            y={Math.min(yt, yst)}
+            y={top}
             width={w}
-            height={Math.abs(yst - yt)}
+            height={Math.max(yt, yst, ye) - top}
             fill="transparent"
             data-pick={d.id}
-            style={{ pointerEvents: 'all', cursor: 'move' }}
+            style={{ pointerEvents: 'all', cursor: fixedBox(pr) ? 'default' : 'move' }}
             onPointerDown={(e) => startDrag(e, d, 'move')}
             onPointerEnter={() => setHoverBox(d.id)}
             onPointerLeave={() => setHoverBox((h) => (h === d.id ? null : h))}
@@ -630,9 +691,9 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
         )}
         {/* Not selected (and always on the phone) only the three lines catch the pointer, so the chart pans and shows its crosshair inside. */}
         {hit() &&
-          [yt, ye, yst].map((y) => (
+          [yt, ye, yst].map((y, i) => (
             <line
-              key={y}
+              key={i}
               x1={left}
               x2={left + w}
               y1={y}
@@ -672,6 +733,19 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
             <circle cx={checkX} cy={checkY} r={8} fill={reached!.line!.part === 'target' ? THEME.up : THEME.down} />
             <path d={`M${checkX - 4} ${checkY}l3 3 5-6`} fill="none" stroke={THEME.bg} strokeWidth={2} />
           </g>
+        )}
+        {origY !== null && (
+          <g pointerEvents="none">
+            <line x1={left} x2={left + w} y1={origY} y2={origY} stroke={downColor} strokeWidth={1} strokeDasharray="4 3" />
+            <text x={right + 64 < width ? right + 4 : right - 6} y={origY + 4} textAnchor={right + 64 < width ? 'start' : 'end'} fontSize={10} fill={downColor} {...halo}>
+              {t('urspr. Stop')}
+            </text>
+          </g>
+        )}
+        {view && (
+          <text x={left + 4} y={top - 5} fontSize={11} fontWeight={600} fill={grey ? BOX_GREY : BOX_ENTRY} pointerEvents="none" {...halo}>
+            {t(STATE_LABEL[view.state])}
+          </text>
         )}
         {handles}
       </g>
@@ -803,8 +877,13 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     if (xy.some(([x, y]) => x === null || y === null)) return null
     const xs = xy.map(([x]) => x as number)
     const ys = xy.map(([, y]) => y as number)
+    // A practice box without an end grows with the front while its trade runs, then stops where it ended; only drawn so, never stored.
+    const pr = (d.type === 'long' || d.type === 'short') && d.alarmUntil === undefined && replayTab ? practiceOfBox(d.id) : null
+    if (pr && replayTab) xs[3] = toX(boxReach(pr, replayTab.front, pointsOf(d)[0].time)) ?? xs[3]
+    // A filled practice box has no grips but those it lets move (fixedGrip).
+    const fixedOf = replayTab ? practiceOfBox(d.id) : null
     const handles = (selected || preview) &&
-      xs.map((x, i) => (
+      xs.map((x, i) => fixedGrip(fixedOf, i) ? null : (
         <g key={`h${i}`}>
           <circle
             cx={x}
@@ -1337,7 +1416,8 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
   }
   // "ohne Ende" clicked: an end again (lib/positionBox endAgain), BOX_BARS whole bars ahead at least; the handle fine-tunes it.
   // No bars loaded yet: no time to count from (it would store NaN).
-  const limitAlarms = (d: Drawing) => axis.length > 0 && updateDrawing(endAgain(d, logicalToTime(axis, Math.ceil(logicalOf(now)) + BOX_BARS, step), edgeTime))
+  // `from`: a practice box counts from the front (the replay time trails it after ←).
+  const limitAlarms = (d: Drawing, from = now) => axis.length > 0 && updateDrawing(endAgain(d, logicalToTime(axis, Math.ceil(logicalOf(from)) + BOX_BARS, step), edgeTime))
   const partLabel = (part: string) =>
     part === 'top'
       ? t('oben')
@@ -1458,11 +1538,31 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
         <div
           className={`pointer-events-none absolute ${bottomBar} left-1/2 z-10 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1.5 ${styled.type === 'long' || styled.type === 'short' ? 'w-max' : ''}`}
         >
-          {(styled.type === 'long' || styled.type === 'short') && (
+          {/* A practice box shows its trade instead: the calculator's units and risk no longer change it. */}
+          {(styled.type === 'long' || styled.type === 'short') && !practiceOfBox(styled.id) && (
             <div className="pointer-events-auto max-w-full" onMouseDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
               <PositionCard type={styled.type} setup={setup} size={sizeOf(styled)} loading={data.length === 0} settings={posOpen} onSettings={setPosOpen} />
             </div>
           )}
+          {/* In replay a box's bar (empty there: no colours, no alarms) is its practice card. */}
+          {(styled.type === 'long' || styled.type === 'short') && replayTab ? (
+            <div className="pointer-events-auto max-w-full" onMouseDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+              <PracticeCard
+                type={styled.type}
+                practice={practiceOfBox(styled.id)}
+                front={replayTab.front}
+                currency={book.currency ?? accCurrency}
+                reason={blockOf(replayTab)}
+                back={steppedBack(replayTab)}
+                until={styled.alarmUntil}
+                fmt={fmt}
+                dateLabel={dateLabel}
+                onEnd={() => limitAlarms(styled, Math.max(now, replayTab.front.time))}
+                onNoEnd={() => setAlarmUntil(styled.id, undefined)}
+                onSell={(qty) => closePracticeTrade(styled.id, qty)}
+              />
+            </div>
+          ) : (
           <div
             onMouseDown={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
@@ -1584,6 +1684,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
               </div>
             )}
           </div>
+          )}
         </div>
       )}
       {tool !== 'cursor' && CLICKS[tool] > 1 && (

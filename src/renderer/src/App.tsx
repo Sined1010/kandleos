@@ -16,8 +16,13 @@ import { settleDue } from './services/archive'
 import { useQuoteFeed } from './services/quoteFeed'
 import { answerPhone, startStamping } from './services/sync'
 import { startPcAlarmWatch } from './services/alarmWatch'
-import { replayOf, useStore } from './store/useStore'
+import { replayOf, setPracticeHooks, useStore } from './store/useStore'
 import { setSeenStore } from './services/events'
+import { bookPractice, loadPractice, usePractice } from './services/practice'
+
+// The store books practice trades through the service (no import cycle); the file is read once.
+setPracticeHooks({ book: bookPractice, lines: () => usePractice.getState().lines, loaded: () => usePractice.getState().loaded })
+void loadPractice()
 
 // Before the first chart loads its events: the list notes seen events in the persisted store.
 setSeenStore({ get: (s) => useStore.getState().eventsSeen[s], mark: (s, ids) => {

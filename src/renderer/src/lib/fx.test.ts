@@ -18,6 +18,7 @@ const prefs = (o: Partial<PositionPrefs> = {}): PositionPrefs => ({
   posCurrency: 'USD',
   posRiskPct: 1,
   posFee: 0,
+  posSpread: 0,
   posFractional: false,
   fxRates: {},
   fxManual: {},
@@ -149,10 +150,21 @@ test('toRate: direction', () => {
 })
 
 test('cleanPositionPrefs: broken persisted values fall back to defaults', () => {
-  const d = cleanPositionPrefs({ fxRates: null, fxManual: [], posAccount: -5, posCurrency: 'XYZ', posRiskPct: 0, posFee: -1, posFractional: 'x' })
-  assert.deepEqual(d, { posAccount: null, posCurrency: null, posRiskPct: 1, posFee: 0, posFractional: false, fxRates: {}, fxManual: {} })
-  const ok = { posAccount: 5000, posCurrency: 'CHF', posRiskPct: 2, posFee: 1.5, posFractional: true, fxRates: { EURUSD: { rate: 1.1, source: 'Yahoo', at: 1 } }, fxManual: { EURGBP: 0.85 } }
+  const d = cleanPositionPrefs({ fxRates: null, fxManual: [], posAccount: -5, posCurrency: 'XYZ', posRiskPct: 0, posFee: -1, posSpread: -1, posFractional: 'x' })
+  assert.deepEqual(d, { posAccount: null, posCurrency: null, posRiskPct: 1, posFee: 0, posSpread: 0, posFractional: false, fxRates: {}, fxManual: {} })
+  const ok = { posAccount: 5000, posCurrency: 'CHF', posRiskPct: 2, posFee: 1.5, posSpread: 0.5, posFractional: true, fxRates: { EURUSD: { rate: 1.1, source: 'Yahoo', at: 1 } }, fxManual: { EURGBP: 0.85 } }
   assert.deepEqual(cleanPositionPrefs(ok as never), ok)
+})
+
+test('cleanPositionPrefs: posSpread finite and 0–10, else 0', () => {
+  for (const bad of [-1, 11, NaN, Infinity, '0.5', null]) assert.equal(cleanPositionPrefs({ posSpread: bad }).posSpread, 0)
+  assert.equal(cleanPositionPrefs({ posSpread: 0.5 }).posSpread, 0.5)
+  assert.equal(cleanPositionPrefs({ posSpread: 10 }).posSpread, 10)
+})
+
+test('positionSetup: ready carries the spread', () => {
+  const s = positionSetup('AAPL', 'USD', 'en', prefs({ posSpread: 0.2 }))
+  assert.equal(s.kind === 'ready' && s.spread, 0.2)
 })
 
 test('cleanPositionPrefs keeps only valid single rate entries', () => {

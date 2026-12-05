@@ -50,6 +50,7 @@ export interface PositionPrefs {
   posCurrency: AccountCurrency | null
   posRiskPct: number
   posFee: number
+  posSpread: number // %, half of it worsens each practice fill
   posFractional: boolean
   fxRates: Record<string, FxRate>
   fxManual: Record<string, number>
@@ -70,6 +71,7 @@ export type PositionSetup =
       account: number
       riskPct: number
       fee: number
+      spread: number
       step: number
     }
 
@@ -97,6 +99,7 @@ export function positionSetup(symbol: string, metaCurrency: string, lang: Lang, 
     account,
     riskPct: p.posRiskPct,
     fee: p.posFee,
+    spread: p.posSpread,
     step: isCrypto(symbol) ? 0.000001 : p.posFractional ? 0.001 : 1
   }
 }
@@ -141,6 +144,7 @@ export function cleanPositionPrefs(p: Partial<Record<keyof PositionPrefs, unknow
     posCurrency: ACCOUNT_CURRENCIES.find((c) => c === p.posCurrency) ?? null,
     posRiskPct: typeof p.posRiskPct === 'number' && p.posRiskPct > 0 && p.posRiskPct <= 100 ? p.posRiskPct : 1,
     posFee: typeof p.posFee === 'number' && p.posFee >= 0 ? p.posFee : 0,
+    posSpread: typeof p.posSpread === 'number' && p.posSpread >= 0 && p.posSpread <= 10 ? p.posSpread : 0,
     posFractional: typeof p.posFractional === 'boolean' ? p.posFractional : false,
     fxRates: isObj(p.fxRates) ? Object.fromEntries(Object.entries(p.fxRates).filter(([, v]) => validRate(v))) as Record<string, FxRate> : {},
     fxManual: isObj(p.fxManual) ? Object.fromEntries(Object.entries(p.fxManual).filter(([, v]) => isPos(v))) as Record<string, number> : {}

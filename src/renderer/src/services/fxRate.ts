@@ -14,7 +14,7 @@ export function useFxFetch(symbol: string, metaCurrency: string, hasBox: boolean
   const yahooExtra = useStore((s) => s.yahooExtra)
   // fxRates/fxManual are left out on purpose: fxNeed ignores them and our own write must not re-run the effect.
   const prefs = useStore(
-    useShallow((s) => ({ posAccount: s.posAccount, posCurrency: s.posCurrency, posRiskPct: s.posRiskPct, posFee: s.posFee, posFractional: s.posFractional }))
+    useShallow((s) => ({ posAccount: s.posAccount, posCurrency: s.posCurrency, posRiskPct: s.posRiskPct, posFee: s.posFee, posSpread: s.posSpread, posFractional: s.posFractional }))
   )
   const need = fxNeed(symbol, metaCurrency, lang, { ...prefs, fxRates: {}, fxManual: {} } as PositionPrefs, stockSource, yahooExtra, hasBox)
   const pair = need?.pair ?? ''

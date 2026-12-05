@@ -74,6 +74,12 @@ test('the forecast archive is optional and dropped when it is not text', () => {
   assert.equal(bad.app, 'KandleOS')
 })
 
+test('practice text is kept; a non-string practice is dropped', () => {
+  assert.equal(parseBackup(backup()).practice, undefined)
+  assert.equal(parseBackup(backup({ practice: '{"v":1}\n' })).practice, '{"v":1}\n')
+  assert.equal(parseBackup(backup({ practice: 42 })).practice, undefined)
+})
+
 test('imported key blobs cannot choose expensive key-derivation settings', () => {
   const sealed = sealKeys(keys, 'richtig-langes-passwort')
   assert.equal(parseBackup(backup({ keys: sealed })).keys?.data, sealed.data)

@@ -1,10 +1,17 @@
 import { CircleQuestionMark, Pause, Play, SkipForward, X } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { locale, msg, t } from '../../../shared/i18n'
+import { ledger } from '../../../shared/practice'
 import { isCrypto, TF_SECONDS } from '../../../shared/types'
 import { notice } from '../../../mobile/Notice'
+import { accountCurrency } from '../lib/fx'
+import { accountChange } from '../lib/practice'
 import { presentEdge } from '../lib/replay'
+import { usePractice } from '../services/practice'
+import { useEventsUi } from '../store/eventsUi'
 import { replayOf, useStore } from '../store/useStore'
+import { money } from './PositionCard'
+import { resultColor, signedPct } from './PracticeCard'
 
 const SPEEDS = [1, 3, 10] as const
 const AHEAD = { loading: msg('Lade weitere Kerzen …'), end: msg('Gegenwart erreicht'), error: msg('Weitere Kerzen konnten nicht geladen werden') }
@@ -33,6 +40,20 @@ export default function ReplayBar(p: {
   const tf = useStore((s) => s.timeframe)
   const zone = useStore((s) => replayOf(s)?.timeZone)
   const [date, setDate] = useState('')
+  // Practice account: balance and change since the last reset; before the first one the calculator's account.
+  const lines = usePractice((s) => s.lines)
+  const book = useMemo(() => ledger(lines), [lines])
+  // Hooks first, never behind `??` (a skipped hook breaks React once the first reset line exists).
+  const posAccount = useStore((s) => s.posAccount)
+  const posCurrency = useStore((s) => s.posCurrency)
+  const language = useStore((s) => s.language)
+  const { balance, pct } = accountChange(book, posAccount)
+  const cur = book.currency ?? accountCurrency(posCurrency, language)
+  const openPractice = () => {
+    useEventsUi.setState({ side: 'practice' })
+    // The Practice tab sits outside the fullscreen chart.
+    if (document.fullscreenElement) void document.exitFullscreen()
+  }
   const start = (e: React.FormEvent) => {
     e.preventDefault()
     const s = useStore.getState()
@@ -96,6 +117,9 @@ export default function ReplayBar(p: {
               })}
             </span>
           )}
+          <button onClick={openPractice} title={t('Übungs-Trades zeigen')} className="border-l border-line pl-1.5 tabular-nums hover:text-white">
+            {t('Übungskonto {amount}', { amount: money(balance, cur) })} <span style={{ color: resultColor(pct, signedPct(pct)) }}>{signedPct(pct)}</span>
+          </button>
           {/* Only once no candle is left ahead, so the bar rarely changes width. */}
           {p.ahead && <span className="border-l border-line pl-1.5 text-muted">{t(AHEAD[p.ahead])}</span>}
           <button onClick={p.onHelp} title={t('Tastenkürzel')} aria-label={t('Tastenkürzel')} className={btn}>

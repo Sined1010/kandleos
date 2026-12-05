@@ -3,6 +3,7 @@ import type { AgentsEnd, AgentsEvent, AgentsJob, AgentsRequest, AgentsStatus, Sa
 import type { BackupSummary } from '../main/backup'
 import type { LinkStatus } from '../main/link'
 import type { ArchiveEntry, Settlement, SummaryRow } from '../shared/archive'
+import type { PracticeLine } from '../shared/practice'
 import type { EventsResult } from '../shared/events'
 import type { CandleData, CompanyInfo, OlderRequest, Quote, SearchResult, Timeframe } from '../shared/types'
 
@@ -80,6 +81,11 @@ const api = {
     /** Running totals; with a key (summaryKey) only that row. */
     summary: (key?: string): Promise<Record<string, SummaryRow>> => ipcRenderer.invoke('archive:summary', key),
     clear: (): Promise<void> => ipcRenderer.invoke('archive:clear')
+  },
+  /** Paper-trading bookings (replay); main checks every line. */
+  practice: {
+    list: (): Promise<PracticeLine[]> => ipcRenderer.invoke('practice:list'),
+    append: (lines: PracticeLine[]): Promise<void> => ipcRenderer.invoke('practice:append', lines)
   },
   /** Whether the forecast model is downloaded already (about 480 MB otherwise). */
   modelReady: (): Promise<boolean> => ipcRenderer.invoke('forecast:model-ready'),

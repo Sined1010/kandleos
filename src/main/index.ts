@@ -19,6 +19,7 @@ import { setLang, t } from '../shared/i18n'
 import { FINNHUB_KEY_RE } from '../shared/types'
 import { VERSION_RE } from '../shared/version'
 import { archive } from './archive'
+import { practice } from './practice'
 import { isBusy, readOrSetAside, writeFileAtomic } from './atomicFile'
 import { applyBackup, exportBackup, pickBackup } from './backup'
 import { forecast, loadModel, modelReady } from './forecast'
@@ -269,6 +270,12 @@ ipcMain.handle('archive:due', (_e, symbol) => archive().due(typeof symbol === 's
 ipcMain.handle('archive:settle', (_e, id, result) => archive().settle(id, result))
 ipcMain.handle('archive:summary', (_e, key) => archive().summary(key))
 ipcMain.handle('archive:clear', () => archive().clear())
+// Paper-trading bookings (see practiceFile.ts); every line is checked there.
+ipcMain.handle('practice:list', () => practice().list())
+ipcMain.handle('practice:append', (_e, lines) => {
+  if (!Array.isArray(lines)) throw new Error('invalid practice lines')
+  return practice().append(lines)
+})
 // Comprehensive analysis with TradingAgents (see agents.ts). Keys only go in, never back out to the window.
 ipcMain.handle('agents:status', () => agentsStatus())
 ipcMain.handle('agents:install', (e) =>

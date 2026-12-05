@@ -12,13 +12,14 @@ export const BOX_BARS = 20
 const ATR_PERIOD = 14
 
 /**
- * Distances from the entry: target positive, stop negative (in % of the entry and per unit), and reward to risk.
+ * Distances from the entry: target positive, stop negative (in % of the entry and per unit), and reward to risk. A
+ * stop moved past the entry (an open practice trade) counts positive; reward to risk is then unbounded.
  */
 export function boxNumbers(d: BoxDrawing): { targetPct: number; stopPct: number; targetAbs: number; stopAbs: number; ratio: number } {
   const [e, t, s] = d.points.map((p) => p.price)
   const targetAbs = Math.abs(t - e)
-  const stopAbs = -Math.abs(e - s)
-  return { targetPct: (targetAbs / e) * 100, stopPct: (stopAbs / e) * 100, targetAbs, stopAbs, ratio: targetAbs / -stopAbs }
+  const stopAbs = d.type === 'long' ? s - e : e - s
+  return { targetPct: (targetAbs / e) * 100, stopPct: (stopAbs / e) * 100, targetAbs, stopAbs, ratio: stopAbs < 0 ? targetAbs / -stopAbs : Infinity }
 }
 
 /** A box at `entry`: stop 1 ATR(14), target 1.5 ATR away (2 % / 3 % with too few bars), alarms ending at its right edge. */
@@ -60,9 +61,10 @@ export function boxState(alarms: Alarm[], d: BoxDrawing, now: number): 'running'
 
 /**
  * A handle dragged: 0 the whole box (time and price), 1 the target and 2 the stop (price, kept on their side of the
- * entry), 3 the right edge (time, kept right of the left edge; it is the alarms' end too).
+ * entry), 3 the right edge (time, kept right of the left edge; it is the alarms' end too). `freeStop`: the stop may
+ * cross the entry (an open practice trade securing its gain).
  */
-export function dragBox(o: BoxDrawing, handle: 0 | 1 | 2 | 3, cursor: Point, shiftTime: (t: number) => number, dPrice: number): BoxDrawing {
+export function dragBox(o: BoxDrawing, handle: 0 | 1 | 2 | 3, cursor: Point, shiftTime: (t: number) => number, dPrice: number, freeStop = false): BoxDrawing {
   const [e, t, s, r] = o.points
   if (handle === 0) {
     // The alarm end is the right edge: it moves along (no end stays none).
@@ -76,7 +78,7 @@ export function dragBox(o: BoxDrawing, handle: 0 | 1 | 2 | 3, cursor: Point, shi
   // Up is the target's side for a long and the stop's side for a short.
   const up = (handle === 1) === (o.type === 'long')
   const gap = Math.abs(e.price) * 1e-4
-  const price = up ? Math.max(cursor.price, e.price + gap) : Math.min(cursor.price, e.price - gap)
+  const price = handle === 2 && freeStop ? cursor.price : up ? Math.max(cursor.price, e.price + gap) : Math.min(cursor.price, e.price - gap)
   const moved = { ...(handle === 1 ? t : s), price }
   return { ...o, points: handle === 1 ? [e, moved, s, r] : [e, t, moved, r] }
 }
@@ -90,6 +92,7 @@ export interface SizeInput {
   fee: number // account currency, per order (counted twice: buy and sell)
   rate: number // price-currency units per 1 account unit
   step: number // 1 | 0.001 | 0.000001
+  cap?: number // account currency: the most money the position may take (missing = account)
 }
 
 export type SizeResult =
@@ -106,13 +109,13 @@ export type SizeResult =
     }
 
 // Always down, no epsilon: one unit too few beats a loss above the risk. Multiplying by 1/step avoids 0.30000000000000004.
-const floorTo = (x: number, step: number): number => (step >= 1 ? Math.floor(x / step) * step : Math.floor(x * (1 / step)) / (1 / step))
+export const floorTo = (x: number, step: number): number => (step >= 1 ? Math.floor(x / step) * step : Math.floor(x * (1 / step)) / (1 / step))
 
 /** Units to trade so the loss at the stop (fees included) stays within the risk; never more than the account buys (no leverage). */
 export function positionSize(i: SizeInput): SizeResult {
   const budget = (i.account * i.riskPct) / 100 - 2 * i.fee
   const perUnit = Math.abs(i.entry - i.stop)
-  const cap = floorTo(((i.account - 2 * i.fee) * i.rate) / i.entry, i.step)
+  const cap = floorTo((((i.cap ?? i.account) - 2 * i.fee) * i.rate) / i.entry, i.step)
   const byRisk = budget > 0 && perUnit > 0 ? floorTo((budget * i.rate) / perUnit, i.step) : 0
   const qty = Math.min(byRisk, cap)
   if (!(qty > 0)) return { qty: 0, reason: cap === 0 && byRisk > 0 ? 'account' : 'tooSmall' }

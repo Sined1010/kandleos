@@ -17,7 +17,7 @@ import {
   type SyncState,
   type Units
 } from '../../../shared/sync'
-import { storeStopped, useStore } from '../store/useStore'
+import { endReplaysOfGoneTabs, storeStopped, useStore } from '../store/useStore'
 
 const sliceOfStore = (): SyncSlice => {
   const s = useStore.getState()
@@ -36,6 +36,7 @@ function apply(next: SyncSlice, sync: SyncState): void {
   // The active tab is per device; if the other side closed it, show the first one.
   const active = tabs.find((tb) => tb.id === s.activeTab) ?? tabs[0]
   useStore.setState({ ...next, tabs, sync, activeTab: active.id, symbol: active.symbol, timeframe: active.timeframe, range: active.range })
+  endReplaysOfGoneTabs()
 }
 
 /** Stamps what changed since the last look; true when something did. */

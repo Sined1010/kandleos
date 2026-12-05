@@ -196,6 +196,19 @@ test('positionSize: account too small for one unit is told apart from too little
   assert.deepEqual(positionSize(sz({ riskPct: 0.0001, fee: 0 })), { qty: 0, reason: 'tooSmall' })
 })
 
+test('positionSize: cap below the account limits qty', () => {
+  const r = positionSize(sz({ account: 10000, riskPct: 1, fee: 0, entry: 100, stop: 95, target: 110, rate: 1, cap: 500 }))
+  assert.equal(r.qty, 5)
+  assert.ok('capped' in r && r.capped)
+  // The risk budget still comes from the account.
+  assert.equal(positionSize(sz({ account: 10000, riskPct: 1, fee: 0, entry: 100, stop: 95, target: 110, rate: 1, cap: 5000 })).qty, 20)
+})
+
+test('positionSize: without cap nothing changes', () => {
+  assert.deepEqual(positionSize(sz({ cap: 10000 })), positionSize(sz()))
+  assert.equal(positionSize(sz()).qty, 19)
+})
+
 test('endAgain: a box ends at its right edge, moved out when it lies before soon; a line at the view edge or soon', () => {
   const b = box('long', 100, 110, 95) // right edge at 200
   assert.equal(endAgain(b, 150, 999).alarmUntil, 200)
@@ -206,4 +219,22 @@ test('endAgain: a box ends at its right edge, moved out when it lies before soon
   const line = { id: 'h', type: 'hline', price: 100 } as const
   assert.equal(endAgain(line, 300, 500).alarmUntil, 500)
   assert.equal(endAgain(line, 300, 250).alarmUntil, 300)
+})
+
+test('dragBox with freeStop lets a long\'s stop go above the entry; without it the old clamp stays', () => {
+  assert.equal(dragBox(box('long', 53, 56, 51), 2, { time: 150, price: 54 }, same, 3, true).points[2].price, 54)
+  assert.equal(dragBox(box('short', 53, 50, 55), 2, { time: 150, price: 52 }, same, -3, true).points[2].price, 52)
+  assert.ok(dragBox(box('long', 53, 56, 51), 2, { time: 150, price: 54 }, same, 3).points[2].price < 53)
+  // Only the stop goes free: the target keeps its side.
+  assert.ok(dragBox(box('long', 53, 56, 51), 1, { time: 150, price: 50 }, same, -6, true).points[1].price > 53)
+})
+
+test('boxNumbers: a stop on the profit side counts positive, reward to risk is then unbounded', () => {
+  const long = boxNumbers(box('long', 53, 56, 54))
+  close(long.stopAbs, 1)
+  close(long.stopPct, 1.89)
+  assert.equal(long.ratio, Infinity)
+  const short = boxNumbers(box('short', 53, 50, 52))
+  close(short.stopAbs, 1)
+  assert.equal(boxNumbers(box('long', 53, 56, 53)).ratio, Infinity)
 })

@@ -174,6 +174,8 @@ export async function createMobileApi(): Promise<Api> {
       summary: (key) => (pc('archive.summary', key) as Promise<Record<string, SummaryRow>>).catch(() => ({})),
       clear: notHere
     },
+    // Paper trading needs the replay, which only the PC has.
+    practice: { list: async () => [], append: async () => {} },
     modelReady: () => (pc('model.ready') as Promise<boolean>).catch(() => false),
     onForecastProgress: (cb) => {
       progress.add(cb)

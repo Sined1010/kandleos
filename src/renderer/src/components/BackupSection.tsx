@@ -68,7 +68,7 @@ export default function BackupSection() {
         {t('Daten sichern')}
       </h3>
       <p className="mb-2 text-xs leading-relaxed text-muted">
-        {t('Watchlist, Zeichnungen, Chart-Stände, Alarme, Indikatoren, Chart-Tabs, Einstellungen, gespeicherte Analysen und das Prognose-Archiv als Datei sichern, z. B. für einen neuen Rechner.')}
+        {t('Watchlist, Zeichnungen, Chart-Stände, Alarme, Indikatoren, Chart-Tabs, Einstellungen, gespeicherte Analysen, das Prognose-Archiv und das Übungskonto als Datei sichern, z. B. für einen neuen Rechner.')}
       </p>
       <label className="flex items-center gap-2 text-xs text-slate-300">
         <input type="checkbox" checked={withKeys} onChange={(e) => setWithKeys(e.target.checked)} />
@@ -133,7 +133,7 @@ export default function BackupSection() {
               />
             </>
           )}
-          <p className="mt-2 text-muted">{t('Ersetzt Watchlist, Zeichnungen, Chart-Stände, Alarme, Einstellungen und das Prognose-Archiv auf diesem Rechner; gespeicherte Analysen kommen dazu. KandleOS lädt danach neu.')}</p>
+          <p className="mt-2 text-muted">{t('Ersetzt Watchlist, Zeichnungen, Chart-Stände, Alarme, Einstellungen, das Prognose-Archiv und das Übungskonto auf diesem Rechner; gespeicherte Analysen kommen dazu. KandleOS lädt danach neu.')}</p>
           <div className="mt-2 flex justify-end gap-2">
             <button type="button" onClick={() => setPicked(null)} className="rounded px-3 py-1.5 text-muted hover:bg-line hover:text-white">
               {t('Abbrechen')}

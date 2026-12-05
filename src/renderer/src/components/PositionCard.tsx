@@ -13,7 +13,7 @@ const RISKS = [0.5, 1, 2]
 
 // Intl accepts any three letters as a currency; a wrong one still falls back to number + code.
 // small: amounts below 1 (a price in BTC) keep 4 significant digits instead of rounding to 0.
-function money(v: number, code: string, whole = false, small = false): string {
+export function money(v: number, code: string, whole = false, small = false): string {
   const digits = small && v !== 0 && Math.abs(v) < 1 ? { maximumSignificantDigits: 4 } : { maximumFractionDigits: 2 }
   try {
     return new Intl.NumberFormat(locale(), { style: 'currency', currency: code, ...digits, ...(whole && { minimumFractionDigits: 0 }) }).format(v)
@@ -22,7 +22,7 @@ function money(v: number, code: string, whole = false, small = false): string {
   }
 }
 
-const symbolOf = (code: string): string => {
+export const symbolOf = (code: string): string => {
   try {
     return new Intl.NumberFormat(locale(), { style: 'currency', currency: code }).formatToParts(0).find((p) => p.type === 'currency')?.value ?? code
   } catch {

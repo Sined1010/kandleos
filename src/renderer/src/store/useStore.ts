@@ -1,7 +1,12 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { fileStorage } from './fileStorage'
-import { isCrypto, type Quote, type StockSource, type Timeframe } from '../../../shared/types'
+import { isCrypto, type Candle, type Quote, type StockSource, type Timeframe } from '../../../shared/types'
+import { ledger, type PracticeLine } from '../../../shared/practice'
+import {
+  closeOutLines, exitTrade, fillTrade, immediate, movesFilledEntry, openEndsNotBefore, orderBlock, placeOrder, practiceMoney, reconcile, reveal, steppedBack,
+  type Front, type Sizing
+} from '../lib/practice'
 import { drawingsKey, reloadDrawings, withoutAlarmEnds, type SavedChart } from '../lib/charts'
 import { rangeById, type RangeId } from '../lib/ranges'
 import { moveSymbolTo, type WatchSort } from '../lib/watchlist'
@@ -222,8 +227,19 @@ interface State extends PositionPrefs {
   /** Waiting for the start: a click on a candle or a date (ChartArea). */
   replayPick: boolean
   setReplayPick: (on: boolean) => void
-  startReplay: (time: number, src: Pick<ReplayTab, 'provider' | 'currency' | 'timeZone'>) => void
+  /** Over a running replay of the tab its open trades are booked first. */
+  startReplay: (time: number, src: Pick<ReplayTab, 'provider' | 'currency' | 'timeZone'>, front: Front) => void
   endReplay: () => void
+  /** A bar of tab `tab` revealed: the front moves on and its practice trades run through it (lib/practice.ts reveal). */
+  revealBar: (tab: string, bar: Candle, tf: Timeframe) => void
+  /** ← in tab `tab`: no trading until forward to the front again. */
+  markReplayBack: (tab: string) => void
+  /** The practice box `boxId` (already in the list, built complete) becomes an order; at the front's close it fills at once. */
+  placePracticeOrder: (boxId: string, sizing: Sizing) => void
+  /** Sells (buys back) `qty` of the open trade at the front's close; undefined = the whole rest. */
+  closePracticeTrade: (boxId: string, qty?: number) => void
+  /** A new practice account; only while no trade of any tab is waiting or open. */
+  resetPractice: (start: number, currency: string) => void
   /** 'empty': nothing to do; 'gone': the step no longer fits (changed elsewhere) and was dropped. */
   undoDrawing: () => 'done' | 'empty' | 'gone'
   redoDrawing: () => 'done' | 'empty' | 'gone'
@@ -284,10 +300,41 @@ const showTab = (t: ChartTab) => ({
   selectedId: null,
   tool: 'cursor' as const
 })
-/** Tab `tab`'s replay ended: its entry and its practice undo stack go. */
-const replayEnded = (s: State, tab: string) => {
+/** Books practice lines (services/practice.ts), set by App.tsx; until then nothing is booked and orders stay blocked. */
+export type PracticeHooks = { book(lines: PracticeLine[]): void; lines(): PracticeLine[]; loaded(): boolean }
+let hooks: PracticeHooks = { book: () => {}, lines: () => [], loaded: () => false }
+export const setPracticeHooks = (h: PracticeHooks): void => void (hooks = h)
+const allTrades = (replay: Record<string, ReplayTab>) => Object.values(replay).flatMap((r) => r.trades)
+/** Money for a fill, counting the lines this change is about to book. */
+const moneyNow = (s: State, pending: PracticeLine[]) => practiceMoney([...hooks.lines(), ...pending], allTrades(s.replay))
+/** One state change that may book practice lines: `fn` collects them in `out`, booked once the state is set. */
+function booking(fn: (s: State, out: PracticeLine[]) => Partial<State>): void {
+  const out: PracticeLine[] = []
+  useStore.setState((s) => fn(s, out))
+  if (out.length) hooks.book(out)
+}
+/** A drawing command: in replay the active tab's trades follow their boxes (reconcile); undo never takes a booking back. */
+function drawingSet(update: (s: State) => Partial<State>): void {
+  booking((s, out) => {
+    const patch = update(s)
+    const before = replayOf(s)
+    const raw = before && patch.replay?.[s.activeTab]
+    if (!raw) return patch
+    // A filled box's entry never moves, whatever the path (drag, card, undo, redo): the whole change is refused.
+    if (movesFilledEntry(before, raw.drawings)) return {}
+    // An open trade's end never lies before the front (as when dragging): drawing and trade get the same end.
+    const r = openEndsNotBefore(raw)
+    const res = reconcile(r, () => moneyNow(s, out), Date.now())
+    if (r === raw && !res.lines.length && res.trades.length === r.trades.length && res.trades.every((t, i) => t === r.trades[i])) return patch
+    out.push(...res.lines)
+    return { ...patch, replay: { ...patch.replay, [s.activeTab]: { ...r, trades: res.trades } } }
+  })
+}
+/** Tab `tab`'s replay ended: its entry and its practice undo stack go, its open trades' exits go to `out` (every way out). */
+const replayEnded = (s: State, tab: string, out: PracticeLine[]) => {
   const r = s.replay[tab]
   if (!r) return { replay: s.replay, history: s.history }
+  out.push(...closeOutLines(r, Date.now()))
   const { [tab]: _, ...replay } = s.replay
   const { [`${tab}:${r.symbol}:replay`]: _h, ...history } = s.history
   return { replay, history }
@@ -331,13 +378,19 @@ function stepDrawing(dir: Dir): 'done' | 'empty' | 'gone' {
         q?.price === undefined && isArmed(a) && !(a.box && isBox(d)) ? null : restartAlarm(a, d, drawings, q?.price, now)
       )
   if (r.kind === 'gone') useStore.setState({ history: r.history })
+  // A step that would move a filled practice box's entry no longer fits: dropped like a step changed elsewhere.
+  if (r.kind === 'done' && practice && movesFilledEntry(practice, r.drawings[key] ?? [])) {
+    const h = s.history[key]!
+    useStore.setState({ history: { ...s.history, [key]: dir === 'undo' ? { ...h, undo: h.undo.slice(0, -1) } : { ...h, redo: h.redo.slice(0, -1) } } })
+    return 'gone'
+  }
   if (r.kind === 'done')
-    useStore.setState({
+    drawingSet(() => ({
       ...(practice ? withShown(s, r.drawings[key]) : { drawings: r.drawings, alarms: r.alarms }),
       history: r.history,
       // A tool still in hand (half a drawing on the phone) keeps the selection off, so Delete cannot hit a hidden pick.
       selectedId: s.tool === 'cursor' ? r.selectedId : null
-    })
+    }))
   return r.kind
 }
 /** Target and stop of a box armed (again) at `now`; the entry line and other alarms stay as they are. */
@@ -366,6 +419,13 @@ const storage = fileStorage<unknown>(
 )
 /** True in a session that saves nothing (the stored data could not be taken in). */
 export const storeStopped = (): boolean => storage.isStopped()
+/** After a sync closed tabs: their replays end like a closed tab's (open trades booked once). */
+export const endReplaysOfGoneTabs = (): void =>
+  booking((s, out) => {
+    let next = { replay: s.replay, history: s.history }
+    for (const id of Object.keys(s.replay)) if (!s.tabs.some((t) => t.id === id)) next = replayEnded({ ...s, ...next }, id, out)
+    return next.replay === s.replay ? {} : next
+  })
 
 export const useStore = create<State>()(
   persist(
@@ -381,7 +441,7 @@ export const useStore = create<State>()(
           return { tabs: [...s.tabs, t], ...showTab(t) }
         }),
       closeTab: (id) =>
-        set((s) => {
+        booking((s, out) => {
           const i = s.tabs.findIndex((t) => t.id === id)
           if (s.tabs.length < 2 || i < 0) return {}
           const tabs = s.tabs.filter((t) => t.id !== id)
@@ -389,7 +449,7 @@ export const useStore = create<State>()(
           const drawings = Object.fromEntries(Object.entries(s.drawings).filter(([k]) => !k.startsWith(`${id}:`)))
           const alarms = dropAlarmsOfTab(s.alarms, id)
           const history = Object.fromEntries(Object.entries(s.history).filter(([k]) => !k.startsWith(`${id}:`)))
-          const { replay } = replayEnded(s, id)
+          const { replay } = replayEnded(s, id, out)
           // Closing the active tab shows its right neighbour, or the left one at the end.
           return id === s.activeTab
             ? { tabs, drawings, alarms, history, replay, ...showTab(tabs[Math.min(i, tabs.length - 1)]) }
@@ -438,7 +498,12 @@ export const useStore = create<State>()(
       tool: 'cursor',
       selectedId: null,
       setSymbol: (symbol) =>
-        set((s) => ({ ...syncTab(s, { symbol }), ...(symbol !== s.symbol && replayEnded(s, s.activeTab)), selectedId: null, tool: 'cursor' })),
+        booking((s, out) => ({
+          ...syncTab(s, { symbol }),
+          ...(symbol !== s.symbol && replayEnded(s, s.activeTab, out)),
+          selectedId: null,
+          tool: 'cursor' as const
+        })),
       setTimeframe: (timeframe) => set((s) => syncTab(s, { timeframe, range: null })),
       range: null,
       setRange: (range) => set((s) => syncTab(s, { range, timeframe: rangeById(range).tf })),
@@ -488,7 +553,7 @@ export const useStore = create<State>()(
       select: (selectedId) => set({ selectedId }),
       addDrawing: (d) => set((s) => recorded(s, withShown(s, [...(shownDrawings(s) ?? []), d]))),
       updateDrawing: (d) =>
-        set((s) => {
+        drawingSet((s) => {
           const key = drawingsKey(s)
           const old = (shownDrawings(s) ?? []).find((x) => x.id === d.id)
           const next = withShown(s, (shownDrawings(s) ?? []).map((x) => (x.id === d.id ? d : x)))
@@ -505,7 +570,7 @@ export const useStore = create<State>()(
         }),
       // In replay the real drawings keep their alarms: no `alarms` in the patch.
       removeDrawing: (id) =>
-        set((s) =>
+        drawingSet((s) =>
           recorded(s, {
             ...withShown(s, (shownDrawings(s) ?? []).filter((d) => d.id !== id)),
             ...(!replayOf(s) && { alarms: dropAlarmsOf(s.alarms, drawingsKey(s), [id]) }),
@@ -513,22 +578,68 @@ export const useStore = create<State>()(
           })
         ),
       clearDrawings: () =>
-        set((s) =>
+        drawingSet((s) =>
           recorded(s, { ...withShown(s, []), ...(!replayOf(s) && { alarms: dropAlarmsOf(s.alarms, drawingsKey(s)) }), selectedId: null })
         ),
       history: {},
       replay: {},
       replayPick: false,
       setReplayPick: (on) => set(on ? { replayPick: true, tool: 'cursor', selectedId: null } : { replayPick: false }),
-      startReplay: (time, src) =>
-        set((s) => {
+      startReplay: (time, src, front) =>
+        booking((s, out) => {
+          const ended = replayEnded(s, s.activeTab, out)
           // A stack left from an earlier replay of this symbol (orphaned by a sync) would only hold dead steps.
-          const { [`${drawingsKey(s)}:replay`]: _, ...history } = s.history
-          const replay = { ...s.replay, [s.activeTab]: { symbol: s.symbol, time, ...src, drawings: [] } }
+          const { [`${drawingsKey(s)}:replay`]: _, ...history } = ended.history
+          const replay = { ...ended.replay, [s.activeTab]: { symbol: s.symbol, time, ...src, front, trades: [], drawings: [] } }
           return { replay, history, replayPick: false, selectedId: null, tool: 'cursor' as const }
         }),
       endReplay: () =>
-        set((s) => (s.replay[s.activeTab] ? { ...replayEnded(s, s.activeTab), selectedId: null, tool: 'cursor' as const } : {})),
+        booking((s, out) =>
+          s.replay[s.activeTab] ? { ...replayEnded(s, s.activeTab, out), selectedId: null, tool: 'cursor' as const } : {}
+        ),
+      revealBar: (tab, bar, tf) => {
+        const s = get()
+        const r = s.replay[tab]
+        const others = Object.entries(s.replay).flatMap(([k, x]) => (k === tab ? [] : x.trades))
+        const res = r && reveal(r, bar, tf, (pending, mine) => practiceMoney([...hooks.lines(), ...pending], [...others, ...mine]), Date.now())
+        if (!res) return
+        set({ replay: { ...s.replay, [tab]: res.tab } })
+        if (res.lines.length) hooks.book(res.lines)
+      },
+      markReplayBack: (tab) =>
+        set((s) => (s.replay[tab] && !s.replay[tab].back ? { replay: { ...s.replay, [tab]: { ...s.replay[tab], back: true } } } : {})),
+      placePracticeOrder: (boxId, sizing) =>
+        booking((s, out) => {
+          const r = replayOf(s)
+          const box = r?.drawings.find((d) => d.id === boxId)
+          if (!r || !isBox(box) || r.trades.some((t) => t.id === boxId)) return {}
+          const { currency } = ledger(hooks.lines())
+          // The caller checked this too; the store never books against an unloaded file or without an account size.
+          if (orderBlock(r, hooks.loaded(), { kind: (s.posAccount ?? 0) > 0 ? 'ready' : 'off' }, currency, sizing.currency)) return {}
+          // First order ever (or none since the file began): the account starts from the position calculator.
+          if (currency === null) out.push({ v: 1, at: Date.now(), reset: { id: crypto.randomUUID(), start: s.posAccount!, currency: sizing.currency } })
+          let t = placeOrder(box, s.symbol, s.timeframe, r.front, sizing)
+          if (immediate(t)) {
+            const res = fillTrade(t, t.lastClose, r.front.time, moneyNow(s, out), Date.now())
+            t = res.trade
+            out.push(...res.lines)
+          }
+          return { replay: { ...s.replay, [s.activeTab]: { ...r, trades: [...r.trades, t] } } }
+        }),
+      closePracticeTrade: (boxId, qty) =>
+        booking((s, out) => {
+          const r = replayOf(s)
+          const t = r?.trades.find((x) => x.id === boxId)
+          if (!r || !t || steppedBack(r)) return {}
+          const res = exitTrade(t, qty ?? Infinity, r.front.close, r.front.time, 'manual', Date.now())
+          out.push(...res.lines)
+          return { replay: { ...s.replay, [s.activeTab]: { ...r, trades: r.trades.map((x) => (x.id === boxId ? res.trade : x)) } } }
+        }),
+      resetPractice: (start, currency) => {
+        const running = allTrades(get().replay).some((t) => t.state === 'waiting' || t.state === 'open')
+        if (!hooks.loaded() || running) return
+        hooks.book([{ v: 1, at: Date.now(), reset: { id: crypto.randomUUID(), start, currency } }])
+      },
       undoDrawing: () => stepDrawing('undo'),
       redoDrawing: () => stepDrawing('redo'),
       toggleLineAlarm: (drawingId, part, now, current) => {
@@ -561,7 +672,7 @@ export const useStore = create<State>()(
           return { alarms: armedBox(s.alarms, s.symbol, key, d, now, current), drawings: endsAhead(s.drawings, key, drawingId, now) }
         }),
       setAlarmUntil: (drawingId, until) =>
-        set((s) =>
+        drawingSet((s) =>
           recorded(
             s,
             withShown(
@@ -584,6 +695,7 @@ export const useStore = create<State>()(
       posCurrency: null,
       posRiskPct: 1,
       posFee: 0,
+      posSpread: 0,
       posFractional: false,
       fxRates: {},
       fxManual: {},
@@ -610,7 +722,7 @@ export const useStore = create<State>()(
         return id
       },
       loadChart: (id, where) =>
-        set((s) => {
+        booking((s, out) => {
           const c = s.charts.find((x) => x.id === id)
           if (!c) return {}
           // Saved charts carry no alarms: no alarm end on the copies.
@@ -630,7 +742,7 @@ export const useStore = create<State>()(
           const key = drawingsKey({ activeTab: s.activeTab, symbol: c.symbol })
           // Drawings unchanged since saving keep their alarms (loading the chart open again); replaced ones lose theirs.
           const loaded = reloadDrawings(c.drawings, s.drawings[key] ?? [])
-          const ended = replayEnded(s, s.activeTab)
+          const ended = replayEnded(s, s.activeTab, out)
           const { [key]: _, ...history } = ended.history
           return {
             replay: ended.replay,
@@ -795,6 +907,7 @@ export const useStore = create<State>()(
         posCurrency,
         posRiskPct,
         posFee,
+        posSpread,
         posFractional,
         fxRates,
         fxManual,
@@ -850,6 +963,7 @@ export const useStore = create<State>()(
         posCurrency,
         posRiskPct,
         posFee,
+        posSpread,
         posFractional,
         fxRates,
         fxManual,

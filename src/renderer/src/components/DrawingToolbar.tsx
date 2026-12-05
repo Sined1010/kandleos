@@ -32,8 +32,9 @@ import { msg, t } from '../../../shared/i18n'
 import { ask } from '../../../mobile/MessageBox'
 import { hideNotice, notice } from '../../../mobile/Notice'
 import { IS_MOBILE } from '../lib/platform'
+import { lockedBack } from '../lib/practice'
 import { isTop } from '../lib/undo'
-import { historyKey, shownDrawings, useStore, type Tool } from '../store/useStore'
+import { historyKey, replayOf, shownDrawings, useStore, type Tool } from '../store/useStore'
 
 export const TOOLS: [Tool, LucideIcon, string][] = [
   ['cursor', MousePointer2, msg('Auswahl')],
@@ -63,11 +64,21 @@ export const TOOLS: [Tool, LucideIcon, string][] = [
 // A thin divider before each group: Fibonacci, Elliott, the rest.
 const GROUP_STARTS = new Set<Tool>(['fib', 'elliott', 'sine'])
 
+/** Stepped back in replay, a change to a box with a practice trade is refused with a note (lib/practice.ts lockedBack). */
+export function refusedBack(ids: string[]): boolean {
+  const r = replayOf(useStore.getState())
+  if (!r || !lockedBack(r, ids)) return false
+  notice(t('Zum Handeln bis zur letzten Kerze vorgehen'))
+  return true
+}
+
 /** Undo (or redo) the last drawing step of the visible chart (store undoDrawing/redoDrawing, lib/undo.ts). */
 export function stepBack(redo = false): void {
   // A delete note's "Undo" no longer means what it says once the steps moved.
   hideNotice()
   const s = useStore.getState()
+  const next = s.history[historyKey(s)]?.[redo ? 'redo' : 'undo'].at(-1)
+  if (next && refusedBack(next.changes.map((c) => c.id))) return
   if ((redo ? s.redoDrawing() : s.undoDrawing()) === 'gone') notice(t('Schritt nicht mehr möglich'))
 }
 
@@ -154,7 +165,7 @@ export default function DrawingToolbar() {
       </button>
       {selectedId && (
         <button
-          onClick={() => deleteWithNote(() => removeDrawing(selectedId), 1)}
+          onClick={() => !refusedBack([selectedId]) && deleteWithNote(() => removeDrawing(selectedId), 1)}
           title={t('Ausgewählte Zeichnung löschen (Entf)')}
           aria-label={t('Ausgewählte Zeichnung löschen')}
           className={`${btn} text-down hover:bg-line`}
@@ -163,7 +174,7 @@ export default function DrawingToolbar() {
         </button>
       )}
       <button
-        onClick={async () => count && (await ask(t('Alle {count} Zeichnungen für {symbol} löschen?', { count, symbol }), t('Löschen'), { danger: true })) && deleteWithNote(clearDrawings, count)}
+        onClick={async () => count && !refusedBack((shownDrawings(useStore.getState()) ?? []).map((d) => d.id)) && (await ask(t('Alle {count} Zeichnungen für {symbol} löschen?', { count, symbol }), t('Löschen'), { danger: true })) && deleteWithNote(clearDrawings, count)}
         disabled={!count}
         title={t('Alle Zeichnungen für {symbol} löschen', { symbol })}
         aria-label={t('Alle Zeichnungen löschen')}

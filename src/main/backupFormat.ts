@@ -43,6 +43,8 @@ export interface Backup {
    * main imports it (archiveFile.ts), so here only the shape counts.
    */
   archive?: { archive: string; summary: unknown }
+  /** Paper-trading lines as one text; missing in older files, checked line by line when main imports it. */
+  practice?: string
 }
 
 // Fixed cost: an imported file cannot pick parameters that make deriving the key hang.
@@ -154,6 +156,7 @@ export function parseBackup(text: string): Backup {
     store: cleanStore,
     analyses: checkAnalyses(v.analyses),
     keys: keys as SealedKeys | null,
-    ...(isObj(v.archive) && typeof v.archive.archive === 'string' && { archive: { archive: v.archive.archive, summary: v.archive.summary } })
+    ...(isObj(v.archive) && typeof v.archive.archive === 'string' && { archive: { archive: v.archive.archive, summary: v.archive.summary } }),
+    ...(typeof v.practice === 'string' && { practice: v.practice })
   }
 }

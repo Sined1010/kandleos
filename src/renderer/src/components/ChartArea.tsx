@@ -57,6 +57,7 @@ import { useBack } from '../../../mobile/useBack'
 import { metaFor, useChartMeta } from '../store/chartMeta'
 import { drawingsKey, replayOf, useQuotes, useStore } from '../store/useStore'
 import { aheadBefore, appendNewer, barEnd, finished, presentEdge, replayBundleMs } from '../lib/replay'
+import { loadReveal, running as tradeRunning, straddles } from '../lib/practice'
 import { notice } from '../../../mobile/Notice'
 import { alarmClock, isArmed } from '../../../shared/alarms'
 import { drawingOf, lineNow } from '../lib/lineAlarms'
@@ -486,7 +487,15 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           if (was === null || was === 'error') more()
           return was === null || was === 'loading'
         }
+        const rt = useStore.getState().replay[tab]
+        // A bar reaching over the front would run waiting/open trades through prices before the front.
+        if (rt?.trades.some(tradeRunning) && straddles(bar, rt.front.time, timeframe, rt.timeZone)) {
+          st.ahead.unshift(bar)
+          notice(t('Zum Weiterspielen eine andere Kerzengröße wählen'))
+          return false
+        }
         push(bar)
+        useStore.getState().revealBar(tab, bar, timeframe)
         // Not after an error: playback would ask again on every tick.
         if (st.ahead.length < AHEAD_LOW && st.state === null) more()
         showAhead()
@@ -501,6 +510,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         api.candles.setData(kept.map(toBar))
         api.volume.setData(kept.map(toVol))
         dataRef.current = kept
+        useStore.getState().markReplayBack(tab)
         if (st.state === 'end') st.state = null
         showAhead()
         dropForecast()
@@ -524,7 +534,15 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
             if (!active) return
             const shown = finished(candles, time, timeframe, r.timeZone)
             if (!shown.length) return tooOld()
-            show({ candles: shown, currency: r.currency, timezone: r.timeZone, provider })
+            // A date start can leave the replay time past the front: a smaller size then shows bars after it, which count
+            // for trades in order; with running trades a bar over the front and all after it wait ahead (→ meets the lock).
+            const rt = useStore.getState().replay[tab]
+            const { reveal, keep } = loadReveal(shown, rt?.front.time ?? 0, timeframe, r.timeZone, !!rt?.trades.some(tradeRunning))
+            // Nothing before the bar over the front: this size has no data to show there.
+            if (!keep) return tooOld()
+            st.ahead.unshift(...shown.slice(keep))
+            show({ candles: shown.slice(0, keep), currency: r.currency, timezone: r.timeZone, provider })
+            for (const b of reveal) useStore.getState().revealBar(tab, b, timeframe)
             goodTf.current = { timeframe, range: useStore.getState().range }
             st.ready = true
             more()
@@ -1329,7 +1347,12 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
 
   /** Starts the replay at `time` with the live load's source, currency and zone; not over stored or missing candles. */
   const startAt = (time: number) => {
-    if (dataRef.current.length && !status) useStore.getState().startReplay(time, { provider: older.current.provider, currency, timeZone: timezoneRef.current })
+    if (!dataRef.current.length || status) return
+    // The front is the last bar the replay shows. A start before the loaded bars has none yet: time 0 lets the first
+    // revealed bar set it, and orders stay blocked till then (orderBlock).
+    const last = finished(dataRef.current, time, timeframe, timezoneRef.current).at(-1)
+    const front = last ? { time: barEnd(last.time, timeframe, timezoneRef.current), close: last.close } : { time: 0, close: NaN }
+    useStore.getState().startReplay(time, { provider: older.current.provider, currency, timeZone: timezoneRef.current }, front)
   }
   // Picking the start: a click on a finished candle starts there; the chart stays movable.
   useEffect(() => {

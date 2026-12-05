@@ -697,8 +697,8 @@ export const EN: Record<string, string> = {
     'No backup selected',
   'Daten sichern':
     'Back up data',
-  'Watchlist, Zeichnungen, Chart-Stände, Alarme, Indikatoren, Chart-Tabs, Einstellungen, gespeicherte Analysen und das Prognose-Archiv als Datei sichern, z. B. für einen neuen Rechner.':
-    'Save the watchlist, drawings, saved charts, alarms, indicators, chart tabs, settings, saved analyses and the forecast archive to a file, e.g. for a new computer.',
+  'Watchlist, Zeichnungen, Chart-Stände, Alarme, Indikatoren, Chart-Tabs, Einstellungen, gespeicherte Analysen, das Prognose-Archiv und das Übungskonto als Datei sichern, z. B. für einen neuen Rechner.':
+    'Save the watchlist, drawings, saved charts, alarms, indicators, chart tabs, settings, saved analyses, the forecast archive and the practice account to a file, e.g. for a new computer.',
   'API-Keys mitexportieren (mit Passwort verschlüsselt)':
     'Include API keys (encrypted with a password)',
   'Passwort (mind. 8 Zeichen)':
@@ -723,8 +723,8 @@ export const EN: Record<string, string> = {
     'Contains encrypted API keys. Enter the password to import them, or leave it empty.',
   'Passwort für die API-Keys':
     'Password for the API keys',
-  'Ersetzt Watchlist, Zeichnungen, Chart-Stände, Alarme, Einstellungen und das Prognose-Archiv auf diesem Rechner; gespeicherte Analysen kommen dazu. KandleOS lädt danach neu.':
-    'Replaces the watchlist, drawings, saved charts, alarms, settings and forecast archive on this computer; saved analyses are added. KandleOS then reloads.',
+  'Ersetzt Watchlist, Zeichnungen, Chart-Stände, Alarme, Einstellungen, das Prognose-Archiv und das Übungskonto auf diesem Rechner; gespeicherte Analysen kommen dazu. KandleOS lädt danach neu.':
+    'Replaces the watchlist, drawings, saved charts, alarms, settings, forecast archive and practice account on this computer; saved analyses are added. KandleOS then reloads.',
   'Bereiche anpassen':
     'Adjust ranges',
   'Bereiche so breit machen, wie sie im Rückblick hätten sein müssen; der Median bleibt gleich. Mit 30 Rückblicken am verlässlichsten.':
@@ -1323,6 +1323,7 @@ export const EN: Record<string, string> = {
   'Erklärung': 'Explanation',
   'Risiko je Trade in %': 'Risk per trade in %',
   'Gebühr je Order': 'Fee per order',
+  'Spread (%)': 'Spread (%)',
   'Bruchstücke erlaubt': 'Fractional shares allowed',
   '{n} Stück': '{n} units',
   'Stk.': 'units',
@@ -1359,6 +1360,7 @@ export const EN: Record<string, string> = {
   'So nah an der Gegenwart ist noch kein Replay möglich': 'Replay cannot start this close to the present yet',
   'Der Zeitpunkt liegt in der Zukunft': 'That point in time is in the future',
   'Für diese Kerzengröße gibt es so alte Daten nicht': 'This candle size has no data that far back',
+  'Zum Weiterspielen eine andere Kerzengröße wählen': 'Choose another candle size to keep playing',
   Abspielen: 'Play',
   Anhalten: 'Pause',
   'Eine Kerze weiter': 'Next candle',
@@ -1376,5 +1378,46 @@ export const EN: Record<string, string> = {
   'Entf, Rücktaste': 'Delete, Backspace',
   'Umschalt+F': 'Shift+F',
   'Diese Übersicht': 'This overview',
-  'Im Replay nicht verfügbar': 'Not available in replay'
+  'Im Replay nicht verfügbar': 'Not available in replay',
+  // Paper trading in replay (lib/practice.ts, services/practice.ts)
+  'Übungskonto nicht geladen': 'Practice account not loaded',
+  'Zum Handeln bis zur letzten Kerze vorgehen': 'Go forward to the latest candle to trade',
+  'Für Übungs-Trades Kontogröße im Positionsrechner eintragen': 'Enter an account size in the position calculator for practice trades',
+  'Umrechnungskurs fehlt – im Positionsrechner eintragen': 'Exchange rate missing – enter it in the position calculator',
+  'verkauft': 'sold',
+  'zurückgekauft': 'bought back',
+  'Kontowährung geändert – Übungskonto zurücksetzen': 'Account currency changed – reset the practice account',
+  'Übungskonto konnte nicht geladen werden': 'Practice account could not be loaded',
+  'Übungsbuchung konnte nicht gespeichert werden': 'Practice booking could not be saved',
+  // Paper trading display (PracticeCard, PracticePanel, ReplayBar)
+  wartet: 'waiting',
+  offen: 'open',
+  gebucht: 'booked',
+  verfallen: 'lapsed',
+  abgebrochen: 'aborted',
+  'Ergebnis bisher': 'Result so far',
+  'Stückzahl wäre 0 – Order verfällt': 'Units would be 0 – order lapses',
+  // Managing an open practice trade (PracticeCard, DrawingOverlay)
+  'Alles verkaufen': 'Sell all',
+  'Teil verkaufen': 'Sell part',
+  'Alles zurückkaufen': 'Buy back all',
+  'Teil zurückkaufen': 'Buy back part',
+  Zurückkaufen: 'Buy back',
+  Stück: 'Units',
+  Einheit: 'Unit',
+  Menge: 'Amount',
+  'Ergibt 0 Stück – nichts ausgeführt': 'Comes to 0 units – nothing done',
+  'urspr. Stop': 'orig. stop',
+  Übung: 'Practice',
+  Übungskonto: 'Practice account',
+  'Übungskonto {amount}': 'Practice account {amount}',
+  'Übungs-Trades zeigen': 'Show practice trades',
+  'seit Start': 'since start',
+  'Offene Trades': 'Open trades',
+  'Noch keine Übungs-Trades': 'No practice trades yet',
+  '{n} Ausstiege': '{n} exits',
+  'Übungskonto zurücksetzen': 'Reset practice account',
+  'Erst offene Trades und Orders schließen': 'Close open trades and orders first',
+  'Übungskonto auf {amount} zurücksetzen? Die Liste beginnt neu.': 'Reset the practice account to {amount}? The list starts afresh.',
+  Zurücksetzen: 'Reset'
 }
