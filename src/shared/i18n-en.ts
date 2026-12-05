@@ -248,6 +248,8 @@ export const EN: Record<string, string> = {
     'Pre-/after-market is only available for stocks with candles shorter than a day',
   'Vor-/Nachbörse': 'Pre/after market',
   'Punkt {n} von {total} · Esc bricht ab': 'Point {n} of {total} · Esc cancels',
+  'Auf den Einstieg klicken · Esc bricht ab': 'Click the entry · Esc cancels',
+  'Fadenkreuz schieben · ⊕ setzt den Einstieg': 'Move the crosshair · ⊕ sets the entry',
 
   // Drawing tools
   Auswahl: 'Select',

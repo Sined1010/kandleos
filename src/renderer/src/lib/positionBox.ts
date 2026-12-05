@@ -60,6 +60,35 @@ export function boxState(alarms: Alarm[], d: BoxDrawing, now: number): 'running'
 }
 
 /**
+ * A box without alarms over the bars it spans (left edge up to its right edge): the first bar touching the entry
+ * opens the trade, and the first bar reaching target or stop decides, the stop on a tie. In the entry bar only the
+ * stop counts (the order inside it is unknown; as practice trades, lib/practice.ts). Null: no entry, no side reached,
+ * or the box starts before the loaded bars.
+ */
+export function pastHit(d: BoxDrawing, bars: { time: number; high: number; low: number }[]): { side: 'target' | 'stop'; time: number } | null {
+  const [e, t, s, r] = d.points
+  if (!bars.length || bars[0].time > e.time) return null
+  const up = d.type === 'long'
+  // First bar at the left edge (bars are sorted by time).
+  let lo = 0
+  for (let hi = bars.length; lo < hi; ) {
+    const mid = (lo + hi) >> 1
+    if (bars[mid].time < e.time) lo = mid + 1
+    else hi = mid
+  }
+  let open = false
+  for (let i = lo; i < bars.length && bars[i].time < r.time; i++) {
+    const b = bars[i]
+    const entryBar = !open
+    open ||= b.low <= e.price && e.price <= b.high
+    if (!open) continue
+    if (up ? b.low <= s.price : b.high >= s.price) return { side: 'stop', time: b.time }
+    if (!entryBar && (up ? b.high >= t.price : b.low <= t.price)) return { side: 'target', time: b.time }
+  }
+  return null
+}
+
+/**
  * A handle dragged: 0 the whole box (time and price), 1 the target and 2 the stop (price, kept on their side of the
  * entry), 3 the right edge (time, kept right of the left edge; it is the alarms' end too). `freeStop`: the stop may
  * cross the entry (an open practice trade securing its gain).

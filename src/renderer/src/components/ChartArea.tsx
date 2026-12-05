@@ -1354,6 +1354,27 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
     const front = last ? { time: barEnd(last.time, timeframe, timezoneRef.current), close: last.close } : { time: 0, close: NaN }
     useStore.getState().startReplay(time, { provider: older.current.provider, currency, timeZone: timezoneRef.current }, front)
   }
+  // Picking the start: the candle under the mouse stands out and what the replay hides first is dimmed.
+  const [pickTime, setPickTime] = useState<number | null>(null)
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    if (!api || !replayPick) return
+    const onMove = (p: MouseEventParams<Time>) => {
+      const end = p.time === undefined || !p.point ? Infinity : barEnd(p.time as number, timeframe, timezoneRef.current)
+      // Only a candle a click would start at.
+      setPickTime(end <= Math.min(Date.now() / 1000, presentEdge(Date.now() / 1000, timeframe, isCrypto(symbol))) ? (p.time as number) : null)
+    }
+    // Scrolling or zooming moves the candle under a still mouse.
+    const onRange = () => redraw((n) => n + 1)
+    api.chart.subscribeCrosshairMove(onMove)
+    api.chart.timeScale().subscribeVisibleLogicalRangeChange(onRange)
+    return () => {
+      api.chart.unsubscribeCrosshairMove(onMove)
+      api.chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRange)
+      setPickTime(null)
+    }
+  }, [api, replayPick, timeframe, symbol])
+  const pickX = api && replayPick && pickTime !== null ? api.chart.timeScale().timeToCoordinate(pickTime as Time) : null
   // Picking the start: a click on a finished candle starts there; the chart stays movable.
   useEffect(() => {
     if (!api || !replayPick) return
@@ -1503,6 +1524,14 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         {/* isolate: keeps the chart canvases' z-indexes from stacking above the drawing overlay */}
         {/* The analysis panel takes the right edge; the chart narrows so its price axis (with the target line) stays visible. */}
         <div ref={containerRef} className={`absolute inset-0 isolate ${replayPick ? 'cursor-crosshair' : ''}`} style={{ right: sideOpen ? AGENTS_WIDTH : 0 }} />
+        {api && pickX !== null && (
+          // Start candle (accent band) and the bars the replay hides at first (dimmed), over the plot area only.
+          // No z-index: above the candles, below the legend and the drawings that follow it.
+          <div className="pointer-events-none absolute left-0 top-0" style={{ width: api.chart.timeScale().width(), bottom: api.chart.timeScale().height() }}>
+            <div className="absolute inset-y-0 bg-accent/20" style={{ left: pickX - api.chart.timeScale().options().barSpacing / 2, width: api.chart.timeScale().options().barSpacing }} />
+            <div className="absolute inset-y-0 right-0 border-l border-accent bg-bg/70" style={{ left: Math.max(0, pickX + api.chart.timeScale().options().barSpacing / 2) }} />
+          </div>
+        )}
         {api && currency && (
           // In the empty corner below the price axis (the chart library has no axis title; tick labels fill the axis itself).
           <span

@@ -22,7 +22,7 @@ import {
   sinePrice
 } from '../lib/geometry'
 import { anchoredVwap, anchorIndex } from '../lib/indicators'
-import { BOX_BARS, boxNumbers, boxState, dragBox, endAgain, newBox, positionSize, type BoxDrawing } from '../lib/positionBox'
+import { BOX_BARS, boxNumbers, boxState, dragBox, endAgain, newBox, pastHit, positionSize, type BoxDrawing } from '../lib/positionBox'
 import { accountCurrency, positionSetup } from '../lib/fx'
 import {
   boxLook, boxReach, endNotBefore, fixedBox, fixedGrip, lockedBack, orderBlock, practiceBox, practiceOf, snapEntry, steppedBack, tradeView, unitsOf,
@@ -626,10 +626,13 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     // A practice box shows its trade: waiting/open as watching, closed at target or stop with that side, else grey.
     const pr = practiceOfBox(d.id)
     const view = pr && replayTab ? tradeView(pr.booked, pr.live, replayTab.front) : null
+    // Without alarms (often a "what if" in the past) the loaded bars tell which side was reached.
+    const past = view || mine.some((a) => a.line?.part === 'target' || a.line?.part === 'stop') ? null : pastHit(d, data)
     const state = view
       ? boxLook(view.state, pr?.live?.outcome ?? pr?.booked?.exits.at(-1)?.reason)
-      : // Not alarmClock(replayTime): it never goes more than 2 h behind now.
-        boxState(mine, d, replayTime ?? alarmClock(quote?.time))
+      : (past?.side ??
+        // Not alarmClock(replayTime): it never goes more than 2 h behind now.
+        boxState(mine, d, replayTime ?? alarmClock(quote?.time)))
     const n = boxNumbers(d)
     const grey = state === 'expired'
     const upColor = grey ? BOX_GREY : THEME.up
@@ -659,9 +662,10 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     const qty = units && units > 0 ? units.toLocaleString(locale(), { maximumFractionDigits: 6 }) : null
     const sideLabel = `${d.type === 'long' ? 'Long' : 'Short'} ${ratio}${qty ? ` · ${t('{n} Stück', { n: qty })}` : ''}`
     const halo = { paintOrder: 'stroke' as const, stroke: THEME.bg, strokeWidth: 3, strokeLinejoin: 'round' as const }
-    const reached = mine.find((a) => a.triggeredAt !== undefined && (a.line?.part === 'target' || a.line?.part === 'stop'))
-    const checkX = reached ? toX(reached.triggeredAt!) : null
-    const checkY = reached ? (reached.line!.part === 'target' ? yt : yst) : null
+    const alarmHit = mine.find((a) => a.triggeredAt !== undefined && (a.line?.part === 'target' || a.line?.part === 'stop'))
+    const reached = alarmHit ? { side: alarmHit.line!.part as 'target' | 'stop', time: alarmHit.triggeredAt! } : past
+    const checkX = reached ? toX(reached.time) : null
+    const checkY = reached ? (reached.side === 'target' ? yt : yst) : null
     // A stop moved past the entry: the box spans entry, target and stop; the original stop stays as a dashed line.
     const top = Math.min(yt, yst, ye)
     const fill = pr?.live?.fill ?? pr?.booked?.open
@@ -730,7 +734,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
         )}
         {checkX !== null && checkY !== null && (
           <g pointerEvents="none">
-            <circle cx={checkX} cy={checkY} r={8} fill={reached!.line!.part === 'target' ? THEME.up : THEME.down} />
+            <circle cx={checkX} cy={checkY} r={8} fill={reached!.side === 'target' ? THEME.up : THEME.down} />
             <path d={`M${checkX - 4} ${checkY}l3 3 5-6`} fill="none" stroke={THEME.bg} strokeWidth={2} />
           </g>
         )}
@@ -1687,12 +1691,16 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
           )}
         </div>
       )}
-      {tool !== 'cursor' && CLICKS[tool] > 1 && (
+      {tool !== 'cursor' && (CLICKS[tool] > 1 || tool === 'long' || tool === 'short') && (
         // Bottom centre: the top is taken by the legend row.
         <div className={`pointer-events-none absolute ${bottomBar} left-1/2 z-10 -translate-x-1/2 rounded-lg bg-panel/90 px-2.5 py-1 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur`}>
-          {IS_MOBILE
-            ? t('Fadenkreuz schieben · ⊕ setzt Punkt {n} von {total}', { n: draft.length + 1, total: CLICKS[tool] })
-            : t('Punkt {n} von {total} · Esc bricht ab', { n: draft.length + 1, total: CLICKS[tool] })}
+          {tool === 'long' || tool === 'short'
+            ? IS_MOBILE
+              ? t('Fadenkreuz schieben · ⊕ setzt den Einstieg')
+              : t('Auf den Einstieg klicken · Esc bricht ab')
+            : IS_MOBILE
+              ? t('Fadenkreuz schieben · ⊕ setzt Punkt {n} von {total}', { n: draft.length + 1, total: CLICKS[tool] })
+              : t('Punkt {n} von {total} · Esc bricht ab', { n: draft.length + 1, total: CLICKS[tool] })}
         </div>
       )}
     </>

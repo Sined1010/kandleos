@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { boxNumbers, boxState, dragBox, endAgain, newBox, positionSize, type BoxDrawing, type SizeInput } from './positionBox.ts'
+import { boxNumbers, boxState, dragBox, endAgain, newBox, pastHit, positionSize, type BoxDrawing, type SizeInput } from './positionBox.ts'
 import type { Alarm } from '../../../shared/alarms.ts'
 import type { Candle } from '../../../shared/types.ts'
 
@@ -237,4 +237,27 @@ test('boxNumbers: a stop on the profit side counts positive, reward to risk is t
   const short = boxNumbers(box('short', 53, 50, 52))
   close(short.stopAbs, 1)
   assert.equal(boxNumbers(box('long', 53, 56, 53)).ratio, Infinity)
+})
+
+// Box from 100 to 200 (box()): bars every 20 s, the entry bar first.
+const bar = (time: number, low: number, high: number) => ({ time, low, high })
+
+test('pastHit: after the entry bar, the first side a bar reaches decides', () => {
+  const long = box('long', 100, 110, 95)
+  assert.deepEqual(pastHit(long, [bar(100, 99, 101), bar(120, 100, 105), bar(140, 104, 111), bar(160, 90, 100)]), { side: 'target', time: 140 })
+  assert.deepEqual(pastHit(box('short', 100, 90, 105), [bar(100, 99, 101), bar(120, 100, 106)]), { side: 'stop', time: 120 })
+})
+
+test('pastHit: stop on a tie, nothing without the entry, inside the entry bar or past the right edge', () => {
+  const long = box('long', 100, 110, 95)
+  assert.deepEqual(pastHit(long, [bar(100, 99, 101), bar(120, 94, 111)]), { side: 'stop', time: 120 })
+  // The entry is first touched at 140; a bar before it reaching the target does not count.
+  assert.deepEqual(pastHit(long, [bar(100, 102, 104), bar(120, 104, 112), bar(140, 99, 103), bar(160, 103, 111)]), { side: 'target', time: 160 })
+  assert.equal(pastHit(long, [bar(100, 102, 104), bar(120, 104, 112)]), null)
+  // Order inside the entry bar is unknown: only the stop counts there.
+  assert.deepEqual(pastHit(long, [bar(100, 94, 111), bar(120, 99, 101)]), { side: 'stop', time: 100 })
+  assert.equal(pastHit(long, [bar(100, 99, 111), bar(120, 99, 101)]), null)
+  assert.equal(pastHit(long, [bar(80, 90, 120), bar(100, 99, 101), bar(200, 90, 120)]), null)
+  // Left edge before the loaded bars: the trade's start is unknown.
+  assert.equal(pastHit(long, [bar(120, 99, 101), bar(140, 104, 111)]), null)
 })
