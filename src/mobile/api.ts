@@ -177,6 +177,8 @@ export async function createMobileApi(): Promise<Api> {
     // Paper trading needs the replay, which only the PC has.
     practice: { list: async () => [], append: async () => {} },
     journal: { saveCsv: async () => null },
+    // The phone shares through Android (share.ts) instead.
+    chartImage: async () => null,
     modelReady: () => (pc('model.ready') as Promise<boolean>).catch(() => false),
     onForecastProgress: (cb) => {
       progress.add(cb)

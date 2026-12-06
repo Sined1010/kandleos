@@ -77,6 +77,7 @@ import { loadEvents, useEventsData } from '../services/events'
 import { usePractice } from '../services/practice'
 import ForecastLoader, { BrandLoader } from './ForecastLoader'
 import FullscreenButton from './FullscreenButton'
+import SnapButton from './SnapButton'
 import { ForecastSettings, ForecastSummary, ForecastTip, type ForecastResult } from './ForecastInfo'
 import IndicatorLegend, { type LegendGroup } from './IndicatorLegend'
 import MarketBadge, { QuoteChip } from './MarketBadge'
@@ -180,6 +181,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   const maxSteps = forecastRun.horizon === 'auto' ? 64 : forecastRun.horizon
   const containerRef = useRef<HTMLDivElement>(null)
   const legendRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const dataRef = useRef<Candle[]>([])
   const [api, setApi] = useState<ChartApi | null>(null)
   const [data, setData] = useState<Candle[]>([])
@@ -1666,7 +1668,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
     />
   )
   return (
-    <div className="absolute inset-0 flex flex-col">
+    <div ref={rootRef} className="absolute inset-0 flex flex-col">
       {/* A second finger is zooming, not choosing: only the first one clears the selection. */}
       <div className="relative min-h-0 flex-1" onPointerDown={(e) => e.isPrimary && select(null)}>
         {/* isolate: keeps the chart canvases' z-indexes from stacking above the drawing overlay */}
@@ -1774,7 +1776,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           onPointerDown={(e) => e.stopPropagation()}
         >
           {summary}
-          <div className="relative flex">
+          <div className="snap-hide relative flex">
             <button
               onClick={toggleForecast}
               aria-label={fcLabel}
@@ -1833,6 +1835,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
             kiSlot
           )}
         {fc.result && fcHover && !pillTip && (
+          // Static wrapper: the tip still places itself against the chart box.
+          <div className="snap-hide">
           <ForecastTip
             result={fc.result}
             index={fcHover.index}
@@ -1843,10 +1847,11 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
             intraday={TF_SECONDS[timeframe] < 86400}
             candles={forecastView.style === 'candles'}
           />
+          </div>
         )}
         {pillTip && (
           <div
-            className="pointer-events-none absolute z-30 w-max max-w-xs whitespace-pre-line rounded-lg border border-line bg-panel/95 px-3 py-2 text-xs text-white shadow-xl shadow-black/40"
+            className="snap-hide pointer-events-none absolute z-30 w-max max-w-xs whitespace-pre-line rounded-lg border border-line bg-panel/95 px-3 py-2 text-xs text-white shadow-xl shadow-black/40"
             style={{ left: Math.max(4, Math.min(pillTip.x + 12, (containerRef.current?.clientWidth ?? 0) - 330)), top: Math.max(4, pillTip.y - 52) }}
           >
             <PartLines parts={pillTip.parts} />
@@ -1854,7 +1859,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         )}
         {!IS_MOBILE && (replayOn || replayPick) && (
           // With its settings menu open above the notice (z-[65], App), which would cover the menu.
-          <div className="absolute left-1/2 z-30 w-max -translate-x-1/2 has-[[role=menu]]:z-[66]" style={{ bottom: (api?.chart.timeScale().height() ?? 28) + 8 }}>
+          <div className="snap-hide absolute left-1/2 z-30 w-max -translate-x-1/2 has-[[role=menu]]:z-[66]" style={{ bottom: (api?.chart.timeScale().height() ?? 28) + 8 }}>
             <ReplayBar
               mode={replayOn ? 'on' : 'pick'}
               playing={playing}
@@ -1880,7 +1885,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           </div>
         )}
         {olderHint && !status && (
-          <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 rounded-md border border-line bg-panel/80 px-2 py-1 text-xs text-muted backdrop-blur">
+          <div className="snap-hide pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 rounded-md border border-line bg-panel/80 px-2 py-1 text-xs text-muted backdrop-blur">
             {t(OLDER_HINT[olderHint])}
           </div>
         )}
@@ -1903,7 +1908,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       </div>
       {agentsSetup && <AgentsSetup onClose={() => setAgentsSetup(false)} />}
       {/* mobile-ranges: hidden in the phone's full screen (mobile.css). */}
-      <div className="mobile-ranges flex h-8 shrink-0 items-center border-t border-line bg-panel px-2">
+      <div className="mobile-ranges relative flex h-8 shrink-0 items-center border-t border-line bg-panel px-2">
+        {/* The picture's footer (lib/chartSnap.ts fills in the text): over the bar, only while a picture is taken. */}
+        <div data-snap-label className="snap-show absolute inset-0 z-10 items-center bg-panel px-3 text-xs text-muted" />
         <div className="flex gap-0.5 overflow-x-auto" role="group" aria-label={t('Zeitraum')}>
           {RANGES.map((r) => (
             <button
@@ -1935,6 +1942,19 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           <Moon size={IS_MOBILE ? 13 : 11} />
           {!IS_MOBILE && t('Vor-/Nachbörse')}
         </button>
+        {!IS_MOBILE && (
+          <SnapButton
+            symbol={symbol}
+            timeframe={timeframe}
+            replayBar={replayOn ? data.at(-1)?.time : undefined}
+            chart={api?.chart ?? null}
+            // The chart and the bar below it; the analysis panel at the right edge is not part of the picture.
+            area={() => {
+              const r = rootRef.current?.getBoundingClientRect()
+              return r ? new DOMRect(r.x, r.y, r.width - (sideOpen ? AGENTS_WIDTH : 0), r.height) : null
+            }}
+          />
+        )}
         {!IS_MOBILE && <FullscreenButton />}
       </div>
     </div>

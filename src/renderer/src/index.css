@@ -321,3 +321,9 @@ input[type='number']::-webkit-inner-spin-button {
     12%, 75% { opacity: 1; }
   }
 }
+
+/* Chart as a picture (lib/chartSnap.ts): for the moment of the picture controls vanish without moving anything,
+   and the footer line (KandleOS · symbol · candle size · when) covers the bar below the chart. */
+.snap-show { display: none; }
+.snapping .snap-show { display: flex; }
+.snapping .snap-hide { visibility: hidden !important; }

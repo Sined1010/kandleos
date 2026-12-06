@@ -897,7 +897,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     const fixedOf = replayTab ? practiceOfBox(d.id) : null
     const handles = (selected || preview) &&
       xs.map((x, i) => fixedGrip(fixedOf, i) ? null : (
-        <g key={`h${i}`}>
+        <g key={`h${i}`} className="snap-hide">
           <circle
             cx={x}
             cy={ys[i]}
@@ -1506,7 +1506,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
           </g>
         )}
         {IS_MOBILE && drawingMode && aim && (
-          <g pointerEvents="none">
+          <g pointerEvents="none" className="snap-hide">
             <line x1={0} x2={width} y1={aim.y} y2={aim.y} stroke={THEME.text} strokeDasharray="3 3" />
             <line x1={aim.x} x2={aim.x} y1={0} y2={height} stroke={THEME.text} strokeDasharray="3 3" />
             <circle cx={aim.x} cy={aim.y} r={4} fill="none" stroke={COLOR} strokeWidth={1.5} />
@@ -1515,7 +1515,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
       </svg>
       {IS_MOBILE && drawingMode && aim && series.coordinateToPrice(aim.y) !== null && (
         <span
-          className="pointer-events-none absolute z-20 rounded bg-accent px-1 text-[11px] tabular-nums text-white"
+          className="snap-hide pointer-events-none absolute z-20 rounded bg-accent px-1 text-[11px] tabular-nums text-white"
           style={{ left: width + 2, top: aim.y - 8 }}
         >
           {fmt(series.coordinateToPrice(aim.y)!)}
@@ -1526,7 +1526,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
           onClick={placeAim}
           disabled={!aim}
           aria-label={t('Punkt setzen')}
-          className="absolute bottom-16 right-16 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-white shadow-glow disabled:opacity-40"
+          className="snap-hide absolute bottom-16 right-16 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-white shadow-glow disabled:opacity-40"
         >
           <Crosshair size={26} />
         </button>
@@ -1540,7 +1540,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
           aria-label={t('Text eingeben')}
           onBlur={(e) => commitText(textEdit, e.currentTarget.value)}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === 'Escape') && e.currentTarget.blur()}
-          className="pointer-events-auto absolute z-20 w-48 rounded border border-accent/60 bg-panel px-1 font-semibold text-slate-100 outline-none"
+          className="snap-hide pointer-events-auto absolute z-20 w-48 rounded border border-accent/60 bg-panel px-1 font-semibold text-slate-100 outline-none"
           // Baseline of the input text roughly on the drawing's point, as with the 13 px default.
           style={{ left: editAt[0], top: editAt[1] - (textEdit.size ?? TEXT_SIZE) - 4, fontSize: textEdit.size ?? TEXT_SIZE }}
         />
@@ -1550,7 +1550,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
         // chart underneath does not clear the selection. One column: the box's card sits above the bar whatever its height.
         <div
           ref={IS_MOBILE ? undefined : noticeAbove}
-          className={`pointer-events-none absolute ${bottomBar} left-1/2 z-10 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1.5 ${styled.type === 'long' || styled.type === 'short' ? 'w-max' : ''}`}
+          className={`snap-hide pointer-events-none absolute ${bottomBar} left-1/2 z-10 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1.5 ${styled.type === 'long' || styled.type === 'short' ? 'w-max' : ''}`}
         >
           {/* A practice box shows its trade instead: the calculator's units and risk no longer change it. */}
           {(styled.type === 'long' || styled.type === 'short') && !practiceOfBox(styled.id) && (

@@ -66,7 +66,7 @@ export default function Notice({ raised = false }: { raised?: boolean }) {
   return (
     <div
       role="status"
-      className={`pointer-events-none ${IS_MOBILE ? 'fixed' : 'absolute'} inset-x-0 z-[65] flex justify-center px-4`}
+      className={`snap-hide pointer-events-none ${IS_MOBILE ? 'fixed' : 'absolute'} inset-x-0 z-[65] flex justify-center px-4`}
       // Phone: above the 6rem bars (watchlist sheet, drawing bar), which grow by the navigation inset.
       style={{ bottom: IS_MOBILE ? 'calc(7rem + var(--sab, 0px))' : `max(${raised ? '8rem' : '6rem'}, ${floor + 8}px)` }}
     >

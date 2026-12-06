@@ -1,4 +1,4 @@
-import { MismatchDirection, type IChartApi, type ISeriesApi, type MouseEventParams, type SeriesType, type Time } from 'lightweight-charts'
+import { CrosshairMode, MismatchDirection, type IChartApi, type ISeriesApi, type MouseEventParams, type SeriesType, type Time } from 'lightweight-charts'
 import { useEffect, useRef, useState } from 'react'
 import { byScreen, coveredTicks, spread } from './tagSpread'
 
@@ -125,10 +125,11 @@ export default function PriceTags({ chart, series, tags, right = 0, crossColor }
     }
   }, [chart, series])
 
-  // The crosshair's own labels are hidden in the chart options; these replace them.
+  // The crosshair's own labels are hidden in the chart options; these replace them. The chart still reports the pointer
+  // when its crosshair is hidden (the chart picture, chartSnap.ts): no labels then either.
   useEffect(() => {
     const onMove = (p: MouseEventParams<Time>) => {
-      if (!p.point || p.paneIndex === undefined) return setCross(null)
+      if (!p.point || p.paneIndex === undefined || chart.options().crosshair.mode === CrosshairMode.Hidden) return setCross(null)
       const s = p.paneIndex === 0 ? series : chart.panes()[p.paneIndex]?.getSeries()[0]
       const price = s?.coordinateToPrice(p.point.y)
       const x = p.time === undefined ? null : chart.timeScale().timeToCoordinate(p.time)
