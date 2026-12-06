@@ -27,7 +27,7 @@ import { backtest, bandScale, checkCutoffs, forecastCandles, historyNeeded, Q, s
 import type { Decision } from '../../../shared/agents'
 import { locale, msg, t } from '../../../shared/i18n'
 import { phaseAt } from '../../../shared/market'
-import { barsKey, regularBars } from '../../../shared/patterns'
+import { barsKey, regularBars, regularTail, RESULT_TAIL, settledAt, type PatternResult } from '../../../shared/patterns'
 import { entryContext } from '../lib/entryContext'
 import {
   FORECAST_MIN_BARS,
@@ -57,8 +57,9 @@ import PriceTags, { noteTicks, trackTicks, type Tag } from '../../../mobile/Pric
 import { useBack } from '../../../mobile/useBack'
 import { metaFor, useChartMeta } from '../store/chartMeta'
 import { drawingsKey, replayOf, setEntryContextSource, useQuotes, useStore } from '../store/useStore'
-import { aheadBefore, appendNewer, barEnd, finished, presentEdge, replayBundleMs } from '../lib/replay'
+import { afterStart, aheadBefore, appendNewer, barEnd, finished, presentEdge, replayBundleMs } from '../lib/replay'
 import { outcomeText, pillText, type ForecastOutcome } from '../lib/replayForecast'
+import { resultsNotice } from '../lib/patternText'
 import { loadReveal, running as tradeRunning, straddles } from '../lib/practice'
 import { notice } from '../../../mobile/Notice'
 import { alarmClock, isArmed } from '../../../shared/alarms'
@@ -260,8 +261,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   const goodTf = useRef<{ timeframe: Timeframe; range: RangeId | null } | null>(null)
   // Replay steps of the load effect; `flush` shows a step still bundled.
   const stepRef = useRef<{ forward: (bundled?: boolean) => boolean; back: () => void; flush: () => void } | null>(null)
-  // Settled replay forecasts: notice, and with `held` (playback, "pause at AI result") the hold below. Set by the load effect.
-  const outcomeRef = useRef<((outcomes: ForecastOutcome[], held: boolean) => void) | null>(null)
+  // Settled replay forecasts and pattern results: notice, and with `held` (playback, "pause at AI/pattern result") the hold below. Set by the load effect.
+  const outcomeRef = useRef<((outcomes: ForecastOutcome[], held: boolean, patterns?: PatternResult[]) => void) | null>(null)
   // Playback waits until then; the notice has its own timer, so the pause needs this one.
   const holdUntil = useRef(0)
   const [playing, setPlaying] = useState(false)
@@ -270,6 +271,12 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   useEffect(() => {
     if (!holdAi) holdUntil.current = 0
   }, [holdAi])
+  const holdPatterns = useStore((s) => s.replayHoldPatterns)
+  // Also the patterns switched off (Indikatoren): their pause makes no sense without them.
+  const patternsOn = useStore((s) => s.indicators.patterns.on)
+  useEffect(() => {
+    if (!holdPatterns || !patternsOn) holdUntil.current = 0
+  }, [holdPatterns, patternsOn])
   // For runForecast: its async closure sees the `playing` of the click.
   const playingRef = useRef(false)
   playingRef.current = playing
@@ -518,10 +525,18 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           () => active && mark('error')
         )
       }
-      const report = (outcomes: ForecastOutcome[], held: boolean): void => {
-        if (!outcomes.length) return
-        notice(outcomes.map(outcomeText).join(' · '), undefined, HOLD_MS)
-        if (!held || !useStore.getState().replayHoldAi) return
+      // The last AI line and until when it shows: a pattern result on the next bars keeps it on top instead of replacing it.
+      let ai = { text: '', until: 0 }
+      const report = (outcomes: ForecastOutcome[], held: boolean, patterns: PatternResult[] = []): void => {
+        // Nothing new settled: no notice (the kept AI line only joins a new one).
+        if (!outcomes.length && !patterns.length) return
+        if (outcomes.length) ai = { text: outcomes.map(outcomeText).join(' · '), until: Date.now() + HOLD_MS }
+        const kept = Date.now() < ai.until ? ai.text : ''
+        const text = [kept, resultsNotice(patterns)].filter(Boolean).join('\n')
+        if (!text) return
+        notice(text, undefined, HOLD_MS)
+        const s = useStore.getState()
+        if (!held || !((outcomes.length && s.replayHoldAi) || (patterns.length && s.replayHoldPatterns))) return
         holdUntil.current = Date.now() + HOLD_MS
         // The bar it settled on shows during the pause (with its pill).
         commit()
@@ -555,13 +570,25 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         if (st.ahead.length < AHEAD_LOW && st.state === null) more()
         showAhead()
         if (!bundled) commit()
+        // Patterns this bar settles, on the regular bars the pattern layer reads (rt.timeZone: the zone show() put in the chart meta).
+        let pats: PatternResult[] = []
+        const phaseOf = (time: number) => phaseAt(symbol, rt?.timeZone, time)
+        // A shaded pre/post bar settles nothing: skip it before regularTail walks back over the whole pre/post run.
+        const shaded = extended && intraday && ['pre', 'post'].includes(phaseOf(bar.time) ?? '')
+        if (rt && !shaded && useStore.getState().indicators.patterns.on && afterStart(bar.time, rt.start, timeframe, rt.timeZone)) {
+          const tail = regularTail(dataRef.current, phaseOf, extended, intraday, RESULT_TAIL)
+          // Safety net: push may have dropped the bar (older than the last one), then it is not the tail's end.
+          if (tail.at(-1)?.time === bar.time) pats = settledAt(tail, tail.length - 1)
+        }
         // Held only while playback runs: a held → key also steps bundled, and a manual step gets only the notice.
-        report(outcomes, playingRef.current)
+        report(outcomes, playingRef.current, pats)
         return true
       }
       const back = (): void => {
         const bars = dataRef.current
         if (!st.ready || bars.length < 2) return
+        // The forecast of the kept AI line may be unsettled again.
+        ai = { text: '', until: 0 }
         st.ahead.unshift(bars.at(-1)!)
         const kept = bars.slice(0, -1)
         api.candles.setData(kept.map(toBar))
@@ -1832,7 +1859,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           </div>
         )}
         {!IS_MOBILE && (replayOn || replayPick) && (
-          <div className="absolute left-1/2 z-30 w-max -translate-x-1/2" style={{ bottom: (api?.chart.timeScale().height() ?? 28) + 8 }}>
+          // With its settings menu open above the notice (z-[65], App), which would cover the menu.
+          <div className="absolute left-1/2 z-30 w-max -translate-x-1/2 has-[[role=menu]]:z-[66]" style={{ bottom: (api?.chart.timeScale().height() ?? 28) + 8 }}>
             <ReplayBar
               mode={replayOn ? 'on' : 'pick'}
               playing={playing}

@@ -41,7 +41,7 @@ export default function Notice({ raised = false }: { raised?: boolean }) {
         <div
           className={`${leaving ? 'note-out' : 'note-in'} flex items-center gap-3 rounded-xl border border-line bg-panel/95 px-4 py-2.5 text-white shadow-2xl shadow-black/50 backdrop-blur ${IS_MOBILE ? 'text-base' : 'text-sm'}`}
         >
-          <span>{text}</span>
+          <span className="whitespace-pre-line">{text}</span>
           {action && (
             <>
               <button

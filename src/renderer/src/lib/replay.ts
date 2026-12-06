@@ -13,6 +13,9 @@ export function barEnd(time: number, tf: Timeframe, zone?: string): number {
   return months ? futureTimes([time], TF_SECONDS[tf], 1, zone, months)[0] : time + TF_SECONDS[tf]
 }
 
+/** True if a bar ended after `start`: it was still running at the start, or came later. */
+export const afterStart = (time: number, start: number, tf: Timeframe, zone?: string): boolean => barEnd(time, tf, zone) > start
+
 /** The leading bars that ended by `limit`. One rule for the cut at the replay time, at a section's `before` and at now. */
 export function finished(candles: Candle[], limit: number, tf: Timeframe, zone?: string): Candle[] {
   const open = candles.findIndex((c) => barEnd(c.time, tf, zone) > limit)
@@ -58,6 +61,8 @@ export function appendNewer(last: number, section: Candle[], limit: number, tf: 
 export interface ReplayTab {
   symbol: string
   time: number
+  /** Replay time at the start. Results only for bars revealed after it (patterns). */
+  start: number
   provider?: CandleProvider
   currency: string
   timeZone?: string

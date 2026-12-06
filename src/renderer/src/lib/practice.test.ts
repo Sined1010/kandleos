@@ -229,7 +229,7 @@ test('closeOut: open → exit at front.close with reason; waiting → cancelled,
 })
 
 const tab = (trades: PracticeTrade[], drawings: BoxDrawing[], front: Front = { time: 2 * H, close: 104 }, back?: true): ReplayTab => ({
-  symbol: 'AAPL', time: front.time, currency: 'USD', drawings, front, trades, round: 1, ...(back && { back })
+  symbol: 'AAPL', time: front.time, start: front.time, currency: 'USD', drawings, front, trades, round: 1, ...(back && { back })
 })
 const RESET: PracticeLine = { v: 1, at: 1, reset: { id: 'r', start: 10000, currency: 'USD' } }
 

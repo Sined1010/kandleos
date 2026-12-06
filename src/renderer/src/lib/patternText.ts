@@ -1,5 +1,6 @@
 import { msg, t } from '../../../shared/i18n.ts'
-import type { LookBack, PatternId } from '../../../shared/patterns.ts'
+import { HORIZON, PATTERN_NAME, type Dir, type LookBack, type PatternId, type PatternResult } from '../../../shared/patterns.ts'
+import { pct1 } from './replayForecast.ts'
 
 /** What a pattern can mean, in everyday words; never a buy or sell sign. */
 export const PATTERN_INFO: Record<PatternId, string> = {
@@ -32,3 +33,23 @@ export function lookBackLines(lb: LookBack, stepSeconds: number): string[] {
   const pct = (v: number) => Math.round(v * 100)
   return [t('Im Rückblick richtig: {x} % · ohne Muster {y} %', { x: pct(lb.hit), y: pct(lb.base) }), last]
 }
+
+const res = (ok: boolean) => (ok ? t('getroffen') : t('verfehlt'))
+
+/** Move with sign (real minus); no sign when it shows as 0,0. */
+const signed = (move: number) => {
+  const s = pct1(Math.abs(move))
+  return /[1-9]/.test(s) ? (move < 0 ? '−' : '+') + s : s
+}
+
+export const resultLine = (r: Pick<PatternResult, 'id' | 'ok' | 'move'>): string =>
+  t('{name} {res} · {move} in {n} Kerzen', { name: PATTERN_NAME[r.id], res: res(r.ok), move: signed(r.move), n: HORIZON })
+
+/** The move a pattern hinted at, for the result pill's tooltip. */
+export const dirText = (dir: Dir): string => (dir === 'up' ? t('deutete auf steigend') : t('deutete auf fallend'))
+
+export const resultsNotice = (rs: PatternResult[]): string =>
+  rs.length === 1 ? resultLine(rs[0]) : rs.map((r) => `${PATTERN_NAME[r.id]} ${res(r.ok)}`).join(' · ')
+
+export const waitText = (id: PatternId, left: number): string =>
+  left === 1 ? t('{name}: Ergebnis in 1 Kerze', { name: PATTERN_NAME[id] }) : t('{name}: Ergebnis in {n} Kerzen', { name: PATTERN_NAME[id], n: left })

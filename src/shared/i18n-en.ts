@@ -1532,6 +1532,14 @@ export const EN: Record<string, string> = {
     'AI forecast ended: direction {dir} · off by {err} (price stays the same: {naive})',
   getroffen: 'hit',
   verfehlt: 'missed',
+  'deutete auf steigend': 'pointed up',
+  'deutete auf fallend': 'pointed down',
   'Diese Prognose zählt nicht – zum Werten an der vordersten Kerze einschalten': 'This forecast does not count – switch it on at the latest candle to have it evaluated',
-  'Bei KI-Ergebnis anhalten': 'Pause on AI result'
+  'Replay-Einstellungen': 'Replay settings',
+  'Bei Ergebnis anhalten': 'Pause on result',
+  'Hinweis und ✓/✗-Pille kommen immer; angehalten wird ca. 4 s.': 'The notice and ✓/✗ pill always appear; playback pauses for about 4 s.',
+  'Kerzenmuster unter „Indikatoren“ einschalten': 'Turn on candlestick patterns under “Indicators”',
+  '{name} {res} · {move} in {n} Kerzen': '{name} {res} · {move} in {n} candles',
+  '{name}: Ergebnis in 1 Kerze': '{name}: result in 1 candle',
+  '{name}: Ergebnis in {n} Kerzen': '{name}: result in {n} candles'
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { aheadBefore, aheadSpan, appendNewer, barEnd, finished, historyKey, knownBy, knownEvents, presentEdge, replayBundleMs, replayOf, shownDrawings, withShown, type ReplayTab } from './replay.ts'
+import { afterStart, aheadBefore, aheadSpan, appendNewer, barEnd, finished, historyKey, knownBy, knownEvents, presentEdge, replayBundleMs, replayOf, shownDrawings, withShown, type ReplayTab } from './replay.ts'
 import { TF_SECONDS, type Candle, type Timeframe } from '../../../shared/types.ts'
 import type { Drawing } from '../store/useStore.ts'
 import type { ChartEvent, InsiderDeal } from '../../../shared/events.ts'
@@ -83,7 +83,7 @@ test('replayBundleMs: 0.5 s up to 4,000 bars, 1 s above', () => {
 
 const d = (id: string) => ({ id, type: 'hline', price: 1 }) as Drawing
 const live = { activeTab: 't1', symbol: 'BTCUSDT', drawings: { 't1:BTCUSDT': [d('real')] }, replay: {} as Record<string, ReplayTab> }
-const on = { ...live, replay: { t1: { symbol: 'BTCUSDT', time: 900, currency: 'USDT', drawings: [d('practice')], front: { time: 900, close: 1 }, trades: [], round: 1 } } }
+const on = { ...live, replay: { t1: { symbol: 'BTCUSDT', time: 900, start: 900, currency: 'USDT', drawings: [d('practice')], front: { time: 900, close: 1 }, trades: [], round: 1 } } }
 
 test('replayOf: only while the tab still shows the replayed symbol', () => {
   assert.equal(replayOf(live), undefined)
@@ -130,4 +130,15 @@ test('knownEvents: a known buy counts as in a cluster only once the cluster is k
   // Once the whole cluster is public both keep the mark.
   const after = Date.UTC(2024, 4, 22) / 1000
   assert.deepEqual(knownEvents([cluster, early, late], after, 'UTC'), [cluster, early, late])
+})
+
+test('afterStart: a bar still running at the start counts, a finished one not', () => {
+  const start = utc(2024, 0, 2, 10) + 1800 // 10:30
+  assert.equal(afterStart(utc(2024, 0, 2, 10), start, '1h'), true)
+  assert.equal(afterStart(utc(2024, 0, 2, 9), start, '1h'), false)
+  assert.equal(afterStart(utc(2024, 0, 2, 11), start, '1h'), true)
+  // 1D bar dated at New York midnight (05:00 UTC): running at noon that day, finished the day after.
+  const day = utc(2024, 0, 2, 5)
+  assert.equal(afterStart(day, day + 7 * 3600, '1D', 'America/New_York'), true)
+  assert.equal(afterStart(day, day + DAY, '1D', 'America/New_York'), false)
 })

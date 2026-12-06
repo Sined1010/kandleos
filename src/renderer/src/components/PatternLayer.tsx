@@ -4,14 +4,18 @@
 import type { IChartApi, ISeriesApi, MouseEventParams, Time } from 'lightweight-charts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { phaseAt } from '../../../shared/market'
-import { barsKey, currentPatterns, findPatterns, framePieces, lookBack, PATTERN_NAME, patternGroup, regularBars, trendAt } from '../../../shared/patterns'
+import { barsKey, currentPatterns, findPatterns, framePieces, lookBack, PATTERN_NAME, patternGroup, regularBars, replayMarks, trendAt, type ReplayMark } from '../../../shared/patterns'
 import { TF_SECONDS, type Candle, type Timeframe } from '../../../shared/types'
 import { onChartTap, TAP, type TapHandler } from '../lib/chartTap'
 import { eventNear } from '../lib/patternHit'
-import { PatternMarks, type PatternMark } from '../lib/patternMarks'
+import { PatternMarks, type PatternMark, type ResultMark } from '../lib/patternMarks'
+import { dirText, resultLine, waitText } from '../lib/patternText'
 import { IS_MOBILE } from '../lib/platform'
+import { afterStart } from '../lib/replay'
+import { THEME } from '../lib/theme'
 import { useEventsUi } from '../store/eventsUi'
 import { usePatternsUi } from '../store/patternsUi'
+import { replayOf, useStore } from '../store/useStore'
 import { useBack } from '../../../mobile/useBack'
 import PatternCard, { type PatternItem } from './PatternCard'
 
@@ -55,14 +59,20 @@ export default function PatternLayer({ chart, series, data, symbol, timeframe, t
   const intraday = step < 86400
   const key = barsKey(data, lastRunning)
 
-  // Recounted when the bars change (barsKey), not on every tick of the running bar. All current patterns lie within
-  // the last few bars: one frame, one pill, one card (two pills side by side would cover each other).
-  const groups = useMemo<Group[]>(() => {
+  // Recounted when the bars change (barsKey), not on every tick of the running bar.
+  const read = useMemo(() => {
     const idx = regularBars(data, (t) => phaseAt(symbol, timeZone, t), extended, intraday)
     const bars = idx.map((i) => data[i])
     const last = bars.length - 1 - (lastRunning && idx.at(-1) === data.length - 1 ? 1 : 0)
+    return { idx, bars, last, hits: last < 0 ? [] : findPatterns(bars, last) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- data changes on every tick; barsKey says when to recount
+  }, [key, extended, symbol, timeframe, timeZone, intraday])
+
+  // All current patterns lie within the last few bars: one frame, one pill, one card (two pills side by side would
+  // cover each other).
+  const groups = useMemo<Group[]>(() => {
+    const { idx, bars, last, hits } = read
     if (last < 0) return []
-    const hits = findPatterns(bars, last)
     const g = patternGroup(bars, currentPatterns(hits, last))
     if (!g) return []
     const items = g.hits.map<PatternItem>((h) => ({
@@ -75,8 +85,38 @@ export default function PatternLayer({ chart, series, data, symbol, timeframe, t
     const pieces = framePieces(idx, g.start, g.end).map(([a, b]) => ({ from: data[a].time, to: data[b].time }))
     const near = data.slice(Math.max(0, idx[g.start] - 2), idx[g.end] + 3).map((c) => c.time)
     return [{ from: g.from, to: g.to, hi: g.hi, lo: g.lo, pieces, near, items }]
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- data changes on every tick; barsKey says when to recount
-  }, [key, extended, symbol, timeframe, timeZone, intraday])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- data is the one read was made from; read says when to recount
+  }, [read])
+
+  // Replay: ✓/✗ under the patterns settled since the start (the notice's afterStart rule), "…" under older ones still
+  // waiting. Hover ids 'res:<end bar time>:<PatternId>'.
+  const start = useStore((s) => (IS_MOBILE ? undefined : replayOf(s)?.start))
+  const back = useStore((s) => replayOf(s)?.back)
+  const results = useMemo(() => {
+    const byId = new Map<string, ReplayMark>()
+    const marks: (Omit<ResultMark, 'clear'> & { times: number[] })[] = []
+    const { bars, last, hits } = read
+    if (start === undefined || last < 0) return { byId, marks }
+    const first = bars.findIndex((c) => afterStart(c.time, start, timeframe, timeZone))
+    // ← back before the start: nothing shown can settle, so no "…" that would vanish without ✓/✗. At the start itself
+    // (no bar after it yet) only the waiting "…", which the next steps settle.
+    if (first < 0 && back) return { byId, marks }
+    for (const r of replayMarks(bars, hits, last, first < 0 ? bars.length : first)) {
+      const id = `res:${bars[r.end].time}:${r.id}`
+      byId.set(id, r)
+      const own = bars.slice(r.start, r.end + 1)
+      marks.push({
+        id,
+        // The middle candle; of two the later one.
+        time: bars[Math.ceil((r.start + r.end) / 2)].time,
+        lo: Math.min(...own.map((c) => c.low)),
+        times: own.map((c) => c.time),
+        text: r.ok === null ? '…' : r.ok ? '✓' : '✗',
+        color: r.ok === null ? THEME.pattern : r.ok ? THEME.up : THEME.down
+      })
+    }
+    return { byId, marks }
+  }, [read, start, back, timeframe, timeZone])
 
   const sides = useEventsUi((s) => s.badgeSides)
   const marks = useMemo<PatternMark[]>(
@@ -116,7 +156,10 @@ export default function PatternLayer({ chart, series, data, symbol, timeframe, t
     }
   }, [series])
   useEffect(() => prim.current?.setMarks(marks), [marks])
-
+  useEffect(
+    () => prim.current?.setResults(results.marks.map(({ times, ...m }) => ({ ...m, clear: times.some((t) => sides[t] === 'below' || sides[t] === 'both') }))),
+    [results, sides]
+  )
   useEffect(() => {
     const ids = [...new Set(groups.flatMap((g) => g.items.map((i) => i.hit.id)))]
     usePatternsUi.setState({ current: ids, span: groups[0] ? { from: groups[0].from, to: groups[0].to } : null })
@@ -131,11 +174,16 @@ export default function PatternLayer({ chart, series, data, symbol, timeframe, t
   // PC: hover shows the card, a click keeps it until Esc or a click beside it. Event boxes open only over their own
   // badge (EventLayer), so the object under the mouse decides and hovering never opens both.
   const [hover, setHover] = useState<number | null>(null)
+  // Replay: the result pill under the mouse; its text is looked up at render, so it follows the replay.
+  const [tipAt, setTipAt] = useState<{ id: string; x: number; y: number } | null>(null)
+  // The chart moves on under a resting mouse while replay plays: the tooltip would stay at a pill no longer there.
+  useEffect(() => setTipAt(null), [results])
   useEffect(() => {
     if (IS_MOBILE) return
     const onMove = (p: MouseEventParams<Time>) => {
       const id = p.hoveredObjectId
       setHover(isPattern(id) ? Number(id.slice(4)) : null)
+      setTipAt(typeof id === 'string' && id.startsWith('res:') && p.point ? { id, x: p.point.x, y: p.point.y } : null)
     }
     const onClick = (p: MouseEventParams<Time>) => {
       const id = p.hoveredObjectId
@@ -226,7 +274,18 @@ export default function PatternLayer({ chart, series, data, symbol, timeframe, t
     if (b && (b.offsetWidth !== box.w || b.offsetHeight !== box.h)) setBox({ w: b.offsetWidth, h: b.offsetHeight })
   })
 
-  if (!shown) return null
+  // Looks like the KI pill's tooltip (ChartArea pillTip).
+  const r = tipAt && results.byId.get(tipAt.id)
+  const tip = r && (
+    <div
+      className="pointer-events-none absolute z-30 w-max max-w-xs whitespace-pre-line rounded-lg border border-line bg-panel/95 px-3 py-2 text-xs text-white shadow-xl shadow-black/40"
+      style={{ left: Math.max(4, Math.min(tipAt.x + 12, chart.chartElement().clientWidth - 330)), top: Math.max(4, tipAt.y - 52) }}
+    >
+      {r.ok === null ? waitText(r.id, r.left) : resultLine({ id: r.id, ok: r.ok, move: r.move }) + '\n' + dirText(r.dir)}
+    </div>
+  )
+
+  if (!shown) return tip
   if (IS_MOBILE)
     return (
       <PhoneCard
@@ -242,7 +301,7 @@ export default function PatternLayer({ chart, series, data, symbol, timeframe, t
   const piece = shown.pieces.at(-1) ?? shown
   const a = ts.timeToCoordinate(piece.from as Time)
   const b = ts.timeToCoordinate(piece.to as Time)
-  if (a === null || b === null) return null
+  if (a === null || b === null) return tip
   const half = Math.max(3, ts.options().barSpacing / 2) + 2
   const top0 = (series.priceToCoordinate(shown.hi) ?? 0) - 6
   const width = ts.width()
@@ -251,10 +310,13 @@ export default function PatternLayer({ chart, series, data, symbol, timeframe, t
   const left = Math.max(0, Math.min(beside, width - box.w))
   const top = Math.max(0, Math.min(top0, height - box.h))
   return (
-    // Opened by hover it lets the mouse through, wrapper included: over the pill it would take the hover from the chart
-    // and close again at once (it opens right over the pill when that is wider than the frame).
-    <div ref={boxRef} className={`absolute z-40 ${open?.pinned ? '' : 'pointer-events-none'}`} style={{ left, top }}>
-      <PatternCard items={shown.items} step={step} onClose={open?.pinned ? () => usePatternsUi.setState({ open: null }) : undefined} className={open?.pinned ? 'relative' : 'pointer-events-none relative'} />
-    </div>
+    <>
+      {tip}
+      {/* Opened by hover it lets the mouse through, wrapper included: over the pill it would take the hover from the
+          chart and close again at once (it opens right over the pill when that is wider than the frame). */}
+      <div ref={boxRef} className={`absolute z-40 ${open?.pinned ? '' : 'pointer-events-none'}`} style={{ left, top }}>
+        <PatternCard items={shown.items} step={step} onClose={open?.pinned ? () => usePatternsUi.setState({ open: null }) : undefined} className={open?.pinned ? 'relative' : 'pointer-events-none relative'} />
+      </div>
+    </>
   )
 }

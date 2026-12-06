@@ -21,7 +21,7 @@ const fc = (o: Partial<ReplayForecast> = {}): ReplayForecast => ({
   baseTime: 10 * H, base: 100, tf: '1h', steps: [q(101, 2), q(102, 2), q(103, 2)], factor: null, shown: shownOf(), hidden: false, bars: [], ...o
 })
 const tabOf = (o: Partial<ReplayTab> = {}): ReplayTab => ({
-  symbol: 'BTCUSDT', time: 0, currency: 'USD', drawings: [], front: { time: 0, close: 100 }, trades: [], round: 1, ...o
+  symbol: 'BTCUSDT', time: 0, start: 0, currency: 'USD', drawings: [], front: { time: 0, close: 100 }, trades: [], round: 1, ...o
 })
 let ids = 0
 const stamp = { at: 1_700_000_000_000, id: () => `id${++ids}` }

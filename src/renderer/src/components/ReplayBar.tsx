@@ -1,5 +1,5 @@
-import { CircleQuestionMark, Pause, Play, SkipForward, Sparkles, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronUp, CircleQuestionMark, Pause, Play, Settings, SkipForward, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { locale, msg, t } from '../../../shared/i18n'
 import { ledger } from '../../../shared/practice'
 import { isCrypto, TF_SECONDS } from '../../../shared/types'
@@ -47,7 +47,6 @@ export default function ReplayBar(p: {
   const posAccount = useStore((s) => s.posAccount)
   const posCurrency = useStore((s) => s.posCurrency)
   const language = useStore((s) => s.language)
-  const hold = useStore((s) => s.replayHoldAi)
   const { balance, pct } = accountChange(book, posAccount)
   const cur = book.currency ?? accountCurrency(posCurrency, language)
   const openPractice = () => {
@@ -106,16 +105,7 @@ export default function ReplayBar(p: {
                 {n}×
               </button>
             ))}
-            {/* Playback pauses while a settled AI forecast's notice shows. */}
-            <button
-              onClick={() => useStore.getState().setReplayHoldAi(!hold)}
-              aria-pressed={hold}
-              title={t('Bei KI-Ergebnis anhalten')}
-              aria-label={t('Bei KI-Ergebnis anhalten')}
-              className={`ml-1 rounded px-1.5 py-0.5 ${hold ? 'bg-brand text-white' : 'text-muted hover:bg-line hover:text-white'}`}
-            >
-              <Sparkles size={14} />
-            </button>
+            <ReplaySettings />
           </div>
           {time !== undefined && (
             <span className="border-l border-line pl-1.5 tabular-nums">
@@ -141,6 +131,71 @@ export default function ReplayBar(p: {
       <button onClick={p.onExit} title={exit} aria-label={exit} className={btn}>
         <X size={14} />
       </button>
+    </div>
+  )
+}
+
+/** Gear button with a menu: which settled results pause playback (AI forecast, candlestick pattern). */
+function ReplaySettings(): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const holdAi = useStore((s) => s.replayHoldAi)
+  const holdPatterns = useStore((s) => s.replayHoldPatterns)
+  const patternsOn = useStore((s) => s.indicators.patterns.on)
+  // The bar stops pointerdown, so outside clicks are caught in the capture phase.
+  useEffect(() => {
+    if (!open) return
+    const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', down, true)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('pointerdown', down, true)
+      document.removeEventListener('keydown', key)
+    }
+  }, [open])
+  const item = 'flex w-full items-center justify-between gap-3 rounded px-2 py-1 text-left enabled:hover:bg-line disabled:text-muted disabled:opacity-60'
+  const mark = (on: boolean) => <span className={on ? 'text-brand' : 'text-transparent'}>✓</span>
+  return (
+    <div ref={ref} className="relative ml-1">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={t('Replay-Einstellungen')}
+        aria-label={t('Replay-Einstellungen')}
+        className={`relative flex items-center gap-0.5 ${btn}`}
+      >
+        <Settings size={14} />
+        <ChevronUp size={10} />
+        {(holdAi || (holdPatterns && patternsOn)) && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-brand" />}
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label={t('Replay-Einstellungen')}
+          className="absolute bottom-full right-0 z-40 mb-2 w-64 rounded-lg border border-line bg-panel/95 p-2 text-xs text-slate-300 shadow-2xl backdrop-blur"
+        >
+          <div className="text-sm font-semibold text-white">{t('Replay-Einstellungen')}</div>
+          <div className="mb-1 text-muted">{t('Bei Ergebnis anhalten')}</div>
+          <button role="menuitemcheckbox" aria-checked={holdAi} onClick={() => useStore.getState().setReplayHoldAi(!holdAi)} className={item}>
+            <span>✨ {t('KI-Prognose')}</span>
+            {mark(holdAi)}
+          </button>
+          <button
+            role="menuitemcheckbox"
+            aria-checked={holdPatterns}
+            disabled={!patternsOn}
+            title={patternsOn ? undefined : t('Kerzenmuster unter „Indikatoren“ einschalten')}
+            onClick={() => useStore.getState().setReplayHoldPatterns(!holdPatterns)}
+            className={item}
+          >
+            <span>{t('Kerzenmuster')}</span>
+            {mark(holdPatterns)}
+          </button>
+          <div className="mt-1 border-t border-line px-2 pt-1 text-muted">{t('Hinweis und ✓/✗-Pille kommen immer; angehalten wird ca. 4 s.')}</div>
+        </div>
+      )}
     </div>
   )
 }

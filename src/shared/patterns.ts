@@ -198,7 +198,7 @@ export function verdictOf(n: number, hit: number, base: number): Verdict {
   return hit - base > 2 * se ? 'better' : base - hit > 2 * se ? 'worse' : 'none'
 }
 
-const right = (c: Candle[], k: number, dir: Dir) => (dir === 'up' ? c[k + HORIZON].close > c[k].close : c[k + HORIZON].close < c[k].close)
+export const right = (c: Candle[], k: number, dir: Dir) => (dir === 'up' ? c[k + HORIZON].close > c[k].close : c[k + HORIZON].close < c[k].close)
 
 /**
  * How often pattern `id` was right HORIZON bars later, against every bar with the same trend before that did not end
@@ -234,17 +234,19 @@ export function lookBack(c: Candle[], hits: PatternHit[], id: PatternId, lastFin
   return { n, hit, base, verdict: verdictOf(n, hit, base) }
 }
 
+/** Whether a bar is read for patterns: with extended hours on an intraday chart, pre/post bars are not; phase null keeps it. */
+const keptBar = (phase: (t: number) => string | null, extended: boolean, intraday: boolean) => (b: Candle) => {
+  const p = extended && intraday ? phase(b.time) : null
+  return p !== 'pre' && p !== 'post'
+}
+
 /**
  * Indices of the bars patterns are read from: with extended hours shown on an intraday chart, the bars the chart shades
  * (pre/post) are skipped; a missing schedule (phase null) keeps the bar, so such exchanges still show patterns.
  */
 export function regularBars(c: Candle[], phase: (t: number) => string | null, extended: boolean, intraday: boolean): number[] {
-  const all = c.map((_, i) => i)
-  if (!extended || !intraday) return all
-  return all.filter((i) => {
-    const p = phase(c[i].time)
-    return p !== 'pre' && p !== 'post'
-  })
+  const kept = keptBar(phase, extended, intraday)
+  return c.map((_, i) => i).filter((i) => kept(c[i]))
 }
 
 /**
@@ -280,6 +282,48 @@ export function framePieces(idx: number[], start: number, end: number): [number,
     const last = out.at(-1)
     if (last && idx[k] === last[1] + 1) last[1] = idx[k]
     else out.push([idx[k], idx[k]])
+  }
+  return out
+}
+
+export interface PatternResult extends PatternHit {
+  ok: boolean
+  move: number
+}
+
+/** The patterns that ended HORIZON bars before bar k, with their result (right or missed) as of bar k. */
+export function settledAt(c: Candle[], k: number): PatternResult[] {
+  const end = k - HORIZON
+  if (end < 0 || k >= c.length) return []
+  const out: PatternResult[] = []
+  for (const id of IDS) {
+    const dir = patternAt(c, id, end)
+    if (dir) out.push({ id, start: end - PATTERN_LEN[id] + 1, end, dir, ok: right(c, end, dir), move: c[k].close / c[end].close - 1 })
+  }
+  return out
+}
+
+/** Regular bars enough for settledAt at the edge: HORIZON 5 + pattern 3 + TREND_BARS 5 + AVG_BARS 14 + reserve. */
+export const RESULT_TAIL = 32
+
+/** The last "need" bars regularBars would keep, in order; walks back from the end and stops once it has them. */
+export function regularTail(c: Candle[], phase: (t: number) => string | null, extended: boolean, intraday: boolean, need: number): Candle[] {
+  const kept = keptBar(phase, extended, intraday)
+  const out: Candle[] = []
+  for (let i = c.length - 1; i >= 0 && out.length < need; i--) if (kept(c[i])) out.push(c[i])
+  return out.reverse()
+}
+
+/** A settled pattern with its move in HORIZON bars, or (ok null) one waiting for its result `left` bars more. */
+export type ReplayMark = PatternHit & ({ ok: boolean; move: number } | { ok: null; left: number })
+
+/** Replay marks: results revealed from firstNew on, waiting for patterns older than the last 3 bars; the current ones stay as they are. `last` must be < c.length. */
+export function replayMarks(c: Candle[], hits: PatternHit[], last: number, firstNew: number): ReplayMark[] {
+  const out: ReplayMark[] = []
+  for (const h of hits) {
+    const k = h.end + HORIZON
+    if (k <= last && k >= firstNew) out.push({ ...h, ok: right(c, h.end, h.dir), move: c[k].close / c[h.end].close - 1 })
+    else if (k > last && h.end <= last - 3) out.push({ ...h, ok: null, left: k - last })
   }
   return out
 }

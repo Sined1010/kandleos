@@ -239,9 +239,12 @@ interface State extends PositionPrefs {
    * as do its open AI forecasts; returns the forecasts settled by this bar.
    */
   revealBar: (tab: string, bar: Candle, tf: Timeframe) => ForecastOutcome[]
-  /** Replay pause switch "Bei KI-Ergebnis anhalten": playback stops when an AI forecast is settled. */
+  /** Replay settings menu, "Bei Ergebnis anhalten" → KI-Prognose: playback stops when an AI forecast is settled. */
   replayHoldAi: boolean
   setReplayHoldAi: (on: boolean) => void
+  /** Replay settings menu, "Bei Ergebnis anhalten" → Kerzenmuster: playback stops when a candlestick pattern result is settled. */
+  replayHoldPatterns: boolean
+  setReplayHoldPatterns: (on: boolean) => void
   /** Records a forecast shown at the front; settles it at once if its bars are all there. */
   addReplayForecast: (tab: string, f: ReplayForecast) => ForecastOutcome[]
   /** The replay reached the present: open forecasts of size `tf` settled on the bars they got (replayForecast settleAtEnd). */
@@ -632,7 +635,7 @@ export const useStore = create<State>()(
           const ended = replayEnded(s, s.activeTab, out)
           // A stack left from an earlier replay of this symbol (orphaned by a sync) would only hold dead steps.
           const { [`${drawingsKey(s)}:replay`]: _, ...history } = ended.history
-          const replay = { ...ended.replay, [s.activeTab]: { symbol: s.symbol, time, ...src, front, round: Date.now(), trades: [], drawings: [] } }
+          const replay = { ...ended.replay, [s.activeTab]: { symbol: s.symbol, time, start: time, ...src, front, round: Date.now(), trades: [], drawings: [] } }
           return { replay, history, replayPick: false, selectedId: null, tool: 'cursor' as const }
         }),
       endReplay: () =>
@@ -654,6 +657,8 @@ export const useStore = create<State>()(
       },
       replayHoldAi: true,
       setReplayHoldAi: (replayHoldAi) => set({ replayHoldAi }),
+      replayHoldPatterns: false,
+      setReplayHoldPatterns: (replayHoldPatterns) => set({ replayHoldPatterns }),
       addReplayForecast: (tab, f) => {
         const s = get()
         const r = s.replay[tab]
@@ -1010,6 +1015,7 @@ export const useStore = create<State>()(
         eventsOn,
         eventsSeen,
         replayHoldAi,
+        replayHoldPatterns,
         updateCheck,
         updateLatest,
         updateCheckedAt
@@ -1033,6 +1039,7 @@ export const useStore = create<State>()(
         eventsOn,
         eventsSeen,
         replayHoldAi,
+        replayHoldPatterns,
         names,
         symbol,
         timeframe,
