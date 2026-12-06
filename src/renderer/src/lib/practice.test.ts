@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  accountChange, advance, atFront, boxLook, boxReach, closeOut, endNotBefore, entryMoved, fixedGrip, movesFilledEntry, openRest, partQty, snapEntry, unitsOf, closeOutLines, exitTrade, fillTrade, fixedBox, immediate, loadReveal, lockedBack, orderBlock, placeOrder,
+  accountChange, advance, orderPreview, atFront, boxLook, boxReach, closeOut, endNotBefore, entryMoved, fixedGrip, movesFilledEntry, openRest, partQty, snapEntry, unitsOf, closeOutLines, exitTrade, fillTrade, fixedBox, immediate, loadReveal, lockedBack, orderBlock, placeOrder,
   openEndsNotBefore, practiceBox, practiceMoney, practiceOf, reconcile, reveal, watchAfter,
   spreadPrice, stake, steppedBack, straddles, tradeView,
   type Front, type Money, type PracticeTrade, type Sizing
@@ -32,6 +32,14 @@ const order = (o: Opts = {}): PracticeTrade => placeOrder(boxOf(o), 'AAPL', '1h'
 const run = (t: PracticeTrade, bars: Candle[], m = money()) => advance(t, bars, '1h', undefined, m, NOW)
 /** A long filled at 100 in the bar at H (touch), nothing else reached. */
 const opened = (o: Opts = {}) => run(order(o), [bar(H, 101, 102, 99, 101)]).trade
+
+test('orderPreview: units and risk the fill would take now (entry 100, stop 95, 1 % of 10 000)', () => {
+  assert.deepEqual(orderPreview(order(), money()()), { qty: 20, risk: 100 })
+  // Same as fillTrade at the entry.
+  assert.equal(run(order({ close: 99 }), [bar(H, 99, 101, 98, 100)]).trade.fill?.qty, 20)
+  // Capped by the free money: the risk is what 10 units lose at the stop, not 2 % of the balance.
+  assert.deepEqual(orderPreview(order({ sizing: { riskPct: 2 } }), money({ free: 1000 })()), { qty: 10, risk: 50 })
+})
 
 test('placeOrder starts a waiting order at the front', () => {
   const t = order({ stop: 98, close: 97, until: 5 * H })
@@ -550,6 +558,14 @@ test('boxReach: from the trade, not the stored edge; never left of the entry', (
   assert.equal(boxReach({ live: order({ id: 'w' }) }, front, 12 * H), 12 * H)
   const lapsed = run(order({ until: 2 * H }), [bar(H, 103, 104, 102, 103)]).trade
   assert.equal(boxReach({ live: lapsed }, front, 0), 2 * H)
+})
+
+test('boxReach: a running trade reaches at least its stored edge; a lapsed one ignores it', () => {
+  const front = { time: 9 * H, close: 104 }
+  assert.equal(boxReach({ live: order({ id: 'w' }) }, front, 0, 29 * H), 29 * H)
+  assert.equal(boxReach({ live: order({ id: 'w' }) }, front, 0, 5 * H), 9 * H)
+  const lapsed = run(order({ until: 2 * H }), [bar(H, 103, 104, 102, 103)]).trade
+  assert.equal(boxReach({ live: lapsed }, front, 0, 29 * H), 2 * H)
 })
 
 test('partQty: share of the rest, money at the price, rounded down to the step, capped at the rest', () => {

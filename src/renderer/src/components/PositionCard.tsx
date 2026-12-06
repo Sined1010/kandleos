@@ -9,7 +9,7 @@ import { THEME } from '../lib/theme'
 import { useStore } from '../store/useStore'
 import PositionSettings from './PositionSettings'
 
-const RISKS = [0.5, 1, 2]
+export const RISKS = [0.5, 1, 2]
 
 // Intl accepts any three letters as a currency; a wrong one still falls back to number + code.
 // small: amounts below 1 (a price in BTC) keep 4 significant digits instead of rounding to 0.

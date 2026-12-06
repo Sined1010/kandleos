@@ -1416,6 +1416,11 @@ export const EN: Record<string, string> = {
   Übungskonto: 'Practice account',
   'Übungskonto {amount}': 'Practice account {amount}',
   'Übungs-Trades zeigen': 'Show practice trades',
+  'Im Replay: setzt einen Übungs-Trade': 'In replay: places a practice trade',
+  'ca. {n} Stück · Risiko {risk}': 'about {n} units · risk {risk}',
+  'Jetzt ergäbe das 0 Stück – die Order würde verfallen': 'Right now this gives 0 units – the order would lapse',
+  'KI-Prognose nach {k} von {n} Kerzen (Gegenwart erreicht): Richtung {dir} · {err} daneben (Kurs bleibt gleich: {naive})':
+    'AI forecast after {k} of {n} candles (present reached): direction {dir} · off by {err} (price stays the same: {naive})',
   'seit Start': 'since start',
   'Offene Trades': 'Open trades',
   'Noch keine Übungs-Trades': 'No practice trades yet',

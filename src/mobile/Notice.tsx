@@ -24,15 +24,18 @@ export function hideNotice(): void {
   timer = setTimeout(() => useNote.setState({ text: null, action: undefined, leaving: false }), OUT_MS)
 }
 
-/** Rendered once by MobileApp (above the watchlist sheet) and by the PC's App (low in the chart, above the time axis). */
-export default function Notice() {
+/**
+ * Rendered once by MobileApp (above the watchlist sheet) and by the PC's App inside the chart's box, so it centres on the
+ * chart, low above the time axis; `raised` lifts it above the replay bar.
+ */
+export default function Notice({ raised = false }: { raised?: boolean }) {
   const { text, action, leaving } = useNote()
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 z-[65] flex justify-center px-4"
+      className={`pointer-events-none ${IS_MOBILE ? 'fixed' : 'absolute'} inset-x-0 z-[65] flex justify-center px-4`}
       // Phone: above the 6rem bars (watchlist sheet, drawing bar), which grow by the navigation inset.
-      style={{ bottom: IS_MOBILE ? 'calc(7rem + var(--sab, 0px))' : '6rem' }}
+      style={{ bottom: IS_MOBILE ? 'calc(7rem + var(--sab, 0px))' : raised ? '8rem' : '6rem' }}
     >
       {text && (
         <div

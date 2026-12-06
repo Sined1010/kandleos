@@ -116,25 +116,32 @@ export default function DrawingToolbar() {
   const setMagnet = useStore((s) => s.setMagnet)
   const canUndo = useCanStep(false)
   const canRedo = useCanStep(true)
+  // In replay the box tools are how one trades: marked with a dot.
+  const replayOn = useStore((s) => !!replayOf(s))
 
   const btn = 'flex h-8 w-8 items-center justify-center rounded-lg transition'
   return (
     // Scrolls in small windows rather than cutting off the lower tools.
     <nav className="flex w-11 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-line bg-panel py-2">
-      {TOOLS.map(([id, Icon, label]) => (
-        <div key={id} className="contents">
-          {GROUP_STARTS.has(id) && <div className="my-0.5 h-px w-6 shrink-0 bg-line" />}
-          <button
-            onClick={() => setTool(id)}
-            title={t(label)}
-            aria-label={t(label)}
-            aria-pressed={tool === id}
-            className={`${btn} shrink-0 ${tool === id ? 'bg-brand text-white shadow-glow' : 'text-muted hover:bg-line hover:text-white'}`}
-          >
-            <Icon size={17} />
-          </button>
-        </div>
-      ))}
+      {TOOLS.map(([id, Icon, label]) => {
+        const trade = replayOn && (id === 'long' || id === 'short')
+        const name = trade ? `${t(label)} · ${t('Im Replay: setzt einen Übungs-Trade')}` : t(label)
+        return (
+          <div key={id} className="contents">
+            {GROUP_STARTS.has(id) && <div className="my-0.5 h-px w-6 shrink-0 bg-line" />}
+            <button
+              onClick={() => setTool(id)}
+              title={name}
+              aria-label={name}
+              aria-pressed={tool === id}
+              className={`${btn} relative shrink-0 ${tool === id ? 'bg-brand text-white shadow-glow' : 'text-muted hover:bg-line hover:text-white'}`}
+            >
+              <Icon size={17} />
+              {trade && <span aria-hidden className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-indigo-300 ring-1 ring-panel" />}
+            </button>
+          </div>
+        )
+      })}
       <div className="my-1 h-px w-6 bg-line" />
       <button
         onClick={() => setMagnet(!magnet)}

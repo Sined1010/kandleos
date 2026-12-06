@@ -20,7 +20,7 @@ import { cleanPositionPrefs, type PositionPrefs } from '../lib/fx'
 import { lineNow } from '../lib/lineAlarms'
 import { pushStep, recordStep, runStep, type Dir, type History } from '../lib/undo'
 import { historyKey, replayOf, shownDrawings, withShown, type ReplayTab } from '../lib/replay'
-import { addForecast, patchForecast, revealForecasts, type ForecastOutcome, type ReplayForecast } from '../lib/replayForecast'
+import { addForecast, patchForecast, revealForecasts, settleAtEnd, type ForecastOutcome, type ReplayForecast } from '../lib/replayForecast'
 import { cleanIndicators, emptySync, MAX_TABS, type SyncState } from '../../../shared/sync'
 import { STORE_VERSION, storeShapeOk } from '../../../shared/storeShape'
 import type { FeedStatus } from '../services/marketData'
@@ -244,6 +244,8 @@ interface State extends PositionPrefs {
   setReplayHoldAi: (on: boolean) => void
   /** Records a forecast shown at the front; settles it at once if its bars are all there. */
   addReplayForecast: (tab: string, f: ReplayForecast) => ForecastOutcome[]
+  /** The replay reached the present: open forecasts of size `tf` settled on the bars they got (replayForecast settleAtEnd). */
+  settleReplayAtEnd: (tab: string, tf: Timeframe) => ForecastOutcome[]
   updateReplayForecast: (tab: string, baseTime: number, patch: Partial<Pick<ReplayForecast, 'factor' | 'shown' | 'hidden'>>) => void
   /** All open forecasts of the tab hidden (they still count). */
   hideReplayForecasts: (tab: string) => void
@@ -253,6 +255,8 @@ interface State extends PositionPrefs {
   placePracticeOrder: (boxId: string, sizing: Sizing) => void
   /** Sells (buys back) `qty` of the open trade at the front's close; undefined = the whole rest. */
   closePracticeTrade: (boxId: string, qty?: number) => void
+  /** Risk per trade of a waiting practice order (and of the next ones, posRiskPct). */
+  setPracticeRisk: (boxId: string, riskPct: number) => void
   /** A new practice account; only while no trade of any tab is waiting or open. */
   resetPractice: (start: number, currency: string) => void
   /** 'empty': nothing to do; 'gone': the step no longer fits (changed elsewhere) and was dropped. */
@@ -659,6 +663,16 @@ export const useStore = create<State>()(
         if (fc.lines.length) hooks.book(fc.lines)
         return fc.done
       },
+      settleReplayAtEnd: (tab, tf) => {
+        const s = get()
+        const r = s.replay[tab]
+        if (!r || !hooks.loaded()) return []
+        const fc = settleAtEnd(r, tf, fcStamp())
+        if (fc.tab === r) return []
+        set({ replay: { ...s.replay, [tab]: fc.tab } })
+        if (fc.lines.length) hooks.book(fc.lines)
+        return fc.done
+      },
       updateReplayForecast: (tab, baseTime, patch) =>
         set((s) => {
           const r = s.replay[tab]
@@ -700,6 +714,14 @@ export const useStore = create<State>()(
           const res = exitTrade(t, qty ?? Infinity, r.front.close, r.front.time, 'manual', Date.now())
           out.push(...res.lines)
           return { replay: { ...s.replay, [s.activeTab]: { ...r, trades: r.trades.map((x) => (x.id === boxId ? res.trade : x)) } } }
+        }),
+      setPracticeRisk: (boxId, riskPct) =>
+        set((s) => {
+          const r = replayOf(s)
+          const live = r?.trades.find((x) => x.id === boxId && x.state === 'waiting')
+          if (!r || !live || steppedBack(r)) return {}
+          const trades = r.trades.map((x) => (x === live ? { ...x, sizing: { ...x.sizing, riskPct } } : x))
+          return { posRiskPct: riskPct, replay: { ...s.replay, [s.activeTab]: { ...r, trades } } }
         }),
       resetPractice: (start, currency) => {
         const running = allTrades(get().replay).some((t) => t.state === 'waiting' || t.state === 'open')

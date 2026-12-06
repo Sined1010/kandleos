@@ -199,6 +199,16 @@ export const stake = (t: PracticeTrade): number =>
 
 export const running = (t: PracticeTrade): boolean => t.state === 'waiting' || t.state === 'open'
 
+/** What a waiting order would buy if it filled now (fillTrade's sizing at the entry): units, and the loss at its stop. */
+export function orderPreview(t: PracticeTrade, money: Money): { qty: number; risk: number } {
+  const { rate, factor, step, riskPct, fee } = t.sizing
+  const size = positionSize({
+    entry: t.entry / factor, target: t.target / factor, stop: t.stop / factor,
+    account: money.balance, riskPct, fee, rate, step, cap: money.free
+  })
+  return { qty: size.qty, risk: 'atStop' in size ? size.atStop : 0 }
+}
+
 /** Balance from the bookings, free = balance minus the stake of the given open trades (all replay tabs). */
 export function practiceMoney(lines: PracticeLine[], open: PracticeTrade[]): Money {
   const { balance } = ledger(lines)
@@ -221,11 +231,11 @@ export function practiceOf(id: string, r: ReplayTab, booked: LedgerTrade[]): Box
 
 /**
  * Where the right edge of a practice box without an end is drawn (from the trade, not its stored edge): a running trade
- * at the front, growing with it; a booked one at its last exit; a lapsed one where it was last checked. Never left of
- * the entry (`entryTime`).
+ * at the front, growing with it, but at least to `minRunning` (the stored edge, so a box set at the front is not one
+ * bar wide); a booked one at its last exit; a lapsed one where it was last checked. Never left of the entry (`entryTime`).
  */
-export const boxReach = (p: BoxPractice, front: Front, entryTime: number): number =>
-  Math.max(entryTime, p.live && running(p.live) ? front.time : (p.booked?.exits.at(-1)?.time ?? p.live?.checkedUntil ?? front.time))
+export const boxReach = (p: BoxPractice, front: Front, entryTime: number, minRunning = -Infinity): number =>
+  Math.max(entryTime, p.live && running(p.live) ? Math.max(front.time, minRunning) : (p.booked?.exits.at(-1)?.time ?? p.live?.checkedUntil ?? front.time))
 
 /** Box `before` became `after` with another entry (price or time); a box added or removed moves no entry. */
 export function entryMoved(before: Drawing | undefined, after: Drawing | undefined): boolean {

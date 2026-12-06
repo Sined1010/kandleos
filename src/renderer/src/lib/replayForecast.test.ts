@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  addForecast, feedForecasts, outcomeLine, outcomeText, patchForecast, pct1, pillText, putForecast, revealForecasts, takeReady,
+  addForecast, feedForecasts, settleAtEnd, outcomeLine, outcomeText, patchForecast, pct1, pillText, putForecast, revealForecasts, takeReady,
   type ForecastOutcome, type ReplayForecast
 } from './replayForecast.ts'
 import type { ReplayTab } from './replay.ts'
@@ -172,6 +172,26 @@ test('a close at or below 0 or an unusable quantile is not settled', () => {
   assert.deepEqual(feedAll([fc({ steps: [q(101, 2)] })], [bar(11 * H, 0)]).done, [])
   assert.deepEqual(feedAll([fc({ steps: [q(101, 2)] })], [bar(11 * H, -5)]).done, [])
   assert.deepEqual(feedAll([fc({ steps: [q(NaN, 2)] })], [bar(11 * H, 101)]).done, [])
+})
+
+test('settleAtEnd rates open forecasts on the bars they got; none without bars or of another size', () => {
+  const part = fc({ bars: [bar(11 * H, 101), bar(12 * H, 102)] })
+  const none = fc({ baseTime: 12 * H })
+  const other = fc({ baseTime: 9 * H, tf: '4h', bars: [bar(11 * H, 101)] })
+  const tab = tabOf({ front: { time: 13 * H, close: 102 }, forecasts: [other, part, none] })
+  const r = settleAtEnd(tab, '1h', stamp)
+  assert.equal(r.done.length, 1)
+  assert.equal(r.done[0].n, 2)
+  assert.equal(r.done[0].planned, 3)
+  assert.equal(r.done[0].time, 12 * H)
+  assert.deepEqual(r.tab.forecasts, [other, none])
+  assert.equal(r.lines.length, 1)
+  const rec = 'forecast' in r.lines[0] ? r.lines[0].forecast : undefined
+  assert.equal(rec?.n, 2)
+  assert.equal('planned' in (rec ?? {}), false)
+  assert.equal(settleAtEnd(tabOf({ forecasts: [none] }), '1h', stamp).tab.forecasts?.length, 1)
+  setLang('de')
+  assert.ok(outcomeText(r.done[0]).startsWith('KI-Prognose nach 2 von 3 Kerzen (Gegenwart erreicht): Richtung getroffen'))
 })
 
 test('pct1 and pillText', () => {

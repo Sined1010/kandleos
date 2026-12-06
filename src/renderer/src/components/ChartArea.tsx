@@ -72,6 +72,7 @@ import EventLayer from './EventLayer'
 import PatternLayer from './PatternLayer'
 import EventsButton from './EventsButton'
 import { loadEvents, useEventsData } from '../services/events'
+import { usePractice } from '../services/practice'
 import ForecastLoader, { BrandLoader } from './ForecastLoader'
 import FullscreenButton from './FullscreenButton'
 import { ForecastSettings, ForecastSummary, ForecastTip, type ForecastResult } from './ForecastInfo'
@@ -96,6 +97,8 @@ const AHEAD_LOW = 30
 const EMPTY_MAX = 5
 // How long a settled replay forecast's notice shows, and playback waits with "pause at AI result".
 const HOLD_MS = 4000
+// Height above a candle's high that counts as its outcome pill (circle and text, aboveBar).
+const PILL_PX = 40
 const OLDER_HINT = {
   loading: msg('Lade ältere Kerzen …'),
   end: msg('Keine älteren Daten'),
@@ -224,6 +227,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   }, [symbol, timeframe, exchangeZone, extended])
   // Forecast step under the crosshair, for the value box.
   const [fcHover, setFcHover] = useState<{ x: number; y: number; index: number } | null>(null)
+  // Replay: the outcome's notice text again while the mouse is on its pill.
+  const [pillTip, setPillTip] = useState<{ x: number; y: number; text: string } | null>(null)
   const [fcMenu, setFcMenu] = useState(false)
   // Comprehensive analysis with TradingAgents (opened from the KI-Prognose menu): side panel, its setup
   // dialog and the levels of the analysis shown.
@@ -260,6 +265,11 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   // Playback waits until then; the notice has its own timer, so the pause needs this one.
   const holdUntil = useRef(0)
   const [playing, setPlaying] = useState(false)
+  // Switched off during a pause: playback goes on at once.
+  const holdAi = useStore((s) => s.replayHoldAi)
+  useEffect(() => {
+    if (!holdAi) holdUntil.current = 0
+  }, [holdAi])
   // For runForecast: its async closure sees the `playing` of the click.
   const playingRef = useRef(false)
   playingRef.current = playing
@@ -471,9 +481,12 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       }
       // The candles after the replay time, loaded a section ahead; `reach`: `before` of the last section.
       const crypto = isCrypto(symbol)
-      const st = { ready: false, ahead: [] as Candle[], reach: 0, empty: 0, state: null as 'loading' | 'end' | 'error' | null }
+      // present: the last section reached now and the source answered with bars (not a halted stock, not an empty reply).
+      const st = { ready: false, ahead: [] as Candle[], reach: 0, empty: 0, state: null as 'loading' | 'end' | 'error' | null, present: false }
       // The bar names why no candle comes only once the buffer is empty: "end" with candles left would grey out ⏭.
       const showAhead = () => setAhead(st.ahead.length ? null : st.state)
+      // The present is reached and every bar shown: open forecasts are settled on the bars they got (settleAtEnd).
+      const settleEnd = (): ForecastOutcome[] => (!st.ahead.length && st.present ? useStore.getState().settleReplayAtEnd(tab, timeframe) : [])
       const mark = (state: typeof st.state) => {
         st.state = state
         showAhead()
@@ -497,7 +510,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
             st.empty = add.length ? 0 : st.empty + 1
             // Nothing new up to the present, or five empty sections in a row (a halted stock): the end.
             const end = !add.length && (before >= edge || st.empty >= EMPTY_MAX)
+            st.present = !add.length && before >= edge && candles.length > 0
             mark(end ? 'end' : null)
+            if (end) report(settleEnd(), false)
             if (!add.length && !end) more()
           },
           () => active && mark('error')
@@ -512,6 +527,10 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         commit()
       }
       outcomeRef.current = report
+      // The practice file read only after the present was reached: its settlement waited for it (the store books nothing before).
+      const unsubPractice = usePractice.subscribe((p, prev) => {
+        if (active && p.loaded && !prev.loaded && st.state === 'end') report(settleEnd(), false)
+      })
       /** Reveals the next candle; false when none comes now (end, error). `bundled`: playback, the rest follows with push's timer. */
       const forward = (bundled = false): boolean => {
         if (!st.ready) return true
@@ -530,7 +549,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           return false
         }
         push(bar)
-        const outcomes = useStore.getState().revealBar(tab, bar, timeframe)
+        // One notice for both: forecasts this bar completes, and (at the present) the rest on the bars they got.
+        const outcomes = [...useStore.getState().revealBar(tab, bar, timeframe), ...settleEnd()]
         // Not after an error: playback would ask again on every tick.
         if (st.ahead.length < AHEAD_LOW && st.state === null) more()
         showAhead()
@@ -549,6 +569,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         dataRef.current = kept
         useStore.getState().markReplayBack(tab)
         if (st.state === 'end') st.state = null
+        st.present = false
         showAhead()
         dropForecast()
         commit()
@@ -598,6 +619,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         active = false
         stepRef.current = null
         outcomeRef.current = null
+        unsubPractice()
         fcRun.current++
         clearTimeout(retry)
         clearTimeout(soon)
@@ -1279,18 +1301,30 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   }, [fcOpen, fcBack, fc.state, timeframe, hasData])
 
   // Replay: a pill with the outcome at the last bar of each settled forecast (from the store; `fc` is empty after ←).
+  // Hovering a pill shows its notice text again.
   const fcDone = useStore((s) => (IS_MOBILE ? undefined : replayOf(s)?.fcDone))
   useEffect(() => {
     if (!api || !fcDone?.length) return
-    const times = new Set(data.map((c) => c.time))
+    const bars = new Map(data.map((c) => [c.time, c]))
+    const shown = fcDone.filter((o) => o.tf === timeframe && bars.has(o.time)).sort((a, b) => a.time - b.time)
     const pills = createSeriesMarkers(
       api.candles,
-      fcDone
-        .filter((o) => o.tf === timeframe && times.has(o.time))
-        .sort((a, b) => a.time - b.time)
-        .map((o) => ({ time: ts(o.time), position: 'aboveBar' as const, shape: 'circle' as const, color: o.dir ? UP : DOWN, text: pillText(o) }))
+      shown.map((o) => ({ time: ts(o.time), position: 'aboveBar' as const, shape: 'circle' as const, color: o.dir ? UP : DOWN, text: pillText(o) }))
     )
-    return () => pills.detach()
+    // The pill sits just above its candle's high (aboveBar): the mouse on that candle, up to PILL_PX above the high.
+    const onMove = (p: MouseEventParams<Time>) => {
+      const here = p.point ? shown.filter((x) => x.time === p.time) : []
+      const high = here.length ? api.candles.priceToCoordinate(bars.get(here[0].time)!.high) : null
+      // Pills on one candle stack upwards.
+      const on = p.point && high !== null && p.point.y <= high && p.point.y >= high - PILL_PX * here.length
+      setPillTip(on ? { x: p.point!.x, y: p.point!.y, text: here.map(outcomeText).join('\n') } : null)
+    }
+    api.chart.subscribeCrosshairMove(onMove)
+    return () => {
+      api.chart.unsubscribeCrosshairMove(onMove)
+      setPillTip(null)
+      pills.detach()
+    }
   }, [api, fcDone, data, timeframe])
 
   // Draws a computed forecast the way the forecast settings say; a settings change only redraws.
@@ -1777,7 +1811,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
             />,
             kiSlot
           )}
-        {fc.result && fcHover && (
+        {fc.result && fcHover && !pillTip && (
           <ForecastTip
             result={fc.result}
             index={fcHover.index}
@@ -1788,6 +1822,14 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
             intraday={TF_SECONDS[timeframe] < 86400}
             candles={forecastView.style === 'candles'}
           />
+        )}
+        {pillTip && (
+          <div
+            className="pointer-events-none absolute z-30 w-max max-w-xs whitespace-pre-line rounded-lg border border-line bg-panel/95 px-3 py-2 text-xs text-white shadow-xl shadow-black/40"
+            style={{ left: Math.max(4, Math.min(pillTip.x + 12, (containerRef.current?.clientWidth ?? 0) - 330)), top: Math.max(4, pillTip.y - 52) }}
+          >
+            {pillTip.text}
+          </div>
         )}
         {!IS_MOBILE && (replayOn || replayPick) && (
           <div className="absolute left-1/2 z-30 w-max -translate-x-1/2" style={{ bottom: (api?.chart.timeScale().height() ?? 28) + 8 }}>

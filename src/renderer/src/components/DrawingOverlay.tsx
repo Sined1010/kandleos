@@ -25,7 +25,7 @@ import { anchoredVwap, anchorIndex } from '../lib/indicators'
 import { BOX_BARS, boxNumbers, boxState, dragBox, endAgain, newBox, pastHit, positionSize, type BoxDrawing } from '../lib/positionBox'
 import { accountCurrency, positionSetup } from '../lib/fx'
 import {
-  boxLook, boxReach, endNotBefore, fixedBox, fixedGrip, lockedBack, orderBlock, practiceBox, practiceOf, snapEntry, steppedBack, tradeView, unitsOf,
+  boxLook, boxReach, orderPreview, stake, endNotBefore, fixedBox, fixedGrip, lockedBack, orderBlock, practiceBox, practiceOf, snapEntry, steppedBack, tradeView, unitsOf,
   type PracticeTrade
 } from '../lib/practice'
 import { ledger } from '../../../shared/practice'
@@ -181,6 +181,14 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
   const practiceLoaded = usePractice((s) => s.loaded)
   const book = useMemo(() => ledger(practiceLines), [practiceLines])
   const practiceOfBox = (id: string) => (replayTab ? practiceOf(id, replayTab, book.trades) : null)
+  // A waiting order's card says what it would buy now; the money counts every replay tab's open trades.
+  const previewOf = (id: string) => {
+    const live = practiceOfBox(id)?.live
+    if (live?.state !== 'waiting') return undefined
+    const open = Object.values(useStore.getState().replay).flatMap((r) => r.trades)
+    const money = { balance: book.balance, free: open.reduce((m, t) => m - stake(t), book.balance) }
+    return { ...orderPreview(live, money), riskPct: live.sizing.riskPct }
+  }
   const accCurrency = accountCurrency(posPrefs.posCurrency, language)
   const blockOf = (r: NonNullable<typeof replayTab>) => orderBlock(r, practiceLoaded, setup, book.currency, accCurrency)
   // End handle being dragged (shown before it is stored), and why the last alarm switch did nothing.
@@ -881,9 +889,10 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     if (xy.some(([x, y]) => x === null || y === null)) return null
     const xs = xy.map(([x]) => x as number)
     const ys = xy.map(([, y]) => y as number)
-    // A practice box without an end grows with the front while its trade runs, then stops where it ended; only drawn so, never stored.
+    // A practice box without an end grows with the front while its trade runs (at least to its stored edge, BOX_BARS out
+    // when drawn), then stops where it ended; only drawn so, never stored.
     const pr = (d.type === 'long' || d.type === 'short') && d.alarmUntil === undefined && replayTab ? practiceOfBox(d.id) : null
-    if (pr && replayTab) xs[3] = toX(boxReach(pr, replayTab.front, pointsOf(d)[0].time)) ?? xs[3]
+    if (pr && replayTab) xs[3] = toX(boxReach(pr, replayTab.front, pts[0].time, pts[3].time)) ?? xs[3]
     // A filled practice box has no grips but those it lets move (fixedGrip).
     const fixedOf = replayTab ? practiceOfBox(d.id) : null
     const handles = (selected || preview) &&
@@ -1564,6 +1573,8 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
                 onEnd={() => limitAlarms(styled, Math.max(now, replayTab.front.time))}
                 onNoEnd={() => setAlarmUntil(styled.id, undefined)}
                 onSell={(qty) => closePracticeTrade(styled.id, qty)}
+                preview={previewOf(styled.id)}
+                onRisk={(pct) => useStore.getState().setPracticeRisk(styled.id, pct)}
               />
             </div>
           ) : (

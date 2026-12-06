@@ -45,6 +45,7 @@ export default function App() {
   const activeTab = useStore((s) => s.activeTab)
   const updateCheck = useStore((s) => s.updateCheck)
   const journalOpen = useStore((s) => s.journalOpen)
+  const replayBar = useStore((s) => s.replayPick || !!replayOf(s))
   useQuoteFeed()
   useEffect(() => {
     if (updateCheck) void checkForUpdate()
@@ -86,11 +87,12 @@ export default function App() {
               <ChartBoundary key={activeTab}>
                 <ChartArea />
               </ChartBoundary>
+              {/* In the chart's box, so it centres on the chart and shows in fullscreen. */}
+              <Notice raised={replayBar} />
             </main>
           </div>
-          {/* Questions and notices in KandleOS style; in here so they also show in fullscreen. */}
+          {/* Questions in KandleOS style; in here so they also show in fullscreen. */}
           <MessageBox />
-          <Notice />
         </div>
         <Watchlist />
       </div>

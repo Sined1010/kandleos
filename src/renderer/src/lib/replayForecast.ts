@@ -20,8 +20,13 @@ export type ReplayForecast = {
   hidden: boolean
   bars: Candle[]
 }
-/** time: start of the n-th bar after the base (where the pill sits); tf: candle size it was made for (pill only there). */
-export type ForecastOutcome = { baseTime: number; time: number; tf: Timeframe; n: number; dir: boolean; err: number; naive: number; in80: number }
+/**
+ * time: start of the n-th bar after the base (where the pill sits); tf: candle size it was made for (pill only there);
+ * planned: the forecast's own length when the replay reached the present before it (n bars rated, memory only).
+ */
+export type ForecastOutcome = {
+  baseTime: number; time: number; tf: Timeframe; n: number; dir: boolean; err: number; naive: number; in80: number; planned?: number
+}
 type Stamp = { at: number; id: () => string }
 type Step = { tab: ReplayTab; lines: PracticeLine[]; done: ForecastOutcome[] }
 
@@ -86,6 +91,25 @@ export function addForecast(tab: ReplayTab, f: ReplayForecast, stamp: Stamp): St
   return settled(tab, open, done, f.tf, stamp)
 }
 
+/**
+ * The replay reached the present: no bar comes any more, so open forecasts of this candle size are settled on the bars
+ * they got (n = those bars). Only here, not on "end replay", which would let a running forecast be cut at a good moment.
+ */
+export function settleAtEnd(tab: ReplayTab, tf: Timeframe, stamp: Stamp): Step {
+  if (!tab.forecasts?.some((f) => f.tf === tf && f.bars.length)) return { tab, lines: [], done: [] }
+  const open: ReplayForecast[] = []
+  const done: ForecastOutcome[] = []
+  for (const f of tab.forecasts) {
+    if (f.tf !== tf || !f.bars.length) {
+      open.push(f)
+      continue
+    }
+    const o = settleForecast({ ...f, steps: f.steps.slice(0, f.bars.length) }, tab.timeZone)
+    if (o) done.push({ ...o, planned: f.steps.length })
+  }
+  return settled(tab, open, done, tf, stamp)
+}
+
 export function settleForecast(f: ReplayForecast, zone: string | undefined): ForecastOutcome | null {
   const n = f.steps.length
   if (f.bars.length < n) return null
@@ -118,10 +142,12 @@ export const pct1 = (share: number): string =>
   `${(share * 100).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`
 
 /** Hint once a replay forecast has been settled. */
-export const outcomeText = (o: ForecastOutcome): string =>
-  t('KI-Prognose zu Ende: Richtung {dir} · {err} daneben (Kurs bleibt gleich: {naive})', {
-    dir: o.dir ? t('getroffen') : t('verfehlt'), err: pct1(o.err), naive: pct1(o.naive)
-  })
+export const outcomeText = (o: ForecastOutcome): string => {
+  const v = { dir: o.dir ? t('getroffen') : t('verfehlt'), err: pct1(o.err), naive: pct1(o.naive), k: o.n, n: o.planned ?? o.n }
+  return o.planned && o.planned > o.n
+    ? t('KI-Prognose nach {k} von {n} Kerzen (Gegenwart erreicht): Richtung {dir} · {err} daneben (Kurs bleibt gleich: {naive})', v)
+    : t('KI-Prognose zu Ende: Richtung {dir} · {err} daneben (Kurs bleibt gleich: {naive})', v)
+}
 
 /** Text of the pill at the forecast's last bar. */
 export const pillText = (o: ForecastOutcome): string => `${o.dir ? '✓' : '✗'} ${pct1(o.err)}`

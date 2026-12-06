@@ -4,7 +4,7 @@ import { locale, msg, t } from '../../../shared/i18n'
 import { parsePlainDecimal } from '../lib/format'
 import { openRest, partQty, tradeView, unitsOf, type BoxPractice, type Front, type PracticeTrade } from '../lib/practice'
 import { THEME } from '../lib/theme'
-import { money, symbolOf } from './PositionCard'
+import { money, RISKS, symbolOf } from './PositionCard'
 
 /** What a practice box and its card say about its trade (show with t()). */
 export const STATE_LABEL = {
@@ -137,6 +137,9 @@ export default function PracticeCard(p: {
   onNoEnd: () => void
   /** Sells (buys back) `qty` of the open trade at the front's close; undefined = all. */
   onSell: (qty?: number) => void
+  /** A waiting order: what it would buy now (lib/practice orderPreview) and its risk per trade in %. */
+  preview?: { qty: number; risk: number; riskPct: number }
+  onRisk: (riskPct: number) => void
 }): React.JSX.Element | null {
   if (!p.practice) return p.reason ? <div className={`${panel} w-max text-muted`}>{t(p.reason)}</div> : null
   const { live, booked } = p.practice
@@ -163,6 +166,28 @@ export default function PracticeCard(p: {
       <div className="tabular-nums">
         {t('Einstieg')} {p.fmt(fill?.price ?? live?.entry ?? 0)} · {t('jetzt {price}', { price: p.fmt(p.front.close) })}
       </div>
+      {live?.state === 'waiting' && p.preview && (
+        <div className="flex items-center gap-1.5 tabular-nums">
+          {p.preview.qty > 0 ? (
+            <span>{t('ca. {n} Stück · Risiko {risk}', { n: units(p.preview.qty), risk: money(p.preview.risk, cur) })}</span>
+          ) : (
+            <span className="text-amber-500">{t('Jetzt ergäbe das 0 Stück – die Order würde verfallen')}</span>
+          )}
+          <span role="group" aria-label={t('Risiko je Trade in %')} className="ml-auto flex gap-1">
+            {(RISKS.includes(p.preview.riskPct) ? RISKS : [...RISKS, p.preview.riskPct].sort((a, b) => a - b)).map((r) => (
+              <button
+                key={r}
+                disabled={p.back}
+                aria-pressed={r === p.preview!.riskPct}
+                onClick={() => p.onRisk(r)}
+                className={`${chip} ${r === p.preview!.riskPct ? 'border-brand bg-brand text-white' : idle}`}
+              >
+                {r.toLocaleString(locale())} %
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
       {fill && (
         <div className="tabular-nums">
           {view.state === 'open' ? t('Ergebnis bisher') : t('Ergebnis')}{' '}

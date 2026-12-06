@@ -93,7 +93,8 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
           aria-haspopup="menu"
           aria-label={t('Replay-Menü')}
           title={t('Replay-Menü')}
-          className="rounded-r px-0.5 py-1 text-muted hover:bg-line hover:text-white"
+          // Coloured with the main part while replay runs, so the two read as one button.
+          className={`rounded-r px-0.5 py-1 ${replayOn || replayPick ? 'border-l border-white/25 bg-brand text-white shadow-glow' : 'text-muted hover:bg-line hover:text-white'}`}
         >
           <ChevronDown size={14} />
         </button>
