@@ -58,9 +58,10 @@ import { useBack } from '../../../mobile/useBack'
 import { metaFor, useChartMeta } from '../store/chartMeta'
 import { drawingsKey, replayOf, setEntryContextSource, useQuotes, useStore } from '../store/useStore'
 import { afterStart, aheadBefore, appendNewer, barEnd, finished, presentEdge, replayBundleMs } from '../lib/replay'
-import { outcomeText, pillText, type ForecastOutcome } from '../lib/replayForecast'
+import { outcomeText, pct1, type ForecastOutcome } from '../lib/replayForecast'
+import { ForecastPills, PILL_STEP } from '../lib/forecastPills'
 import { resultsNotice } from '../lib/patternText'
-import { loadReveal, running as tradeRunning, straddles } from '../lib/practice'
+import { live, loadReveal, straddles } from '../lib/practice'
 import { notice } from '../../../mobile/Notice'
 import { alarmClock, isArmed } from '../../../shared/alarms'
 import { drawingOf, lineNow } from '../lib/lineAlarms'
@@ -98,8 +99,6 @@ const AHEAD_LOW = 30
 const EMPTY_MAX = 5
 // How long a settled replay forecast's notice shows, and playback waits with "pause at AI result".
 const HOLD_MS = 4000
-// Height above a candle's high that counts as its outcome pill (circle and text, aboveBar).
-const PILL_PX = 40
 const OLDER_HINT = {
   loading: msg('Lade ältere Kerzen …'),
   end: msg('Keine älteren Daten'),
@@ -558,7 +557,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         }
         const rt = useStore.getState().replay[tab]
         // A bar reaching over the front would run waiting/open trades through prices before the front.
-        if (rt?.trades.some(tradeRunning) && straddles(bar, rt.front.time, timeframe, rt.timeZone)) {
+        if (rt?.trades.some((x) => live(rt, x)) && straddles(bar, rt.front.time, timeframe, rt.timeZone)) {
           st.ahead.unshift(bar)
           notice(t('Zum Weiterspielen eine andere Kerzengröße wählen'))
           return false
@@ -622,7 +621,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
             // A date start can leave the replay time past the front: a smaller size then shows bars after it, which count
             // for trades in order; with running trades a bar over the front and all after it wait ahead (→ meets the lock).
             const rt = useStore.getState().replay[tab]
-            const { reveal, keep } = loadReveal(shown, rt?.front.time ?? 0, timeframe, r.timeZone, !!rt?.trades.some(tradeRunning))
+            const { reveal, keep } = loadReveal(shown, rt?.front.time ?? 0, timeframe, r.timeZone, !!rt?.trades.some((x) => live(rt, x)))
             // Nothing before the bar over the front: this size has no data to show there.
             if (!keep) return tooOld()
             st.ahead.unshift(...shown.slice(keep))
@@ -1334,23 +1333,24 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
     if (!api || !fcDone?.length) return
     const bars = new Map(data.map((c) => [c.time, c]))
     const shown = fcDone.filter((o) => o.tf === timeframe && bars.has(o.time)).sort((a, b) => a.time - b.time)
-    const pills = createSeriesMarkers(
-      api.candles,
-      shown.map((o) => ({ time: ts(o.time), position: 'aboveBar' as const, shape: 'circle' as const, color: o.dir ? UP : DOWN, text: pillText(o) }))
+    const pills = new ForecastPills(
+      shown.map((o) => ({ time: o.time, high: bars.get(o.time)!.high, ok: o.dir, err: pct1(o.err) })),
+      FORECAST
     )
-    // The pill sits just above its candle's high (aboveBar): the mouse on that candle, up to PILL_PX above the high.
+    api.candles.attachPrimitive(pills)
+    // The pill sits just above its candle's high: the mouse on that candle, up to PILL_STEP per pill above the high.
     const onMove = (p: MouseEventParams<Time>) => {
       const here = p.point ? shown.filter((x) => x.time === p.time) : []
       const high = here.length ? api.candles.priceToCoordinate(bars.get(here[0].time)!.high) : null
       // Pills on one candle stack upwards.
-      const on = p.point && high !== null && p.point.y <= high && p.point.y >= high - PILL_PX * here.length
+      const on = p.point && high !== null && p.point.y <= high && p.point.y >= high - PILL_STEP * here.length - 8
       setPillTip(on ? { x: p.point!.x, y: p.point!.y, text: here.map(outcomeText).join('\n') } : null)
     }
     api.chart.subscribeCrosshairMove(onMove)
     return () => {
       api.chart.unsubscribeCrosshairMove(onMove)
       setPillTip(null)
-      pills.detach()
+      api.candles.detachPrimitive(pills)
     }
   }, [api, fcDone, data, timeframe])
 

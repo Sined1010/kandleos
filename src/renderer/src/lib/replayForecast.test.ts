@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  addForecast, feedForecasts, settleAtEnd, outcomeLine, outcomeText, patchForecast, pct1, pillText, putForecast, revealForecasts, takeReady,
+  addForecast, feedForecasts, settleAtEnd, outcomeLine, outcomeText, patchForecast, pct1, putForecast, revealForecasts, takeReady,
   type ForecastOutcome, type ReplayForecast
 } from './replayForecast.ts'
 import type { ReplayTab } from './replay.ts'
@@ -194,14 +194,14 @@ test('settleAtEnd rates open forecasts on the bars they got; none without bars o
   assert.ok(outcomeText(r.done[0]).startsWith('KI-Prognose nach 2 von 3 Kerzen (Gegenwart erreicht): Richtung getroffen'))
 })
 
-test('pct1 and pillText', () => {
+test('pct1 and outcomeText', () => {
   const o: ForecastOutcome = { baseTime: 0, time: 0, tf: '1h', n: 1, dir: false, err: 0.032, naive: 0, in80: 0 }
   setLang('de')
-  assert.equal(pillText(o), '✗ 3,2 %')
-  assert.equal(pillText({ ...o, dir: true, err: 0.0183 }), '✓ 1,8 %')
+  assert.equal(pct1(0.032), '3,2 %')
+  assert.equal(pct1(0.0183), '1,8 %')
   assert.equal(pct1(0.03), '3,0 %')
   assert.equal(outcomeText(o), 'KI-Prognose zu Ende: Richtung verfehlt · 3,2 % daneben (Kurs bleibt gleich: 0,0 %)')
   setLang('en')
-  assert.equal(pillText(o), '✗ 3.2 %')
+  assert.equal(pct1(0.032), '3.2 %')
   assert.equal(outcomeText({ ...o, dir: true }), 'AI forecast ended: direction hit · off by 3.2 % (price stays the same: 0.0 %)')
 })

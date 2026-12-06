@@ -294,9 +294,52 @@ export function accountChange(l: Ledger, account: number | null): { balance: num
   return { balance: l.balance, pct: l.start > 0 ? ((l.balance - l.start) / l.start) * 100 : 0 }
 }
 
-/** The replay ends: every open trade exits at the front's close; waiting orders lapse without a line. */
+/**
+ * A running trade whose box is gone (deleted, not undone): it stays as it was, so undo brings it back unchanged, and is
+ * booked as deleted at the front it was deleted at once the next bar comes (reveal) or the replay ends (closeOutLines).
+ */
+export const deleted = (r: ReplayTab, t: PracticeTrade): boolean =>
+  running(t) && !r.drawings.some((d) => d.id === t.id && (d.type === 'long' || d.type === 'short'))
+
+/** A running trade that still has its box: what plays on (a deleted one only waits for its booking). */
+export const live = (r: ReplayTab, t: PracticeTrade): boolean => running(t) && !deleted(r, t)
+
+/** Tab `r` with its deleted trades booked at its front: the trades as they will be, and their exit lines (atFront). */
+export function settleDeleted(r: ReplayTab, now: number): { trades: PracticeTrade[]; lines: PracticeLine[] } {
+  const lines: PracticeLine[] = []
+  const trades = r.trades.map((t) => {
+    if (!deleted(r, t)) return t
+    const res = closeOut(t, r.front, 'delete', now)
+    lines.push(...res.lines.map(atFront))
+    return res.trade
+  })
+  return { trades, lines }
+}
+
+/** Money as if every deleted trade of `tabs` were booked already: its money is free the moment its box goes. */
+export function moneyAfterDeletes(lines: PracticeLine[], tabs: ReplayTab[], now: number): Money {
+  const v = tabs.map((r) => settleDeleted(r, now))
+  return practiceMoney([...lines, ...v.flatMap((x) => x.lines)], v.flatMap((x) => x.trades))
+}
+
+/**
+ * Before a reset of the practice account: every tab's deleted trades booked first (their lines go before the reset
+ * line, into the old account). null while a trade with its box still runs; `replay` the same object when nothing changed.
+ */
+export function resetPlan(
+  replay: Record<string, ReplayTab>, now: number
+): { replay: Record<string, ReplayTab>; lines: PracticeLine[] } | null {
+  const settled = Object.entries(replay).map(([k, r]) => [k, r, settleDeleted(r, now)] as const)
+  if (settled.some(([, , v]) => v.trades.some(running))) return null
+  const lines = settled.flatMap(([, , v]) => v.lines)
+  const same = (r: ReplayTab, trades: PracticeTrade[]) => trades.every((t, i) => t === r.trades[i])
+  if (settled.every(([, r, v]) => same(r, v.trades))) return { replay, lines }
+  return { replay: Object.fromEntries(settled.map(([k, r, v]) => [k, same(r, v.trades) ? r : { ...r, trades: v.trades }])), lines }
+}
+
+/** The replay ends: every open trade exits at the front's close (a deleted one as 'delete'); waiting orders lapse without a line. */
 export const closeOutLines = (r: ReplayTab, now: number): PracticeLine[] =>
-  r.trades.flatMap((t) => (t.state === 'open' ? closeOut(t, r.front, 'replayEnd', now).lines : []))
+  r.trades.flatMap((t) => (t.state === 'open' ? closeOut(t, r.front, deleted(r, t) ? 'delete' : 'replayEnd', now).lines : []))
 
 /** Undo can bring an open trade's end back before the front: its box goes through endNotBefore. The same tab if none moved. */
 export function openEndsNotBefore(r: ReplayTab): ReplayTab {
@@ -309,9 +352,8 @@ export function openEndsNotBefore(r: ReplayTab): ReplayTab {
 }
 
 /**
- * The trades after a change of the practice list (edit, delete, undo): a vanished open box is sold (kept as closed,
- * so a restored box stays closed), a vanished waiting order lapses (kept as cancelled, so a restored box shows
- * "verfallen"); a changed waiting box is a new order from the front;
+ * The trades after a change of the practice list (edit, delete, undo): a vanished box's trade stays untouched until the
+ * next bar (`deleted`), so undo before it brings the very same order or trade back; a changed waiting box is a new order from the front;
  * an open box takes its target, stop and end from the drawing. Never a trade for a box that has none.
  */
 export function reconcile(
@@ -322,11 +364,7 @@ export function reconcile(
     if (!running(t)) return [t]
     const d = r.drawings.find((x) => x.id === t.id)
     const box = d && (d.type === 'long' || d.type === 'short') ? (d as BoxDrawing) : undefined
-    if (!box) {
-      const res = closeOut(t, r.front, 'delete', now)
-      lines.push(...res.lines)
-      return [res.trade]
-    }
+    if (!box) return [t]
     const [entry, target, stop] = box.points.map((p) => p.price)
     if (t.state === 'open')
       return [target === t.target && stop === t.stop && box.alarmUntil === t.until ? t : { ...t, target, stop, until: box.alarmUntil }]
@@ -353,7 +391,8 @@ export function reveal(
   if (end < r.front.time || (end === r.front.time && !r.back)) return null
   const { back: _, ...tab } = r
   if (end === r.front.time) return { tab, lines: [] }
-  const trades = [...r.trades]
+  // Deleted boxes first, at the old front (where they were deleted): never run through this bar.
+  const { trades, lines: gone } = settleDeleted(r, now)
   const lines: PracticeLine[] = []
   trades.forEach((t, i) => {
     if (t.watch) {
@@ -363,12 +402,12 @@ export function reveal(
       return
     }
     if (!running(t)) return
-    const res = advance(t, [bar], tf, r.timeZone, () => money(lines, trades), now)
+    const res = advance(t, [bar], tf, r.timeZone, () => money([...gone, ...lines], trades), now)
     trades[i] = res.trade
     lines.push(...res.lines)
   })
   // Known from the new front on (the journal hides it in a replay whose front is still before that).
-  return { tab: { ...tab, front: { time: end, close: bar.close }, trades }, lines: lines.map((l) => ({ ...l, seen: end })) }
+  return { tab: { ...tab, front: { time: end, close: bar.close }, trades }, lines: [...gone, ...lines.map((l) => ({ ...l, seen: end }))] }
 }
 
 /**

@@ -77,13 +77,14 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
         <Bell size={15} /> <span className="max-xl:hidden">{t('Alarme')}</span>
       </button>
       {alarmsOpen && <AlarmsModal symbol={symbol} onClose={() => setAlarmsOpen(false)} />}
-      <div className="relative flex items-center">
+      {/* While replay runs the wrapper carries colour and glow: one gradient over both parts, so they read as one button. */}
+      <div className={`relative flex items-stretch rounded ${replayOn || replayPick ? 'bg-brand text-white shadow-glow' : ''}`}>
         <button
           onClick={startOrEnd}
           aria-pressed={replayOn || replayPick}
           aria-label={t('Replay')}
           title={t('Replay: an einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen')}
-          className={`flex items-center gap-1.5 rounded-l px-2 py-1 ${replayOn || replayPick ? 'bg-brand text-white shadow-glow' : 'text-muted hover:bg-line hover:text-white'}`}
+          className={`flex items-center gap-1.5 rounded-l px-2 py-1 ${replayOn || replayPick ? '' : 'text-muted hover:bg-line hover:text-white'}`}
         >
           <Rewind size={15} /> <span className="max-xl:hidden">{t('Replay')}</span>
         </button>
@@ -93,8 +94,7 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
           aria-haspopup="menu"
           aria-label={t('Replay-Menü')}
           title={t('Replay-Menü')}
-          // Coloured with the main part while replay runs, so the two read as one button.
-          className={`rounded-r px-0.5 py-1 ${replayOn || replayPick ? 'border-l border-white/25 bg-brand text-white shadow-glow' : 'text-muted hover:bg-line hover:text-white'}`}
+          className={`flex items-center rounded-r px-0.5 py-1 ${replayOn || replayPick ? 'border-l border-white/25' : 'text-muted hover:bg-line hover:text-white'}`}
         >
           <ChevronDown size={14} />
         </button>

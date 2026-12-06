@@ -25,7 +25,7 @@ import { anchoredVwap, anchorIndex } from '../lib/indicators'
 import { BOX_BARS, boxNumbers, boxState, dragBox, endAgain, newBox, pastHit, positionSize, type BoxDrawing } from '../lib/positionBox'
 import { accountCurrency, positionSetup } from '../lib/fx'
 import {
-  boxLook, boxReach, orderPreview, stake, endNotBefore, fixedBox, fixedGrip, lockedBack, orderBlock, practiceBox, practiceOf, snapEntry, steppedBack, tradeView, unitsOf,
+  boxLook, boxReach, moneyAfterDeletes, orderPreview, endNotBefore, fixedBox, fixedGrip, lockedBack, orderBlock, practiceBox, practiceOf, snapEntry, steppedBack, tradeView, unitsOf,
   type PracticeTrade
 } from '../lib/practice'
 import { ledger } from '../../../shared/practice'
@@ -45,7 +45,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { Crosshair, Trash2 } from 'lucide-react'
 import { drawingsKey, replayOf, shownDrawings, useQuotes, useStore, type Drawing, type Point, type Tool } from '../store/useStore'
 import { alarmClock, isArmed } from '../../../shared/alarms'
-import { hideNotice } from '../../../mobile/Notice'
+import { hideNotice, noticeAbove } from '../../../mobile/Notice'
 import { deleteWithNote, refusedBack, stepBack } from './DrawingToolbar'
 
 const FIB_COLORS = ['#787b86', '#f23645', '#ff9800', '#4caf50', '#089981', '#00bcd4', '#787b86']
@@ -185,8 +185,8 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
   const previewOf = (id: string) => {
     const live = practiceOfBox(id)?.live
     if (live?.state !== 'waiting') return undefined
-    const open = Object.values(useStore.getState().replay).flatMap((r) => r.trades)
-    const money = { balance: book.balance, free: open.reduce((m, t) => m - stake(t), book.balance) }
+    // Deleted boxes count as booked: their money is free at once, as when the order fills.
+    const money = moneyAfterDeletes(practiceLines, Object.values(useStore.getState().replay), Date.now())
     return { ...orderPreview(live, money), riskPct: live.sizing.riskPct }
   }
   const accCurrency = accountCurrency(posPrefs.posCurrency, language)
@@ -1549,6 +1549,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
         // Bottom centre like the click hint, which only shows while a tool is active. Own mousedown, so the
         // chart underneath does not clear the selection. One column: the box's card sits above the bar whatever its height.
         <div
+          ref={IS_MOBILE ? undefined : noticeAbove}
           className={`pointer-events-none absolute ${bottomBar} left-1/2 z-10 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1.5 ${styled.type === 'long' || styled.type === 'short' ? 'w-max' : ''}`}
         >
           {/* A practice box shows its trade instead: the calculator's units and risk no longer change it. */}

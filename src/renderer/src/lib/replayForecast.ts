@@ -148,6 +148,3 @@ export const outcomeText = (o: ForecastOutcome): string => {
     ? t('KI-Prognose nach {k} von {n} Kerzen (Gegenwart erreicht): Richtung {dir} · {err} daneben (Kurs bleibt gleich: {naive})', v)
     : t('KI-Prognose zu Ende: Richtung {dir} · {err} daneben (Kurs bleibt gleich: {naive})', v)
 }
-
-/** Text of the pill at the forecast's last bar. */
-export const pillText = (o: ForecastOutcome): string => `${o.dir ? '✓' : '✗'} ${pct1(o.err)}`

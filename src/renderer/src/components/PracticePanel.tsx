@@ -5,7 +5,7 @@ import { ledger, type ExitReason } from '../../../shared/practice'
 import { TF_SECONDS, type Timeframe } from '../../../shared/types'
 import { ask } from '../../../mobile/MessageBox'
 import { accountCurrency } from '../lib/fx'
-import { accountChange, hasLeft, running, tradeView } from '../lib/practice'
+import { accountChange, deleted, hasLeft, running, tradeView } from '../lib/practice'
 import { usePractice } from '../services/practice'
 import { useStore } from '../store/useStore'
 import { money } from './PositionCard'
@@ -42,11 +42,12 @@ export default function PracticePanel(): React.JSX.Element {
   const hitRate = done.length ? Math.round((done.filter((x) => x.result > 0).length / done.length) * 100) : null
   const avgR = done.length ? done.reduce((s, x) => s + x.r, 0) / done.length : null
   // Trades of every replay tab, with that tab's front: one open elsewhere is neither missed nor "abgebrochen".
-  const lives = Object.values(replay).flatMap((r) => r.trades.map((tr) => ({ tr, front: r.front })))
-  const open = lives.filter((x) => x.tr.state === 'open').length
+  // A deleted box's trade (booked at the next bar) neither counts as open nor blocks the reset, which books it first.
+  const lives = Object.values(replay).flatMap((r) => r.trades.map((tr) => ({ tr, front: r.front, gone: deleted(r, tr) })))
+  const open = lives.filter((x) => x.tr.state === 'open' && !x.gone).length
   const blocked = !loaded
     ? msg('Übungskonto nicht geladen')
-    : lives.some((x) => running(x.tr))
+    : lives.some((x) => running(x.tr) && !x.gone)
       ? msg('Erst offene Trades und Orders schließen')
       : !(posAccount && posAccount > 0)
         ? msg('Für Übungs-Trades Kontogröße im Positionsrechner eintragen')

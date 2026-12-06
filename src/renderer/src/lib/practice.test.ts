@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   accountChange, advance, orderPreview, atFront, boxLook, boxReach, closeOut, endNotBefore, entryMoved, fixedGrip, movesFilledEntry, openRest, partQty, snapEntry, unitsOf, closeOutLines, exitTrade, fillTrade, fixedBox, immediate, loadReveal, lockedBack, orderBlock, placeOrder,
-  openEndsNotBefore, practiceBox, practiceMoney, practiceOf, reconcile, reveal, watchAfter,
+  live, moneyAfterDeletes, openEndsNotBefore, practiceBox, practiceMoney, practiceOf, reconcile, resetPlan, reveal, settleDeleted, watchAfter,
   spreadPrice, stake, steppedBack, straddles, tradeView,
   type Front, type Money, type PracticeTrade, type Sizing
 } from './practice.ts'
@@ -235,20 +235,75 @@ const RESET: PracticeLine = { v: 1, at: 1, reset: { id: 'r', start: 10000, curre
 
 test('closeOutLines books each open trade once and drops waiting orders', () => {
   const closed = closeOut(opened({ id: 'c' }), { time: 2 * H, close: 103 }, 'replayEnd', NOW).trade
-  const r = tab([opened({ id: 'a' }), order({ id: 'w' }), closed], [])
+  const r = tab([opened({ id: 'a' }), order({ id: 'w' }), closed], [boxOf({ id: 'a' }), boxOf({ id: 'w' })])
   assert.deepEqual(closeOutLines(r, NOW), [{ v: 1, at: NOW, exit: { id: 'a', time: 2 * H, price: 104, qty: 20, fee: 0, reason: 'replayEnd' } }])
 })
 
-test('reconcile: a vanished open box is booked as delete, a vanished waiting order lapses without a line', () => {
-  const { trades, lines } = reconcile(tab([opened({ id: 'a' }), order({ id: 'w' })], []), money(), NOW)
-  assert.deepEqual(trades.map((t) => [t.id, t.state]), [['a', 'closed'], ['w', 'cancelled']])
-  assert.equal(trades[0].outcome, 'delete')
-  assert.deepEqual(lines, [{ v: 1, at: NOW, exit: { id: 'a', time: 2 * H, price: 104, qty: 20, fee: 0, reason: 'delete' } }])
-  // Undo brings the waiting box back: it stays lapsed, nothing is placed or booked again.
-  const back = reconcile(tab(trades, [boxOf({ id: 'w' })]), money(), NOW)
-  assert.deepEqual(back.trades, trades)
+test('reconcile: a vanished box books nothing yet; undo before the next bar brings the very same trade back', () => {
+  const a = opened({ id: 'a' })
+  const w = order({ id: 'w' })
+  const gone = reconcile(tab([a, w], []), money(), NOW)
+  assert.deepEqual(gone.trades, [a, w])
+  assert.deepEqual(gone.lines, [])
+  // Undo: open and waiting as before, no line.
+  const back = reconcile(tab(gone.trades, [boxOf({ id: 'a' }), boxOf({ id: 'w' })]), money(), NOW)
+  assert.deepEqual(back.trades, [a, w])
   assert.deepEqual(back.lines, [])
-  assert.deepEqual(closeOutLines(tab(trades, [boxOf({ id: 'w' })]), NOW), [])
+})
+
+test('reveal: a box deleted before the bar is booked as delete at the old front first, never run through the bar', () => {
+  const a = opened({ id: 'a' })
+  // The waiting order would fill in this bar (low 99 < entry 100) if it still ran.
+  const r = tab([a, order({ id: 'w' }), opened({ id: 'k' })], [boxOf({ id: 'k' })])
+  const res = reveal(r, bar(2 * H, 104, 106, 99, 105), '1h', () => money()(), NOW)
+  assert.deepEqual(res?.tab.trades.map((t) => [t.id, t.state, t.outcome]), [['a', 'closed', 'delete'], ['w', 'cancelled', undefined], ['k', 'open', undefined]])
+  // Booked at the old front (time 2H, close 104), seen there as booked by hand, not at the new front.
+  assert.deepEqual(res?.lines, [{ v: 1, at: NOW, seen: 2 * H, exit: { id: 'a', time: 2 * H, price: 104, qty: 20, fee: 0, reason: 'delete' } }])
+  // Restored after that bar: stays closed / lapsed.
+  const late = reconcile(tab(res!.tab.trades, [boxOf({ id: 'a' }), boxOf({ id: 'w' }), boxOf({ id: 'k' })], res!.tab.front), money(), NOW)
+  assert.deepEqual(late.trades, res!.tab.trades)
+  assert.deepEqual(late.lines, [])
+})
+
+test('live / moneyAfterDeletes: a deleted box no longer plays and its money is free at once, as if booked', () => {
+  const a = opened({ id: 'a' })
+  const r = tab([a, opened({ id: 'k' }), order({ id: 'w' })], [boxOf({ id: 'k' })])
+  assert.deepEqual(r.trades.map((t) => live(r, t)), [false, true, false])
+  const kept = tab([opened({ id: 'k' })], [boxOf({ id: 'k' })])
+  const lines = closeOut(a, r.front, 'delete', NOW).lines
+  // Same money as the delete booked now: the result of 'a' in the balance, only 'k' bound.
+  assert.deepEqual(moneyAfterDeletes([RESET], [r], NOW), practiceMoney([RESET, ...lines], kept.trades))
+  assert.deepEqual(settleDeleted(kept, NOW), { trades: kept.trades, lines: [] })
+})
+
+test('reveal: money freed by a deleted box goes to an order filling in the same bar', () => {
+  // 50 % risk wants 1000 units; 'a' took all 10 000 (100 units at 100), so 'b' could fill only with that money back.
+  const big = { riskPct: 50 }
+  const ra = run(order({ id: 'a', sizing: big }), [bar(H, 101, 102, 99, 101)])
+  assert.equal(ra.trade.fill?.qty, 100)
+  const r = tab([ra.trade, order({ id: 'b', sizing: big })], [boxOf({ id: 'b' })])
+  const res = reveal(r, bar(2 * H, 104, 106, 99, 105), '1h', (pending, trades) => practiceMoney([RESET, ...ra.lines, ...pending], trades), NOW)
+  assert.equal(res?.tab.trades[0].outcome, 'delete')
+  // Sold at 104: 10 400 free, 104 units at the entry 100.
+  assert.equal(res?.tab.trades[1].state, 'open')
+  assert.equal(res?.tab.trades[1].fill?.qty, 104)
+})
+
+test('resetPlan: deleted trades of every tab booked first; refused while a boxed trade runs; same object when nothing changes', () => {
+  const one = tab([opened({ id: 'a' }), order({ id: 'w' })], [])
+  const two = tab([closeOut(opened({ id: 'c' }), { time: 2 * H, close: 103 }, 'replayEnd', NOW).trade], [])
+  const plan = resetPlan({ one, two }, NOW)
+  assert.deepEqual(plan?.lines, [{ v: 1, at: NOW, seen: 2 * H, exit: { id: 'a', time: 2 * H, price: 104, qty: 20, fee: 0, reason: 'delete' } }])
+  assert.deepEqual(plan?.replay.one.trades.map((t) => t.state), ['closed', 'cancelled'])
+  assert.equal(plan?.replay.two, two)
+  assert.equal(resetPlan({ one, kept: tab([opened({ id: 'k' })], [boxOf({ id: 'k' })]) }, NOW), null)
+  const calm = { two }
+  assert.equal(resetPlan(calm, NOW)?.replay, calm)
+})
+
+test('closeOutLines: a deleted open box (not undone) is booked as delete, a kept one as replayEnd', () => {
+  const r = tab([opened({ id: 'a' }), opened({ id: 'k' })], [boxOf({ id: 'k' })])
+  assert.deepEqual(closeOutLines(r, NOW).map((l) => 'exit' in l && [l.exit.id, l.exit.reason]), [['a', 'delete'], ['k', 'replayEnd']])
 })
 
 test('openEndsNotBefore: only an open trade box end is moved out to the front; the same tab when none moves', () => {
@@ -343,7 +398,7 @@ test('steppedBack: back set → true; after revealing a new bar → false', () =
 test('reveal: two orders filling in one bar share the free money (no leverage)', () => {
   // 50 % risk on 5 per unit would buy 1000 units; the free 10000 caps the first at 100, the second gets nothing.
   const big = { riskPct: 50 }
-  const r = tab([order({ id: 'a', sizing: big }), order({ id: 'b', sizing: big })], [], { time: H, close: 101 })
+  const r = tab([order({ id: 'a', sizing: big }), order({ id: 'b', sizing: big })], [boxOf({ id: 'a' }), boxOf({ id: 'b' })], { time: H, close: 101 })
   const res = reveal(r, bar(H, 101, 102, 99, 101), '1h', (pending, trades) => practiceMoney([RESET, ...pending], trades), NOW)
   assert.equal(res?.tab.trades[0].fill?.qty, 100)
   assert.equal(res?.tab.trades[1].state, 'cancelled')

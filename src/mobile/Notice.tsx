@@ -4,7 +4,7 @@ import { IS_MOBILE } from '../renderer/src/lib/platform'
 
 type Action = { label: string; run: () => void; hint?: string }
 /** A short confirmation that fades by itself ("Added to …"), unlike MessageBox, which waits for OK. */
-const useNote = create<{ text: string | null; action?: Action; leaving: boolean }>(() => ({ text: null, leaving: false }))
+const useNote = create<{ text: string | null; action?: Action; leaving: boolean; floor: number }>(() => ({ text: null, leaving: false, floor: 0 }))
 let timer: ReturnType<typeof setTimeout> | undefined
 // Matches the note-out animation in index.css.
 const OUT_MS = 180
@@ -25,17 +25,34 @@ export function hideNotice(): void {
 }
 
 /**
+ * PC: ref callback for the bar at the chart's bottom centre (a drawing's style bar, a box's card): the note stays
+ * above it, however tall it grows, instead of covering it.
+ */
+export function noticeAbove(el: HTMLElement | null): (() => void) | undefined {
+  const host = el?.closest('main')
+  if (!el || !host) return
+  const measure = () => useNote.setState({ floor: host.getBoundingClientRect().bottom - el.getBoundingClientRect().top })
+  const ro = new ResizeObserver(measure)
+  ro.observe(el)
+  ro.observe(host)
+  return () => {
+    ro.disconnect()
+    useNote.setState({ floor: 0 })
+  }
+}
+
+/**
  * Rendered once by MobileApp (above the watchlist sheet) and by the PC's App inside the chart's box, so it centres on the
  * chart, low above the time axis; `raised` lifts it above the replay bar.
  */
 export default function Notice({ raised = false }: { raised?: boolean }) {
-  const { text, action, leaving } = useNote()
+  const { text, action, leaving, floor } = useNote()
   return (
     <div
       role="status"
       className={`pointer-events-none ${IS_MOBILE ? 'fixed' : 'absolute'} inset-x-0 z-[65] flex justify-center px-4`}
       // Phone: above the 6rem bars (watchlist sheet, drawing bar), which grow by the navigation inset.
-      style={{ bottom: IS_MOBILE ? 'calc(7rem + var(--sab, 0px))' : raised ? '8rem' : '6rem' }}
+      style={{ bottom: IS_MOBILE ? 'calc(7rem + var(--sab, 0px))' : `max(${raised ? '8rem' : '6rem'}, ${floor + 8}px)` }}
     >
       {text && (
         <div

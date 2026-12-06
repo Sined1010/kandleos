@@ -4,7 +4,8 @@ import { fileStorage } from './fileStorage'
 import { isCrypto, TF_SECONDS, type Candle, type Quote, type StockSource, type Timeframe } from '../../../shared/types'
 import { ledger, type EntryCtx, type PracticeLine } from '../../../shared/practice'
 import {
-  atFront, closeOutLines, exitTrade, fillTrade, immediate, movesFilledEntry, openEndsNotBefore, orderBlock, placeOrder, practiceMoney, reconcile, reveal, steppedBack,
+  atFront, closeOutLines, exitTrade, fillTrade, immediate, moneyAfterDeletes, movesFilledEntry, openEndsNotBefore, orderBlock, placeOrder, practiceMoney, reconcile, reveal,
+  resetPlan, settleDeleted, steppedBack,
   type Front, type Sizing
 } from '../lib/practice'
 import { drawingsKey, reloadDrawings, withoutAlarmEnds, type SavedChart } from '../lib/charts'
@@ -331,9 +332,8 @@ let entrySource: (() => Omit<EntryCtx, 'round'> | undefined) | null = null
 export const setEntryContextSource = (fn: (() => Omit<EntryCtx, 'round'> | undefined) | null): void => void (entrySource = fn)
 /** The entry context of a new order: the round is always there. */
 const ctxNow = (r: ReplayTab): EntryCtx => ({ round: r.round, ...entrySource?.() })
-const allTrades = (replay: Record<string, ReplayTab>) => Object.values(replay).flatMap((r) => r.trades)
-/** Money for a fill, counting the lines this change is about to book. */
-const moneyNow = (s: State, pending: PracticeLine[]) => practiceMoney([...hooks.lines(), ...pending], allTrades(s.replay))
+/** Money for a fill, counting the lines this change is about to book; a deleted box's money is free at once. */
+const moneyNow = (s: State, pending: PracticeLine[]) => moneyAfterDeletes([...hooks.lines(), ...pending], Object.values(s.replay), Date.now())
 /**
  * One state change that may book practice lines: `fn` collects them in `out`, booked once the state is set. Every line
  * booked here is booked at a front (revealed bars book through revealBar), so each takes its `seen` from atFront.
@@ -645,8 +645,10 @@ export const useStore = create<State>()(
       revealBar: (tab, bar, tf) => {
         const s = get()
         const r = s.replay[tab]
-        const others = Object.entries(s.replay).flatMap(([k, x]) => (k === tab ? [] : x.trades))
-        const res = r && reveal(r, bar, tf, (pending, mine) => practiceMoney([...hooks.lines(), ...pending], [...others, ...mine]), Date.now())
+        // Other tabs' deleted boxes count as booked (their money is free), as in moneyNow.
+        const others = Object.entries(s.replay).flatMap(([k, x]) => (k === tab ? [] : [settleDeleted(x, Date.now())]))
+        const booked = [...hooks.lines(), ...others.flatMap((o) => o.lines)]
+        const res = r && reveal(r, bar, tf, (pending, mine) => practiceMoney([...booked, ...pending], [...others.flatMap((o) => o.trades), ...mine]), Date.now())
         if (!res) return []
         const fc = revealForecasts(res.tab, bar, tf, fcStamp())
         set({ replay: { ...s.replay, [tab]: fc.tab } })
@@ -728,11 +730,14 @@ export const useStore = create<State>()(
           const trades = r.trades.map((x) => (x === live ? { ...x, sizing: { ...x.sizing, riskPct } } : x))
           return { posRiskPct: riskPct, replay: { ...s.replay, [s.activeTab]: { ...r, trades } } }
         }),
-      resetPractice: (start, currency) => {
-        const running = allTrades(get().replay).some((t) => t.state === 'waiting' || t.state === 'open')
-        if (!hooks.loaded() || running) return
-        hooks.book([{ v: 1, at: Date.now(), reset: { id: crypto.randomUUID(), start, currency } }])
-      },
+      // Deleted boxes waiting for their booking are booked first (into the old account), then the account starts anew.
+      resetPractice: (start, currency) =>
+        booking((s, out) => {
+          const plan = hooks.loaded() && resetPlan(s.replay, Date.now())
+          if (!plan) return {}
+          out.push(...plan.lines, { v: 1, at: Date.now(), reset: { id: crypto.randomUUID(), start, currency } })
+          return plan.replay === s.replay ? {} : { replay: plan.replay }
+        }),
       undoDrawing: () => stepDrawing('undo'),
       redoDrawing: () => stepDrawing('redo'),
       toggleLineAlarm: (drawingId, part, now, current) => {
