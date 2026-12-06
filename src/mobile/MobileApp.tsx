@@ -28,6 +28,7 @@ import MobileHeader, { FullscreenBar } from './MobileHeader'
 import Notice from './Notice'
 import { setFullscreen } from './statusBar'
 import { shareChart } from './share'
+import { snapFooter } from '../renderer/src/lib/chartSnap'
 import type { SheetPos } from './sheetSnap'
 import { useBack } from './useBack'
 import WatchSheet from './WatchSheet'
@@ -143,8 +144,9 @@ export default function MobileApp() {
       </main>
       {/* While drawing, the tools take the sheet's place; the sheet stays mounted (hidden), so leaving drawing
           does not rebuild the whole watchlist. */}
-      {drawing && <DrawTools />}
-      <div hidden={drawing}>
+      {/* snap-hide: out of the shared chart picture (share.ts), without moving anything. */}
+      {drawing && <div className="snap-hide"><DrawTools /></div>}
+      <div hidden={drawing} className="snap-hide">
         <WatchSheet
           pos={sheet}
           onPos={setSheet}
@@ -159,7 +161,7 @@ export default function MobileApp() {
           ]}
         />
       </div>
-      {full && <FullscreenBar drawing={drawing} onDraw={toggleDraw} onExit={() => setFull(false)} />}
+      {full && <div className="snap-hide"><FullscreenBar drawing={drawing} onDraw={toggleDraw} onExit={() => setFull(false)} /></div>}
       {menu && (
         <ActionMenu
           title="KandleOS"
@@ -184,7 +186,7 @@ export default function MobileApp() {
             },
             { label: t('Infos zum Wert'), disabled: isCrypto(symbol), onPick: () => setPage('info') },
             { label: t('Chart teilen'), onPick: () =>
-                void shareChart(document.querySelector('main')!, symbol).catch(
+                void shareChart(document.querySelector('main')!, symbol, snapFooter(symbol, useStore.getState().timeframe, new Date(), undefined, useStore.getState().names[symbol])).catch(
                   // Closing the share menu is no error (@capacitor/share rejects it with this text).
                   (e: Error) => e.message !== 'Share canceled' && tell(t('Teilen hat nicht geklappt: {error}', { error: e.message }))
                 )

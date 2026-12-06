@@ -148,6 +148,52 @@ public class KandleNativePlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * The chart as a picture for sharing (src/mobile/share.ts): what the screen shows inside the WebView's rectangle
+     * x/y/width/height (CSS pixels, dpr = window.devicePixelRatio), drawings and labels included. Kept only in the app's
+     * cache (overwritten each time, never in the gallery); resolves with the file's uri.
+     */
+    @PluginMethod
+    public void snapshot(PluginCall call) {
+        Double x = call.getDouble("x"), y = call.getDouble("y"), w = call.getDouble("width"), h = call.getDouble("height"), dpr = call.getDouble("dpr");
+        if (x == null || y == null || w == null || h == null || dpr == null || !(dpr > 0)) { call.reject("rectangle missing"); return; }
+        getActivity().runOnUiThread(() -> {
+            android.view.Window win = getActivity().getWindow();
+            android.view.View decor = win.getDecorView();
+            int[] at = new int[2];
+            getBridge().getWebView().getLocationInWindow(at);
+            int left = Math.max(0, at[0] + (int) Math.round(x * dpr));
+            int top = Math.max(0, at[1] + (int) Math.round(y * dpr));
+            int right = Math.min(decor.getWidth(), at[0] + (int) Math.round((x + w) * dpr));
+            int bottom = Math.min(decor.getHeight(), at[1] + (int) Math.round((y + h) * dpr));
+            if (right <= left || bottom <= top) { call.reject("rectangle outside the window"); return; }
+            android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(right - left, bottom - top, android.graphics.Bitmap.Config.ARGB_8888);
+            // A window without a screen (display off, app just leaving) throws here; uncaught it closed the app.
+            try {
+                android.view.PixelCopy.request(win, new android.graphics.Rect(left, top, right, bottom), bmp, result -> {
+                    if (result != android.view.PixelCopy.SUCCESS) { bmp.recycle(); call.reject("PixelCopy " + result); return; }
+                    // PNG off the main thread: a full-screen picture takes a moment.
+                    new Thread(() -> {
+                        java.io.File file = new java.io.File(getContext().getCacheDir(), "kandleos-chart.png");
+                        try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+                            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+                            JSObject ret = new JSObject();
+                            ret.put("uri", android.net.Uri.fromFile(file).toString());
+                            call.resolve(ret);
+                        } catch (java.io.IOException e) {
+                            call.reject("could not write the picture", e);
+                        } finally {
+                            bmp.recycle();
+                        }
+                    }).start();
+                }, new android.os.Handler(android.os.Looper.getMainLooper()));
+            } catch (IllegalArgumentException e) {
+                bmp.recycle();
+                call.reject("no screen to read: " + e.getMessage());
+            }
+        });
+    }
+
     @PermissionCallback
     private void notifyAnswered(PluginCall call) {
         JSObject ret = new JSObject();

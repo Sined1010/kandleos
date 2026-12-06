@@ -78,6 +78,7 @@ import { usePractice } from '../services/practice'
 import ForecastLoader, { BrandLoader } from './ForecastLoader'
 import FullscreenButton from './FullscreenButton'
 import SnapButton from './SnapButton'
+import Logo from './Logo'
 import { ForecastSettings, ForecastSummary, ForecastTip, type ForecastResult } from './ForecastInfo'
 import IndicatorLegend, { type LegendGroup } from './IndicatorLegend'
 import MarketBadge, { QuoteChip } from './MarketBadge'
@@ -1910,7 +1911,13 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       {/* mobile-ranges: hidden in the phone's full screen (mobile.css). */}
       <div className="mobile-ranges relative flex h-8 shrink-0 items-center border-t border-line bg-panel px-2">
         {/* The picture's footer (lib/chartSnap.ts fills in the text): over the bar, only while a picture is taken. */}
-        <div data-snap-label className="snap-show absolute inset-0 z-10 items-center bg-panel px-3 text-xs text-muted" />
+        <div className="snap-show absolute inset-0 z-10 items-center gap-2 bg-panel px-3 text-xs text-muted">
+          <span data-snap="name" className="min-w-0 truncate text-sm font-semibold text-slate-100" />
+          <span data-snap="detail" className="shrink-0" />
+          <span className="ml-auto shrink-0">
+            <Logo small />
+          </span>
+        </div>
         <div className="flex gap-0.5 overflow-x-auto" role="group" aria-label={t('Zeitraum')}>
           {RANGES.map((r) => (
             <button

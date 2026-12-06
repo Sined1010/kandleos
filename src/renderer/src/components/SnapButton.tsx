@@ -5,6 +5,7 @@ import { t } from '../../../shared/i18n'
 import type { Timeframe } from '../../../shared/types'
 import { notice } from '../../../mobile/Notice'
 import { snapFooter, snapName, withSnapping } from '../lib/chartSnap'
+import { useStore } from '../store/useStore'
 
 /**
  * PC: the chart as a picture, copied or saved (main takes it, see 'chart:image'). `area` is the chart with the bar
@@ -31,7 +32,7 @@ export default function SnapButton({ symbol, timeframe, replayBar, chart, area }
     if (!r) return
     const now = new Date()
     try {
-      const done = await withSnapping(snapFooter(symbol, timeframe, now, replayBar), () =>
+      const done = await withSnapping(snapFooter(symbol, timeframe, now, replayBar, useStore.getState().names[symbol]), () =>
         window.api.chartImage({ x: r.x, y: r.y, width: r.width, height: r.height }, snapName(symbol, timeframe, now, replayBar !== undefined), mode)
       , chart)
       if (done) notice(mode === 'copy' ? t('Bild kopiert') : t('Bild gespeichert'))

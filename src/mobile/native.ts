@@ -22,6 +22,8 @@ export interface KandleNativePlugin {
   unwatchAnalysis(): Promise<void>
   /** Empties a text clipboard after pairing with a pasted code (it holds the pairing secret). */
   clearClipboard(): Promise<void>
+  /** What the screen shows in this rectangle (CSS px) as a PNG in the app's cache, for sharing (share.ts). */
+  snapshot(o: { x: number; y: number; width: number; height: number; dpr: number }): Promise<{ uri: string }>
 }
 export type NativeAlarm = {
   id: string
@@ -74,6 +76,9 @@ class KandleNativeWeb extends WebPlugin implements KandleNativePlugin {
   async watchAnalysis() {}
   async unwatchAnalysis() {}
   async clearClipboard() {}
+  async snapshot(): Promise<{ uri: string }> {
+    throw new Error('no screen picture in the browser')
+  }
 }
 
 export const KandleNative = registerPlugin<KandleNativePlugin>('KandleNative', { web: () => new KandleNativeWeb() })

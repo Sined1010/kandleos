@@ -11,26 +11,33 @@ const day = (d: Date): string =>
 export const snapName = (symbol: string, tf: Timeframe, now: Date, replay: boolean): string =>
   `KandleOS-${symbol.replace(/[^A-Za-z0-9._-]/g, '_')}-${tfLabel(tf)}${replay ? '-Replay' : ''}-${day(now)}.png`
 
-/** "KandleOS · BTCUSDT · 1D · <now>"; in replay "… · Replay, as of <last shown candle>" (its time only below a day). */
-export function snapFooter(symbol: string, tf: Timeframe, now: Date, replayBar?: number): string {
-  const head = `KandleOS · ${symbol} · ${tfLabel(tf)}`
-  if (replayBar === undefined) return `${head} · ${now.toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}`
+/**
+ * The footer's text: the value's name (shown big; the bare symbol says little to whoever gets the picture) and
+ * "ANT · 1D · <now>"; in replay "… · Replay, as of <last shown candle>" (its time only below a day).
+ */
+export type SnapLabel = { name: string; detail: string }
+
+export function snapFooter(symbol: string, tf: Timeframe, now: Date, replayBar?: number, name?: string): SnapLabel {
+  const named = !!name && name !== symbol
+  const head = named ? `${symbol} · ${tfLabel(tf)}` : tfLabel(tf)
+  const label = named ? name : symbol
+  if (replayBar === undefined) return { name: label, detail: `${head} · ${now.toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}` }
   const intraday = TF_SECONDS[tf] < 86400
   const when = new Date(replayBar * 1000).toLocaleString(locale(), { dateStyle: 'medium', ...(intraday && { timeStyle: 'short' }) })
-  return `${head} · ${t('Replay, Stand {date}', { date: when })}`
+  return { name: label, detail: `${head} · ${t('Replay, Stand {date}', { date: when })}` }
 }
 
 // lightweight-charts' CrosshairMode.Hidden; a value import would load the chart library in main-side tests.
 const HIDDEN = 2
 
 /**
- * Runs `run` while the page shows the picture state: <html class="snapping">, the footer text in every
- * [data-snap-label], the crosshair hidden; two frames first so the change is on screen. Always restored.
+ * Runs `run` while the page shows the picture state: <html class="snapping">, the footer text in its fields
+ * ([data-snap="name"|"detail"]), the crosshair hidden; two frames first so the change is on screen. Always restored.
  */
-export async function withSnapping<T>(label: string, run: () => Promise<T>, chart?: IChartApi | null): Promise<T> {
+export async function withSnapping<T>(label: SnapLabel, run: () => Promise<T>, chart?: IChartApi | null): Promise<T> {
   // The value, not the object: options() is the chart's live object and changes with applyOptions.
   const mode = chart?.options().crosshair.mode
-  for (const el of document.querySelectorAll<HTMLElement>('[data-snap-label]')) el.textContent = label
+  for (const el of document.querySelectorAll<HTMLElement>('[data-snap]')) el.textContent = label[el.dataset.snap as keyof SnapLabel] ?? ''
   document.documentElement.classList.add('snapping')
   // Hides the lines; the axis labels are KandleOS's own (PriceTags) and follow this mode.
   chart?.applyOptions({ crosshair: { mode: HIDDEN } })

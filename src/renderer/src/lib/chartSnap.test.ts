@@ -14,22 +14,24 @@ test('snapName: date, candle size, cleaned symbol', () => {
   assert.equal(snapName('SAP.DE', '15m', now, false), 'KandleOS-SAP.DE-15m-2026-12-06.png')
 })
 
-test('snapFooter: app, symbol, candle size and when', () => {
+test('snapFooter: the value apart (shown big), then candle size and when', () => {
   setLang('de')
-  assert.equal(snapFooter('BTCUSDT', '1D', now), 'KandleOS · BTCUSDT · 1D · 06.12.2026, 14:32')
+  assert.deepEqual(snapFooter('ANT', '1D', now, undefined, 'Anthropic'), { name: 'Anthropic', detail: 'ANT · 1D · 06.12.2026, 14:32' })
+  assert.deepEqual(snapFooter('ANT', '1D', now, undefined, 'ANT'), { name: 'ANT', detail: '1D · 06.12.2026, 14:32' })
+  assert.deepEqual(snapFooter('BTCUSDT', '1D', now), { name: 'BTCUSDT', detail: '1D · 06.12.2026, 14:32' })
   setLang('en')
-  assert.equal(snapFooter('BTCUSDT', '1D', now), 'KandleOS · BTCUSDT · 1D · Dec 6, 2026, 2:32 PM')
+  assert.deepEqual(snapFooter('BTCUSDT', '1D', now), { name: 'BTCUSDT', detail: '1D · Dec 6, 2026, 2:32 PM' })
   setLang('de')
 })
 
 test('snapFooter in replay: as of the last shown candle, time only below a day', () => {
   setLang('de')
   const day = new Date(2024, 2, 14, 1, 0).getTime() / 1000
-  assert.equal(snapFooter('BTCUSDT', '1D', now, day), 'KandleOS · BTCUSDT · 1D · Replay, Stand 14.03.2024')
+  assert.deepEqual(snapFooter('BTCUSDT', '1D', now, day), { name: 'BTCUSDT', detail: '1D · Replay, Stand 14.03.2024' })
   const hour = new Date(2024, 2, 14, 9, 0).getTime() / 1000
-  assert.equal(snapFooter('BTCUSDT', '1h', now, hour), 'KandleOS · BTCUSDT · 1h · Replay, Stand 14.03.2024, 09:00')
+  assert.deepEqual(snapFooter('BTCUSDT', '1h', now, hour), { name: 'BTCUSDT', detail: '1h · Replay, Stand 14.03.2024, 09:00' })
   setLang('en')
-  assert.equal(snapFooter('BTCUSDT', '1D', now, day), 'KandleOS · BTCUSDT · 1D · Replay, as of Mar 14, 2024')
+  assert.deepEqual(snapFooter('BTCUSDT', '1D', now, day), { name: 'BTCUSDT', detail: '1D · Replay, as of Mar 14, 2024' })
   setLang('de')
 })
 
@@ -44,7 +46,7 @@ test('withSnapping hides the crosshair and restores it as it was, though options
     requestAnimationFrame: (f: () => void) => setTimeout(f, 0)
   })
   let during = ''
-  await withSnapping('x', async () => void (during = `${live.mode} ${cls.has('snapping')}`), chart)
+  await withSnapping({ name: 'x', detail: 'y' }, async () => void (during = `${live.mode} ${cls.has('snapping')}`), chart)
   assert.equal(during, '2 true')
   assert.deepEqual(live, { mode: 0 })
   assert.equal(cls.has('snapping'), false)
@@ -56,7 +58,18 @@ test('withSnapping goes on when the page draws no frames (window not shown)', as
     document: { querySelectorAll: () => [], documentElement: { classList: { add: (c: string) => cls.add(c), remove: (c: string) => cls.delete(c) } } },
     requestAnimationFrame: () => 0
   })
-  const done = await Promise.race([withSnapping('x', async () => 'ran'), new Promise((r) => setTimeout(() => r('stuck'), 2000))])
+  const done = await Promise.race([withSnapping({ name: 'x', detail: 'y' }, async () => 'ran'), new Promise((r) => setTimeout(() => r('stuck'), 2000))])
   assert.equal(done, 'ran')
   assert.equal(cls.has('snapping'), false)
+})
+
+test('withSnapping writes the value and the rest into their own footer fields', async () => {
+  const name = { dataset: { snap: 'name' }, textContent: '' }
+  const detail = { dataset: { snap: 'detail' }, textContent: '' }
+  Object.assign(globalThis, {
+    document: { querySelectorAll: () => [name, detail], documentElement: { classList: { add() {}, remove() {} } } },
+    requestAnimationFrame: (f: () => void) => setTimeout(f, 0)
+  })
+  await withSnapping({ name: 'Anthropic', detail: 'ANT · 1D · 06.12.2026, 19:49' }, async () => {})
+  assert.deepEqual([name.textContent, detail.textContent], ['Anthropic', 'ANT · 1D · 06.12.2026, 19:49'])
 })
