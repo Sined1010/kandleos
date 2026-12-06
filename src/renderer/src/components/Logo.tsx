@@ -8,8 +8,8 @@ export default function Logo({ small = false }: { small?: boolean }) {
       <svg viewBox="0 0 512 512" className={small ? 'h-4 w-4 shrink-0' : 'h-6 w-6 shrink-0 drop-shadow-[0_0_6px_rgba(99,102,241,0.45)]'} aria-hidden>
         <defs>
           <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#4f46e5" />
-            <stop offset="1" stopColor="#0891b2" />
+            <stop offset="0" stopColor="#4338ca" />
+            <stop offset="1" stopColor="#06b6d4" />
           </linearGradient>
         </defs>
         <rect width="512" height="512" rx="116" fill={`url(#${gradient})`} />
