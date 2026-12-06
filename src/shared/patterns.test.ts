@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Candle } from './types.ts'
-import { barsKey, currentPatterns, findPatterns, framePieces, HORIZON, lookBack, patternGroup, regularBars, regularTail, replayMarks, RESULT_TAIL, settledAt, trendAt, verdictOf, type PatternHit, type PatternId } from './patterns.ts'
+import { barsKey, currentPatterns, findPatterns, framePieces, HORIZON, lookBack, outcomeAt, patternGroup, regularBars, regularTail, replayMarks, RESULT_TAIL, settledAt, trendAt, verdictOf, type PatternHit, type PatternId } from './patterns.ts'
 
 const bar = (open: number, high: number, low: number, close: number): Candle => ({ time: 0, open, high, low, close, volume: 1 })
 /** n falling bars that match no pattern themselves (each opens below the last body); the last closes at 99. */
@@ -229,16 +229,45 @@ test('settledAt: a hammer after a decline settles 5 bars later', () => {
   const c = timed([...down(6), hammer, ...rise5(101)])
   const r = settledAt(c, 11).filter((x) => x.id === 'hammer')
   assert.equal(r.length, 1)
-  assert.deepEqual({ ...r[0], move: 0 }, { id: 'hammer', start: 6, end: 6, dir: 'up', ok: true, move: 0 })
+  assert.deepEqual({ ...r[0], move: 0 }, { id: 'hammer', start: 6, end: 6, dir: 'up', outcome: 'hit', move: 0 })
   assert.ok(r[0].move > 0)
   assert.equal(settledAt(c, 10).some((x) => x.id === 'hammer'), false)
 })
 
-test('settledAt: an equal close 5 bars later is missed', () => {
+test('settledAt: an equal close 5 bars later is flat, not missed', () => {
   const flat = Array.from({ length: 5 }, () => bar(100.8, 101, 100.6, 100.8))
   const r = settledAt(timed([...down(6), hammer, ...flat]), 11).filter((x) => x.id === 'hammer')
   assert.equal(r.length, 1)
-  assert.equal(r[0].ok, false)
+  assert.equal(r[0].outcome, 'flat')
+})
+
+test('outcomeAt: under a quarter of the average candle length is flat', () => {
+  // 20 bars of range 4 (average 4 → threshold 1), close of bar 14 = 100; bar 19 is 5 bars on.
+  const c: Candle[] = Array.from({ length: 20 }, (_, i) => ({ time: i, open: 100, high: 102, low: 98, close: 100, volume: 1 }))
+  const at = (close: number) => {
+    c[19] = { ...c[19], close }
+    return outcomeAt(c, 14, 'up')
+  }
+  assert.equal(at(100.99), 'flat')
+  assert.equal(at(101), 'hit') // exactly a quarter is not flat
+  assert.equal(at(99), 'miss')
+  assert.equal(at(100), 'flat')
+  // Bars without a range (average 0): no move is still flat, any move is not.
+  const still = c.map((b) => ({ ...b, high: 100, low: 100, close: 100 }))
+  assert.equal(outcomeAt(still, 14, 'down'), 'flat')
+  still[19] = { ...still[19], close: 99.9 }
+  assert.equal(outcomeAt(still, 14, 'down'), 'hit')
+})
+
+test('look-back leaves flat cases out of both shares, a flat case still thins the next', () => {
+  // Closes 100 → 90 (bars 0–10), 90 (11–16), 95 (17–18), 90 (19–20); bars without range, so only a move of 0 is flat.
+  const closes = [100, 99, 98, 97, 96, 95, 94, 93, 92, 91, 90, 90, 90, 90, 90, 90, 90, 95, 95, 90, 90]
+  const c = timed(closes.map((x) => bar(x, x, x, x)))
+  // 6 counts (94 → 90, miss); 11 is flat (90 → 90) and not counted, but still thins 13 (90 → 95, would be a hit);
+  // 16 has no 5 bars after it. Base k = 6…15 without 6, 11, 13: 7, 8, 9 miss, 12 hits (90 → 95), 10, 14, 15 are
+  // flat and left out → 1 of 4 (counting flat ones as misses would give 1 of 7).
+  const hits = [hammerAt(6), hammerAt(11), hammerAt(13), hammerAt(16)]
+  assert.deepEqual(lookBack(c, hits, 'hammer', 20), { n: 1, hit: 0, base: 1 / 4, verdict: 'rare' })
 })
 
 test('settledAt: a doji takes the direction against the trend before', () => {
@@ -248,7 +277,7 @@ test('settledAt: a doji takes the direction against the trend before', () => {
 })
 
 test('settledAt: two patterns on one bar settle apart', () => {
-  // A morning star (up) and a shooting star (down) end on bar 10; each gets its own dir and ok.
+  // A morning star (up) and a shooting star (down) end on bar 10; each gets its own dir and outcome.
   const f = (x: number) => bar(x, x + 0.5, x - 0.5, x)
   const pre = [110, 110, 110, 105, 100, 101, 103, 105].map(f)
   const a = bar(108, 108.2, 103.8, 104)
@@ -259,18 +288,18 @@ test('settledAt: two patterns on one bar settle apart', () => {
   const ms = r.find((x) => x.id === 'morningStar')
   const ss = r.find((x) => x.id === 'shootingStar')
   assert.ok(ms && ss)
-  assert.deepEqual([ms.dir, ms.ok, ss.dir, ss.ok], ['up', true, 'down', false])
+  assert.deepEqual([ms.dir, ms.outcome, ss.dir, ss.outcome], ['up', 'hit', 'down', 'miss'])
 })
 
-test('settledAt and replayMarks: a down pattern that was missed has ok false', () => {
+test('settledAt and replayMarks: a down pattern that was missed is a miss', () => {
   const s = bar(102, 110, 99, 99.2)
   const c = timed([...up(6), s, ...rise5(103)])
   const r = settledAt(c, 11).find((x) => x.id === 'shootingStar')
   assert.ok(r)
-  assert.deepEqual([r.dir, r.ok], ['down', false])
+  assert.deepEqual([r.dir, r.outcome], ['down', 'miss'])
   assert.ok(r.move > 0)
   const m = replayMarks(c, [{ id: 'shootingStar', start: 6, end: 6, dir: 'down' }], 11, 11)
-  assert.deepEqual([m[0].ok, m[0].ok !== null && m[0].move > 0], [false, true])
+  assert.deepEqual([m[0].outcome, m[0].outcome !== null && m[0].move > 0], ['miss', true])
 })
 
 test('settledAt: no result before HORIZON bars or past the end', () => {
@@ -294,8 +323,8 @@ test('replayMarks: result only once revealed after the start, waiting in between
   const last = 30
   const m = replayMarks(c, [h(26), h(27), h(28), h(24), h(20), h(10)], last, 25)
   assert.deepEqual(
-    m.map((x) => [x.end, x.ok, x.ok === null ? x.left : x.move > 0]),
-    [[26, null, 1], [27, null, 2], [24, true, true], [20, true, true]]
+    m.map((x) => [x.end, x.outcome, x.outcome === null ? x.left : x.move > 0]),
+    [[26, null, 1], [27, null, 2], [24, 'hit', true], [20, 'hit', true]]
   )
 })
 
@@ -323,10 +352,10 @@ test('replay: the notice (settledAt on the regular tail) and the result pills (r
     const kinds = new Set<string>()
     for (let k = 0; k < bars.length; k++) {
       const tail = regularTail(data.slice(0, idx[k] + 1), phase, extended, true, RESULT_TAIL)
-      const notice = settledAt(tail, tail.length - 1).map((r) => [r.id, tail[r.end].time, r.ok, r.move])
+      const notice = settledAt(tail, tail.length - 1).map((r) => [r.id, tail[r.end].time, r.outcome, r.move])
       const pills = replayMarks(bars, findPatterns(bars, k), k, 0)
         .filter((m) => m.end + HORIZON === k)
-        .map((m) => [m.id, bars[m.end].time, m.ok, m.ok === null ? undefined : m.move])
+        .map((m) => [m.id, bars[m.end].time, m.outcome, m.outcome === null ? undefined : m.move])
       assert.deepEqual(notice, pills, `bar ${k}`)
       settled += pills.length
       for (const p of pills) kinds.add(p[0] as string)

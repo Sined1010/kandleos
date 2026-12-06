@@ -30,13 +30,13 @@ export interface PatternMark {
   outer: boolean
 }
 
-/** Replay: a small round pill with a pattern's result (✓/✗) or "…" while it waits, under its middle candle. */
+/** Replay: a small round pill with a pattern's result (✓/✗, "–" barely moved) or "…" while it waits, under its middle candle. */
 export interface ResultMark {
   /** Hover id 'res:<end bar time>:<PatternId>'; never 'pat:', that stays with the current group's card. */
   id: string
   time: number
   lo: number
-  text: '✓' | '✗' | '…'
+  text: '✓' | '✗' | '–' | '…'
   color: string
   /** An event badge hangs below one of its bars: the pill goes beyond the badges (as the name pill with `outer`). */
   clear: boolean

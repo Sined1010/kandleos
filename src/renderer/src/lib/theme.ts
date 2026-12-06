@@ -19,5 +19,7 @@ export const THEME = {
   /** Buys and sells on one bar. */
   eventMixed: '#f59e0b',
   /** Candlestick patterns: a quiet grey that reads as information, not as a buy or sell sign. */
-  pattern: '#cbd5e1'
+  pattern: '#cbd5e1',
+  /** Caution (Tailwind orange-400, as in the forecast summary): direction right, but "price stays the same" was closer. */
+  caution: '#fb923c'
 } as const

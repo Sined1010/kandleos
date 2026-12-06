@@ -1,16 +1,17 @@
 import type { AutoscaleInfo, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive, SeriesAttachedParameter, Time } from 'lightweight-charts'
+import type { Grade } from './replayForecast'
 import { THEME } from './theme'
 
-// Replay: the outcome of each settled AI forecast above its last bar — a dot and "✓ 24.7 %", the mark in the
-// candles' teal/rose, the miss in the forecast's amber. A series primitive, as a series marker has one colour only.
+// Replay: the outcome of each settled AI forecast above its last bar — a dot and ✓/✗ in the grade's colour (teal,
+// caution orange, rose); the numbers are in the tooltip. A series primitive, drawn on top of the candles.
 
 export interface ForecastPill {
   time: number
   high: number
-  ok: boolean
-  /** The miss, already formatted (pct1). */
-  err: string
+  grade: Grade
 }
+
+const COLOR: Record<Grade, string> = { better: THEME.up, worse: THEME.caution, wrong: THEME.down }
 
 /** Height of one pill (dot and text); pills on one bar stack upwards. */
 export const PILL_STEP = 26
@@ -22,7 +23,7 @@ class Renderer implements IPrimitivePaneRenderer {
   constructor(private readonly owner: ForecastPills) {}
 
   draw(target: Parameters<IPrimitivePaneRenderer['draw']>[0]): void {
-    const { chart, series, pills, color } = this.owner
+    const { chart, series, pills } = this.owner
     if (!chart || !series || !pills.length) return
     const ts = chart.timeScale()
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
@@ -37,19 +38,12 @@ class Renderer implements IPrimitivePaneRenderer {
         const k = level.get(p.time) ?? 0
         level.set(p.time, k + 1)
         const cy = yHigh - GAP - R - k * PILL_STEP
-        const mark = p.ok ? THEME.up : THEME.down
-        ctx.fillStyle = mark
+        ctx.fillStyle = COLOR[p.grade]
         ctx.beginPath()
         ctx.arc(x, cy, R, 0, Math.PI * 2)
         ctx.fill()
-        const sign = p.ok ? '✓' : '✗'
-        const rest = ` ${p.err}`
-        const w1 = ctx.measureText(sign).width
-        const left = x - (w1 + ctx.measureText(rest).width) / 2
-        const base = cy - R - 4
-        ctx.fillText(sign, left, base)
-        ctx.fillStyle = color
-        ctx.fillText(rest, left + w1, base)
+        const sign = p.grade === 'wrong' ? '✗' : '✓'
+        ctx.fillText(sign, x - ctx.measureText(sign).width / 2, cy - R - 4)
       }
       ctx.restore()
     })
@@ -77,8 +71,7 @@ export class ForecastPills implements ISeriesPrimitive<Time> {
   /** Most pills on one bar: the price scale keeps room above the highs for them. */
   private readonly stack: number
 
-  /** `color`: the forecast's amber. */
-  constructor(readonly pills: ForecastPill[], readonly color: string) {
+  constructor(readonly pills: ForecastPill[]) {
     const per = new Map<number, number>()
     for (const p of pills) per.set(p.time, (per.get(p.time) ?? 0) + 1)
     this.stack = Math.max(0, ...per.values())

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  addForecast, feedForecasts, settleAtEnd, outcomeLine, outcomeText, patchForecast, pct1, putForecast, revealForecasts, takeReady,
+  addForecast, feedForecasts, gradeOf, settleAtEnd, outcomeLine, outcomeText, patchForecast, pct1, putForecast, revealForecasts, takeReady,
   type ForecastOutcome, type ReplayForecast
 } from './replayForecast.ts'
 import type { ReplayTab } from './replay.ts'
@@ -191,17 +191,44 @@ test('settleAtEnd rates open forecasts on the bars they got; none without bars o
   assert.equal('planned' in (rec ?? {}), false)
   assert.equal(settleAtEnd(tabOf({ forecasts: [none] }), '1h', stamp).tab.forecasts?.length, 1)
   setLang('de')
-  assert.ok(outcomeText(r.done[0]).startsWith('KI-Prognose nach 2 von 3 Kerzen (Gegenwart erreicht): Richtung getroffen'))
+  assert.ok(outcomeText(r.done[0]).head.startsWith('KI-Prognose nach 2 von 3 Kerzen:'))
 })
 
-test('pct1 and outcomeText', () => {
-  const o: ForecastOutcome = { baseTime: 0, time: 0, tf: '1h', n: 1, dir: false, err: 0.032, naive: 0, in80: 0 }
+test('pct1', () => {
   setLang('de')
   assert.equal(pct1(0.032), '3,2 %')
   assert.equal(pct1(0.0183), '1,8 %')
   assert.equal(pct1(0.03), '3,0 %')
-  assert.equal(outcomeText(o), 'KI-Prognose zu Ende: Richtung verfehlt · 3,2 % daneben (Kurs bleibt gleich: 0,0 %)')
   setLang('en')
   assert.equal(pct1(0.032), '3.2 %')
-  assert.equal(outcomeText({ ...o, dir: true }), 'AI forecast ended: direction hit · off by 3.2 % (price stays the same: 0.0 %)')
+  setLang('de')
+})
+
+test('gradeOf: direction first, then against "price stays the same"', () => {
+  assert.equal(gradeOf({ dir: true, err: 0.021, naive: 0.034 }), 'better')
+  assert.equal(gradeOf({ dir: true, err: 0.31, naive: 0.287 }), 'worse')
+  assert.equal(gradeOf({ dir: true, err: 0, naive: 0 }), 'better')
+  assert.equal(gradeOf({ dir: false, err: 0.01, naive: 0.5 }), 'wrong')
+})
+
+test('outcomeText: head and grey detail', () => {
+  const o: ForecastOutcome = { baseTime: 0, time: 0, tf: '1h', n: 10, dir: true, err: 0.31, naive: 0.287, in80: 0.6 }
+  setLang('de')
+  assert.deepEqual(outcomeText(o), {
+    head: 'KI-Prognose: Richtung stimmte, aber ungenauer als „Kurs bleibt gleich“',
+    detail: 'Abweichung 31,0 % · Kurs bleibt gleich 28,7 % · im 80 %-Bereich: 6 von 10 Kerzen'
+  })
+  assert.equal(outcomeText({ ...o, err: 0.021, naive: 0.034 }).head, 'KI-Prognose: Richtung stimmte, genauer als „Kurs bleibt gleich“')
+  assert.equal(outcomeText({ ...o, dir: false }).head, 'KI-Prognose: Richtung falsch')
+  assert.equal(
+    outcomeText({ ...o, n: 7, planned: 10, in80: 1, err: 0.014, naive: 0.02 }).head,
+    'KI-Prognose nach 7 von 10 Kerzen: Richtung stimmte, genauer als „Kurs bleibt gleich“'
+  )
+  assert.equal(outcomeText({ ...o, n: 7, planned: 10, in80: 1 }).detail?.endsWith('7 von 7 Kerzen'), true)
+  setLang('en')
+  assert.deepEqual(outcomeText({ ...o, dir: false }), {
+    head: 'AI forecast: direction wrong',
+    detail: 'Off by 31.0 % · price stays the same 28.7 % · in the 80 % range: 6 of 10 candles'
+  })
+  setLang('de')
 })

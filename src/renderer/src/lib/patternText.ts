@@ -1,5 +1,6 @@
 import { msg, t } from '../../../shared/i18n.ts'
-import { HORIZON, PATTERN_NAME, type Dir, type LookBack, type PatternId, type PatternResult } from '../../../shared/patterns.ts'
+import { HORIZON, PATTERN_NAME, type Dir, type LookBack, type Outcome, type PatternId, type PatternResult } from '../../../shared/patterns.ts'
+import type { TextPart } from '../../../mobile/Notice'
 import { pct1 } from './replayForecast.ts'
 
 /** What a pattern can mean, in everyday words; never a buy or sell sign. */
@@ -34,7 +35,8 @@ export function lookBackLines(lb: LookBack, stepSeconds: number): string[] {
   return [t('Im Rückblick richtig: {x} % · ohne Muster {y} %', { x: pct(lb.hit), y: pct(lb.base) }), last]
 }
 
-const res = (ok: boolean) => (ok ? t('getroffen') : t('verfehlt'))
+const RES: Record<Outcome, string> = { hit: msg('getroffen'), miss: msg('verfehlt'), flat: msg('kaum bewegt') }
+const res = (o: Outcome) => t(RES[o])
 
 /** Move with sign (real minus); no sign when it shows as 0,0. */
 const signed = (move: number) => {
@@ -42,14 +44,19 @@ const signed = (move: number) => {
   return /[1-9]/.test(s) ? (move < 0 ? '−' : '+') + s : s
 }
 
-export const resultLine = (r: Pick<PatternResult, 'id' | 'ok' | 'move'>): string =>
-  t('{name} {res} · {move} in {n} Kerzen', { name: PATTERN_NAME[r.id], res: res(r.ok), move: signed(r.move), n: HORIZON })
+const head = (r: Pick<PatternResult, 'id' | 'outcome'>) => t('{name}: {res}', { name: PATTERN_NAME[r.id], res: res(r.outcome) })
 
-/** The move a pattern hinted at, for the result pill's tooltip. */
+/** The move a pattern hinted at, for the result's grey line. */
 export const dirText = (dir: Dir): string => (dir === 'up' ? t('deutete auf steigend') : t('deutete auf fallend'))
 
-export const resultsNotice = (rs: PatternResult[]): string =>
-  rs.length === 1 ? resultLine(rs[0]) : rs.map((r) => `${PATTERN_NAME[r.id]} ${res(r.ok)}`).join(' · ')
+/** A settled pattern: the outcome as head, the move and the hinted direction in grey (pill tooltip and notice). */
+export const resultLine = (r: Pick<PatternResult, 'id' | 'outcome' | 'move' | 'dir'>): TextPart => ({
+  head: head(r),
+  detail: `${t('{move} in {n} Kerzen', { move: signed(r.move), n: HORIZON })} · ${dirText(r.dir)}`
+})
+
+export const resultsNotice = (rs: PatternResult[]): TextPart =>
+  rs.length === 1 ? resultLine(rs[0]) : { head: rs.map(head).join(' · ') }
 
 export const waitText = (id: PatternId, left: number): string =>
   left === 1 ? t('{name}: Ergebnis in 1 Kerze', { name: PATTERN_NAME[id] }) : t('{name}: Ergebnis in {n} Kerzen', { name: PATTERN_NAME[id], n: left })

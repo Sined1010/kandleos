@@ -395,13 +395,11 @@ export const EN: Record<string, string> = {
   Zeiteinheit: 'Candle size',
   'Alle Kerzengrößen': 'All candle sizes',
   'Yahoo · verzögert': 'Yahoo · delayed',
-  'Finnhub · prüfe Key …': 'Finnhub · checking key …',
+  'prüfe Key …': 'checking key …',
   'API-Key wird geprüft.': 'Checking the API key.',
-  'Finnhub · verbinde …': 'Finnhub · connecting …',
+  'verbinde …': 'connecting …',
   'Key gültig, Echtzeit-Verbindung wird aufgebaut.': 'Key valid, opening the real-time connection.',
-  'Finnhub · live': 'Finnhub · live',
   'Key gültig, Echtzeit-Verbindung aktiv.': 'Key valid, real-time connection active.',
-  'Finnhub · Fehler': 'Finnhub · error',
   'Letzter Trade: {time}': 'Last trade: {time}',
   'Noch keine Trades empfangen (Börse evtl. geschlossen).': 'No trades received yet (the exchange may be closed).',
   '{symbol} zur Watchlist hinzufügen': 'Add {symbol} to the watchlist',
@@ -420,8 +418,8 @@ export const EN: Record<string, string> = {
   'Kerzenmuster anzeigen': 'Show candlestick patterns',
   'derzeit: {names}': 'now: {names}',
   'derzeit kein Muster': 'no pattern right now',
-  'Zeigt bekannte Kerzenmuster (Hammer, Engulfing, Morning Star, Harami, Doji, Three White Soldiers und ihre Gegenstücke) an den letzten 3 fertigen Kerzen. Fahr über das Schild oder tippe es an, um die Erklärung zu sehen. „Im Rückblick richtig“ zählt, wie oft der Kurs bei diesem Wert 5 Kerzen nach dem Muster in die angedeutete Richtung lief, „ohne Muster“ dasselbe nach jedem Rückgang oder Anstieg ohne dieses Muster. Erst der Abstand zeigt, ob das Muster etwas bringt: Kräht der Hahn, scheint in 70 % der Fälle die Sonne – im Sommer aber ohnehin an 70 % der Tage. Auch „bisher besser“ kann Zufall sein, etwa jedes 20. Muster zeigt das rein zufällig.':
-    'Shows well-known candlestick patterns (Hammer, Engulfing, Morning Star, Harami, Doji, Three White Soldiers and their counterparts) at the last 3 finished candles. Hover over or tap the label to see the explanation. “Right in the backtest” counts how often the price of this symbol moved the hinted way 5 candles after the pattern, “without pattern” the same after every fall or rise without this pattern. Only the gap between the two shows whether the pattern adds anything: when the rooster crows, the sun shines 70% of the time, but in summer it shines on 70% of days anyway. Even “better so far” can be chance; about one pattern in 20 shows it purely by chance.',
+  'Zeigt bekannte Kerzenmuster (Hammer, Engulfing, Morning Star, Harami, Doji, Three White Soldiers und ihre Gegenstücke) an den letzten 3 fertigen Kerzen. Fahr über das Schild oder tippe es an, um die Erklärung zu sehen. „Im Rückblick richtig“ zählt, wie oft der Kurs bei diesem Wert 5 Kerzen nach dem Muster in die angedeutete Richtung lief (Bewegungen unter einem Viertel einer üblichen Kerzenlänge zählen nicht), „ohne Muster“ dasselbe nach jedem Rückgang oder Anstieg ohne dieses Muster. Erst der Abstand zeigt, ob das Muster etwas bringt: Kräht der Hahn, scheint in 70 % der Fälle die Sonne – im Sommer aber ohnehin an 70 % der Tage. Auch „bisher besser“ kann Zufall sein, etwa jedes 20. Muster zeigt das rein zufällig.':
+    'Shows well-known candlestick patterns (Hammer, Engulfing, Morning Star, Harami, Doji, Three White Soldiers and their counterparts) at the last 3 finished candles. Hover over or tap the label to see the explanation. “Right in the backtest” counts how often the price of this symbol moved the hinted way 5 candles after the pattern (moves under a quarter of a usual candle length do not count), “without pattern” the same after every fall or rise without this pattern. Only the gap between the two shows whether the pattern adds anything: when the rooster crows, the sun shines 70% of the time, but in summer it shines on 70% of days anyway. Even “better so far” can be chance; about one pattern in 20 shows it purely by chance.',
   'Im Rückblick richtig: {x} % · ohne Muster {y} %': 'Right in the backtest: {x}% · without pattern {y}%',
   '1 Fall': '1 case',
   '{n} Fälle': '{n} cases',
@@ -587,7 +585,7 @@ export const EN: Record<string, string> = {
     'I use Yahoo Finance for private purposes only. Yahoo’s terms of service apply; KandleOS is not affiliated with Yahoo.',
   'Yahoos Nutzungsbedingungen': 'Yahoo’s terms of service',
   'Nur Krypto': 'Crypto only',
-  'Alpaca · IEX': 'Alpaca · IEX',
+  Alpaca: 'Alpaca',
   'Aktienkurse über Alpaca: Echtzeit von der Börse IEX, alle 5 s. Klicken für die Einstellungen.':
     'Stock prices via Alpaca: real time from the IEX exchange, every 5 s. Click for the settings.',
   'Aktienkurse alle 15 s über Yahoo Finance (nur für private Zwecke). Klicken für die Einstellungen.':
@@ -1419,8 +1417,12 @@ export const EN: Record<string, string> = {
   'Im Replay: setzt einen Übungs-Trade': 'In replay: places a practice trade',
   'ca. {n} Stück · Risiko {risk}': 'about {n} units · risk {risk}',
   'Jetzt ergäbe das 0 Stück – die Order würde verfallen': 'Right now this gives 0 units – the order would lapse',
-  'KI-Prognose nach {k} von {n} Kerzen (Gegenwart erreicht): Richtung {dir} · {err} daneben (Kurs bleibt gleich: {naive})':
-    'AI forecast after {k} of {n} candles (present reached): direction {dir} · off by {err} (price stays the same: {naive})',
+  'KI-Prognose nach {k} von {n} Kerzen': 'AI forecast after {k} of {n} candles',
+  'Richtung stimmte, genauer als „Kurs bleibt gleich“': 'direction right, more accurate than “price stays the same”',
+  'Richtung stimmte, aber ungenauer als „Kurs bleibt gleich“': 'direction right, but less accurate than “price stays the same”',
+  'Richtung falsch': 'direction wrong',
+  'Abweichung {err} · Kurs bleibt gleich {naive} · im 80 %-Bereich: {a} von {n} Kerzen':
+    'Off by {err} · price stays the same {naive} · in the 80 % range: {a} of {n} candles',
   'seit Start': 'since start',
   'Offene Trades': 'Open trades',
   'Noch keine Übungs-Trades': 'No practice trades yet',
@@ -1528,8 +1530,6 @@ export const EN: Record<string, string> = {
   'Ausstieg Preis (Schnitt)': 'Exit price (average)',
   Ausstiegsart: 'Exit type',
   Hätte: 'Would have',
-  'KI-Prognose zu Ende: Richtung {dir} · {err} daneben (Kurs bleibt gleich: {naive})':
-    'AI forecast ended: direction {dir} · off by {err} (price stays the same: {naive})',
   getroffen: 'hit',
   verfehlt: 'missed',
   'deutete auf steigend': 'pointed up',
@@ -1539,7 +1539,9 @@ export const EN: Record<string, string> = {
   'Bei Ergebnis anhalten': 'Pause on result',
   'Hinweis und ✓/✗-Pille kommen immer; angehalten wird ca. 4 s.': 'The notice and ✓/✗ pill always appear; playback pauses for about 4 s.',
   'Kerzenmuster unter „Indikatoren“ einschalten': 'Turn on candlestick patterns under “Indicators”',
-  '{name} {res} · {move} in {n} Kerzen': '{name} {res} · {move} in {n} candles',
+  '{name}: {res}': '{name}: {res}',
+  '{move} in {n} Kerzen': '{move} in {n} candles',
+  'kaum bewegt': 'barely moved',
   '{name}: Ergebnis in 1 Kerze': '{name}: result in 1 candle',
   '{name}: Ergebnis in {n} Kerzen': '{name}: result in {n} candles'
 }

@@ -3,14 +3,16 @@ import { t } from '../shared/i18n'
 import { IS_MOBILE } from '../renderer/src/lib/platform'
 
 type Action = { label: string; run: () => void; hint?: string }
+/** A result as a white head line and, below it, its numbers in grey. */
+export type TextPart = { head: string; detail?: string }
 /** A short confirmation that fades by itself ("Added to …"), unlike MessageBox, which waits for OK. */
-const useNote = create<{ text: string | null; action?: Action; leaving: boolean; floor: number }>(() => ({ text: null, leaving: false, floor: 0 }))
+const useNote = create<{ text: string | TextPart[] | null; action?: Action; leaving: boolean; floor: number }>(() => ({ text: null, leaving: false, floor: 0 }))
 let timer: ReturnType<typeof setTimeout> | undefined
 // Matches the note-out animation in index.css.
 const OUT_MS = 180
 
-/** Shows `text`; with `action` a button (e.g. "Undo") the note can be acted on until it fades. */
-export function notice(text: string, action?: Action, ms = 2500): void {
+/** Shows `text` (or result parts); with `action` a button (e.g. "Undo") the note can be acted on until it fades. */
+export function notice(text: string | TextPart[], action?: Action, ms = 2500): void {
   clearTimeout(timer)
   useNote.setState({ text, action, leaving: false })
   timer = setTimeout(hideNotice, ms)
@@ -41,6 +43,20 @@ export function noticeAbove(el: HTMLElement | null): (() => void) | undefined {
   }
 }
 
+/** Result parts under each other (notice, pill tooltips): head in the text colour, the numbers muted. */
+export function PartLines({ parts }: { parts: TextPart[] }) {
+  return (
+    <span className="flex flex-col gap-1">
+      {parts.map((p, i) => (
+        <span key={i}>
+          <span className="block">{p.head}</span>
+          {p.detail && <span className="block text-muted">{p.detail}</span>}
+        </span>
+      ))}
+    </span>
+  )
+}
+
 /**
  * Rendered once by MobileApp (above the watchlist sheet) and by the PC's App inside the chart's box, so it centres on the
  * chart, low above the time axis; `raised` lifts it above the replay bar.
@@ -58,7 +74,7 @@ export default function Notice({ raised = false }: { raised?: boolean }) {
         <div
           className={`${leaving ? 'note-out' : 'note-in'} flex items-center gap-3 rounded-xl border border-line bg-panel/95 px-4 py-2.5 text-white shadow-2xl shadow-black/50 backdrop-blur ${IS_MOBILE ? 'text-base' : 'text-sm'}`}
         >
-          <span className="whitespace-pre-line">{text}</span>
+          {typeof text === 'string' ? <span className="whitespace-pre-line">{text}</span> : <PartLines parts={text} />}
           {action && (
             <>
               <button

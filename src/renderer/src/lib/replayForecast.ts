@@ -1,7 +1,8 @@
 // AI forecasts during bar replay: remembered per replay tab, fed the revealed bars and settled after n bars with
 // the archive's rule (settleEntry), so a practice round shows how well the forecast did. Pure functions.
 import { settleEntry, type ArchiveEntry } from '../../../shared/archive.ts'
-import { locale, t } from '../../../shared/i18n.ts'
+import { locale, msg, t } from '../../../shared/i18n.ts'
+import type { TextPart } from '../../../mobile/Notice'
 import type { PracticeLine } from '../../../shared/practice.ts'
 import type { Candle, Timeframe } from '../../../shared/types.ts'
 import type { ForecastResult } from '../components/ForecastInfo'
@@ -141,10 +142,23 @@ export function outcomeLine(
 export const pct1 = (share: number): string =>
   `${(share * 100).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`
 
-/** Hint once a replay forecast has been settled. */
-export const outcomeText = (o: ForecastOutcome): string => {
-  const v = { dir: o.dir ? t('getroffen') : t('verfehlt'), err: pct1(o.err), naive: pct1(o.naive), k: o.n, n: o.planned ?? o.n }
-  return o.planned && o.planned > o.n
-    ? t('KI-Prognose nach {k} von {n} Kerzen (Gegenwart erreicht): Richtung {dir} · {err} daneben (Kurs bleibt gleich: {naive})', v)
-    : t('KI-Prognose zu Ende: Richtung {dir} · {err} daneben (Kurs bleibt gleich: {naive})', v)
+/** better/worse: direction right, and as close as "price stays the same" or not (the 27.10. caution rule); wrong: direction missed. */
+export type Grade = 'better' | 'worse' | 'wrong'
+export const gradeOf = (o: Pick<ForecastOutcome, 'dir' | 'err' | 'naive'>): Grade => (!o.dir ? 'wrong' : o.err <= o.naive ? 'better' : 'worse')
+
+const VERDICT: Record<Grade, string> = {
+  better: msg('Richtung stimmte, genauer als „Kurs bleibt gleich“'),
+  worse: msg('Richtung stimmte, aber ungenauer als „Kurs bleibt gleich“'),
+  wrong: msg('Richtung falsch')
+}
+
+/** Hint once a replay forecast has been settled: the verdict, the numbers below it in grey. */
+export const outcomeText = (o: ForecastOutcome): TextPart => {
+  const prefix = o.planned && o.planned > o.n ? t('KI-Prognose nach {k} von {n} Kerzen', { k: o.n, n: o.planned }) : t('KI-Prognose')
+  return {
+    head: `${prefix}: ${t(VERDICT[gradeOf(o)])}`,
+    detail: t('Abweichung {err} · Kurs bleibt gleich {naive} · im 80 %-Bereich: {a} von {n} Kerzen', {
+      err: pct1(o.err), naive: pct1(o.naive), a: Math.round(o.in80 * o.n), n: o.n
+    })
+  }
 }

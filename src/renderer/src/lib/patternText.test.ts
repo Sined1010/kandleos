@@ -22,17 +22,21 @@ test('look-back lines: small bars add the chance note', () => {
   assert.equal(lines.at(-1), '40 Fälle · bisher besser als ohne Muster · auf kleinen Kerzen meist Zufall')
 })
 
-test('result line: signed move with a real minus, none when it rounds to 0,0', () => {
+test('result line: head with the outcome, the signed move and the hint in grey', () => {
   setLang('de')
-  assert.equal(resultLine({ id: 'doji', ok: true, move: 0.13 }), 'Doji getroffen · +13,0 % in 5 Kerzen')
-  assert.equal(resultLine({ id: 'hammer', ok: false, move: -0.021 }), 'Hammer verfehlt · −2,1 % in 5 Kerzen')
-  assert.equal(resultLine({ id: 'doji', ok: true, move: 0.0001 }), 'Doji getroffen · 0,0 % in 5 Kerzen')
+  assert.deepEqual(resultLine({ id: 'doji', outcome: 'hit', move: 0.13, dir: 'up' }), { head: 'Doji: getroffen', detail: '+13,0 % in 5 Kerzen · deutete auf steigend' })
+  assert.deepEqual(resultLine({ id: 'hammer', outcome: 'miss', move: -0.021, dir: 'up' }), { head: 'Hammer: verfehlt', detail: '−2,1 % in 5 Kerzen · deutete auf steigend' })
+  assert.deepEqual(resultLine({ id: 'doji', outcome: 'flat', move: 0.0001, dir: 'down' }), { head: 'Doji: kaum bewegt', detail: '0,0 % in 5 Kerzen · deutete auf fallend' })
+  setLang('en')
+  assert.deepEqual(resultLine({ id: 'doji', outcome: 'flat', move: 0.0001, dir: 'down' }), { head: 'Doji: barely moved', detail: '0.0 % in 5 candles · pointed down' })
+  setLang('de')
 })
 
 test('results notice: one gives the line, several give names and results only', () => {
   setLang('de')
-  const r = (id: 'hammer' | 'bullEngulfing', ok: boolean) => ({ id, ok, move: 0.01, dir: 'up', end: 0, len: 1 }) as never
-  assert.equal(resultsNotice([r('hammer', true), r('bullEngulfing', false)]), 'Hammer getroffen · Bullish Engulfing verfehlt')
+  const r = (id: 'hammer' | 'bullEngulfing', outcome: string) => ({ id, outcome, move: 0.01, dir: 'up', end: 0, len: 1 }) as never
+  assert.deepEqual(resultsNotice([r('hammer', 'hit'), r('bullEngulfing', 'flat')]), { head: 'Hammer: getroffen · Bullish Engulfing: kaum bewegt' })
+  assert.deepEqual(resultsNotice([r('hammer', 'miss')]), { head: 'Hammer: verfehlt', detail: '+1,0 % in 5 Kerzen · deutete auf steigend' })
 })
 
 test('direction text: where the pattern pointed', () => {

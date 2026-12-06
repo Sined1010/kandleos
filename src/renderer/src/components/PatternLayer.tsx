@@ -4,12 +4,12 @@
 import type { IChartApi, ISeriesApi, MouseEventParams, Time } from 'lightweight-charts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { phaseAt } from '../../../shared/market'
-import { barsKey, currentPatterns, findPatterns, framePieces, lookBack, PATTERN_NAME, patternGroup, regularBars, replayMarks, trendAt, type ReplayMark } from '../../../shared/patterns'
+import { barsKey, currentPatterns, findPatterns, framePieces, lookBack, PATTERN_NAME, patternGroup, regularBars, replayMarks, trendAt, type Outcome, type ReplayMark } from '../../../shared/patterns'
 import { TF_SECONDS, type Candle, type Timeframe } from '../../../shared/types'
 import { onChartTap, TAP, type TapHandler } from '../lib/chartTap'
 import { eventNear } from '../lib/patternHit'
 import { PatternMarks, type PatternMark, type ResultMark } from '../lib/patternMarks'
-import { dirText, resultLine, waitText } from '../lib/patternText'
+import { resultLine, waitText } from '../lib/patternText'
 import { IS_MOBILE } from '../lib/platform'
 import { afterStart } from '../lib/replay'
 import { THEME } from '../lib/theme'
@@ -17,7 +17,11 @@ import { useEventsUi } from '../store/eventsUi'
 import { usePatternsUi } from '../store/patternsUi'
 import { replayOf, useStore } from '../store/useStore'
 import { useBack } from '../../../mobile/useBack'
+import { PartLines } from '../../../mobile/Notice'
 import PatternCard, { type PatternItem } from './PatternCard'
+
+/** Result pill per outcome: ✓ teal, ✗ rose, "–" (barely moved) in the axis grey. */
+const MARK: Record<Outcome, [text: '✓' | '✗' | '–', color: string]> = { hit: ['✓', THEME.up], miss: ['✗', THEME.down], flat: ['–', THEME.text] }
 
 interface Props {
   chart: IChartApi
@@ -111,8 +115,8 @@ export default function PatternLayer({ chart, series, data, symbol, timeframe, t
         time: bars[Math.ceil((r.start + r.end) / 2)].time,
         lo: Math.min(...own.map((c) => c.low)),
         times: own.map((c) => c.time),
-        text: r.ok === null ? '…' : r.ok ? '✓' : '✗',
-        color: r.ok === null ? THEME.pattern : r.ok ? THEME.up : THEME.down
+        text: r.outcome === null ? '…' : MARK[r.outcome][0],
+        color: r.outcome === null ? THEME.pattern : MARK[r.outcome][1]
       })
     }
     return { byId, marks }
@@ -281,7 +285,7 @@ export default function PatternLayer({ chart, series, data, symbol, timeframe, t
       className="pointer-events-none absolute z-30 w-max max-w-xs whitespace-pre-line rounded-lg border border-line bg-panel/95 px-3 py-2 text-xs text-white shadow-xl shadow-black/40"
       style={{ left: Math.max(4, Math.min(tipAt.x + 12, chart.chartElement().clientWidth - 330)), top: Math.max(4, tipAt.y - 52) }}
     >
-      {r.ok === null ? waitText(r.id, r.left) : resultLine({ id: r.id, ok: r.ok, move: r.move }) + '\n' + dirText(r.dir)}
+      {r.outcome === null ? waitText(r.id, r.left) : <PartLines parts={[resultLine(r)]} />}
     </div>
   )
 

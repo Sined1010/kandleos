@@ -1,12 +1,13 @@
-import { Activity, Bell, ChevronDown, Folder as FolderIcon, FolderPlus, Info, Rewind, Search, Settings } from 'lucide-react'
+import { Activity, Bell, ChevronDown, Folder as FolderIcon, FolderPlus, Info, Search, Settings } from 'lucide-react'
 import WatchStar, { removeFromWatchlist } from './WatchStar'
 import { useEffect, useState } from 'react'
 import { locale, msg, t } from '../../../shared/i18n'
 import { isCrypto, tfLabel, type StockSource, type Timeframe } from '../../../shared/types'
 import type { FeedStatus } from '../services/marketData'
-import { replayOf, useQuotes, useStore, type Indicators } from '../store/useStore'
+import { useQuotes, useStore, type Indicators } from '../store/useStore'
 import AlarmsModal from './AlarmsModal'
 import CompanyInfoButton from './CompanyInfo'
+import EventsButton from './EventsButton'
 import Logo from './Logo'
 import SavedCharts from './SavedCharts'
 import SymbolSearch from './SymbolSearch'
@@ -20,16 +21,6 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
   const setSymbol = useStore((s) => s.setSymbol)
   const [menuOpen, setMenuOpen] = useState(false)
   const [alarmsOpen, setAlarmsOpen] = useState(false)
-  const replayOn = useStore((s) => !!replayOf(s))
-  const replayPick = useStore((s) => s.replayPick)
-  const [replayMenu, setReplayMenu] = useState(false)
-  const startOrEnd = () => (replayOn ? useStore.getState().endReplay() : useStore.getState().setReplayPick(!replayPick))
-  useEffect(() => {
-    if (!replayMenu) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setReplayMenu(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [replayMenu])
 
   return (
     // Narrow window or page zoom: below 1280 px the buttons show only their icon, below 1024 px the search shrinks and the
@@ -77,57 +68,8 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
         <Bell size={15} /> <span className="max-xl:hidden">{t('Alarme')}</span>
       </button>
       {alarmsOpen && <AlarmsModal symbol={symbol} onClose={() => setAlarmsOpen(false)} />}
-      {/* While replay runs the wrapper carries colour and glow: one gradient over both parts, so they read as one button. */}
-      <div className={`relative flex items-stretch rounded ${replayOn || replayPick ? 'bg-brand text-white shadow-glow' : ''}`}>
-        <button
-          onClick={startOrEnd}
-          aria-pressed={replayOn || replayPick}
-          aria-label={t('Replay')}
-          title={t('Replay: an einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen')}
-          className={`flex items-center gap-1.5 rounded-l px-2 py-1 ${replayOn || replayPick ? '' : 'text-muted hover:bg-line hover:text-white'}`}
-        >
-          <Rewind size={15} /> <span className="max-xl:hidden">{t('Replay')}</span>
-        </button>
-        <button
-          onClick={() => setReplayMenu((o) => !o)}
-          aria-expanded={replayMenu}
-          aria-haspopup="menu"
-          aria-label={t('Replay-Menü')}
-          title={t('Replay-Menü')}
-          className={`flex items-center rounded-r px-0.5 py-1 ${replayOn || replayPick ? 'border-l border-white/25' : 'text-muted hover:bg-line hover:text-white'}`}
-        >
-          <ChevronDown size={14} />
-        </button>
-        {replayMenu && (
-          <>
-            {/* Above the chart's forecast button (z-30), as in SavedCharts. */}
-            <div className="fixed inset-0 z-40" onClick={() => setReplayMenu(false)} />
-            {/* role="menu" makes ChartArea leave Esc alone, so Esc here only closes the menu. */}
-            <div role="menu" className="absolute left-0 top-full z-50 mt-1 w-44 rounded-lg border border-line bg-panel/95 py-1 shadow-2xl shadow-black/50 backdrop-blur">
-              <button
-                role="menuitem"
-                onClick={() => {
-                  setReplayMenu(false)
-                  startOrEnd()
-                }}
-                className="flex w-full items-center px-3 py-1 text-left text-sm text-white hover:bg-bg"
-              >
-                {replayOn ? t('Replay beenden') : t('Replay starten')}
-              </button>
-              <button
-                role="menuitem"
-                onClick={() => {
-                  setReplayMenu(false)
-                  useStore.getState().setJournalOpen(true)
-                }}
-                className="flex w-full items-center px-3 py-1 text-left text-sm text-white hover:bg-bg"
-              >
-                {t('Journal')}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
+      {/* Replay sits in the chart legend (ReplayChip); Events took its place here. */}
+      <EventsButton />
       <SavedCharts />
 
       <UpdateBadge />
@@ -224,19 +166,20 @@ function TimeframePicker() {
 
 /** The badge always names the stock source (red with the reason when Alpaca sends nothing); with a Finnhub key its connection follows. */
 const SOURCE: Record<StockSource, [dot: string, label: string, hint: string]> = {
-  alpaca: ['bg-up', msg('Alpaca · IEX'), msg('Aktienkurse über Alpaca: Echtzeit von der Börse IEX, alle 5 s. Klicken für die Einstellungen.')],
+  alpaca: ['bg-up', msg('Alpaca'), msg('Aktienkurse über Alpaca: Echtzeit von der Börse IEX, alle 5 s. Klicken für die Einstellungen.')],
   yahoo: ['bg-muted', msg('Yahoo · verzögert'), msg('Aktienkurse alle 15 s über Yahoo Finance (nur für private Zwecke). Klicken für die Einstellungen.')],
   none: ['bg-muted', msg('Nur Krypto'), msg('Keine Datenquelle für Aktien gewählt. Klicken für die Einstellungen.')]
 }
 
-const FEED: Record<Exclude<FeedStatus['state'], 'off'>, [dot: string, label: string, hint: string]> = {
-  checking: ['bg-yellow-400 animate-pulse', msg('Finnhub · prüfe Key …'), msg('API-Key wird geprüft.')],
-  connecting: ['bg-yellow-400 animate-pulse', msg('Finnhub · verbinde …'), msg('Key gültig, Echtzeit-Verbindung wird aufgebaut.')],
-  live: ['bg-up', msg('Finnhub · live'), msg('Key gültig, Echtzeit-Verbindung aktiv.')],
-  error: ['bg-down', msg('Finnhub · Fehler'), msg('Aktienkurse kommen ersatzweise über die gewählte Datenquelle.')]
+// dot: null keeps the source's colour; suffix after the source's name.
+const FEED: Record<Exclude<FeedStatus['state'], 'off'>, [dot: string | null, suffix: () => string, hint: string]> = {
+  checking: ['bg-yellow-400 animate-pulse', () => ` + Finnhub · ${t('prüfe Key …')}`, msg('API-Key wird geprüft.')],
+  connecting: ['bg-yellow-400 animate-pulse', () => ` + Finnhub · ${t('verbinde …')}`, msg('Key gültig, Echtzeit-Verbindung wird aufgebaut.')],
+  live: [null, () => ' + Finnhub', msg('Key gültig, Echtzeit-Verbindung aktiv.')],
+  error: ['bg-down', () => ` · ${t('Finnhub-Fehler')}`, msg('Aktienkurse kommen ersatzweise über die gewählte Datenquelle.')]
 }
 
-/** Stock data source and, when a key is set, the Finnhub connection; opens the settings on click. */
+/** Stock data source and, when a key is set, the Finnhub connection, as one dot (the worst state) and one line; opens the settings on click. */
 function FeedBadge({ onClick }: { onClick: () => void }) {
   const feed = useQuotes((s) => s.feed)
   const source = useStore((s) => s.stockSource) ?? 'none'
@@ -244,13 +187,14 @@ function FeedBadge({ onClick }: { onClick: () => void }) {
   const stockError = useQuotes((s) => (source === 'none' ? null : s.stockError))
   const yahooExtra = useStore((s) => s.yahooExtra)
   const [okDot, label, hint] = SOURCE[source]
-  const dot = stockError ? 'bg-down' : okDot
   const finnhub = feed.state === 'off' ? null : FEED[feed.state]
+  const dot = stockError ? 'bg-down' : (finnhub?.[0] ?? okDot)
   const details = [
     t(hint),
     stockError,
     yahooExtra && t('Indizes, Rohstoffe und Börsen außerhalb der USA über Yahoo Finance (nur für private Zwecke).'),
-    finnhub && t(finnhub[2]),
+    // Narrow, only the dot shows: the tooltip names Finnhub, whose state may be what colours it.
+    finnhub && `Finnhub: ${t(finnhub[2])}`,
     feed.detail,
     feed.state === 'live' &&
       (feed.lastTrade
@@ -264,21 +208,12 @@ function FeedBadge({ onClick }: { onClick: () => void }) {
       className="ml-auto flex min-w-0 items-center gap-1.5 rounded px-2 py-1 text-xs text-muted hover:bg-line hover:text-white"
     >
       <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden />
-      {/* Narrow: only the dots, the details are in the tooltip; a long text gives way instead of pushing the bar wider. */}
+      {/* Narrow: only the dot, the details are in the tooltip; a long text gives way instead of pushing the bar wider. */}
       <span className="min-w-0 truncate max-xl:hidden">
         {t(label)}
-        {yahooExtra && ' + Yahoo'}
+        {finnhub?.[1]()}
         {stockError && <span className="ml-1 text-down">({stockError})</span>}
       </span>
-      {finnhub && (
-        <>
-          <span className={`ml-2 h-2 w-2 shrink-0 rounded-full ${finnhub[0]}`} aria-hidden />
-          <span className="min-w-0 truncate max-xl:hidden">
-            {t(finnhub[1])}
-            {feed.state === 'error' && feed.detail && <span className="ml-1.5 text-down">({feed.detail})</span>}
-          </span>
-        </>
-      )}
     </button>
   )
 }
@@ -374,7 +309,7 @@ function NumberField(p: { label: string; title: string; min: number; max: number
 }
 
 const PATTERNS_INFO = msg(
-  'Zeigt bekannte Kerzenmuster (Hammer, Engulfing, Morning Star, Harami, Doji, Three White Soldiers und ihre Gegenstücke) an den letzten 3 fertigen Kerzen. Fahr über das Schild oder tippe es an, um die Erklärung zu sehen. „Im Rückblick richtig“ zählt, wie oft der Kurs bei diesem Wert 5 Kerzen nach dem Muster in die angedeutete Richtung lief, „ohne Muster“ dasselbe nach jedem Rückgang oder Anstieg ohne dieses Muster. Erst der Abstand zeigt, ob das Muster etwas bringt: Kräht der Hahn, scheint in 70 % der Fälle die Sonne – im Sommer aber ohnehin an 70 % der Tage. Auch „bisher besser“ kann Zufall sein, etwa jedes 20. Muster zeigt das rein zufällig.'
+  'Zeigt bekannte Kerzenmuster (Hammer, Engulfing, Morning Star, Harami, Doji, Three White Soldiers und ihre Gegenstücke) an den letzten 3 fertigen Kerzen. Fahr über das Schild oder tippe es an, um die Erklärung zu sehen. „Im Rückblick richtig“ zählt, wie oft der Kurs bei diesem Wert 5 Kerzen nach dem Muster in die angedeutete Richtung lief (Bewegungen unter einem Viertel einer üblichen Kerzenlänge zählen nicht), „ohne Muster“ dasselbe nach jedem Rückgang oder Anstieg ohne dieses Muster. Erst der Abstand zeigt, ob das Muster etwas bringt: Kräht der Hahn, scheint in 70 % der Fälle die Sonne – im Sommer aber ohnehin an 70 % der Tage. Auch „bisher besser“ kann Zufall sein, etwa jedes 20. Muster zeigt das rein zufällig.'
 )
 
 export function IndicatorMenu({ onClose }: { onClose: () => void }) {

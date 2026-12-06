@@ -58,11 +58,11 @@ import { useBack } from '../../../mobile/useBack'
 import { metaFor, useChartMeta } from '../store/chartMeta'
 import { drawingsKey, replayOf, setEntryContextSource, useQuotes, useStore } from '../store/useStore'
 import { afterStart, aheadBefore, appendNewer, barEnd, finished, presentEdge, replayBundleMs } from '../lib/replay'
-import { outcomeText, pct1, type ForecastOutcome } from '../lib/replayForecast'
+import { gradeOf, outcomeText, type ForecastOutcome } from '../lib/replayForecast'
 import { ForecastPills, PILL_STEP } from '../lib/forecastPills'
 import { resultsNotice } from '../lib/patternText'
 import { live, loadReveal, straddles } from '../lib/practice'
-import { notice } from '../../../mobile/Notice'
+import { notice, PartLines, type TextPart } from '../../../mobile/Notice'
 import { alarmClock, isArmed } from '../../../shared/alarms'
 import { drawingOf, lineNow } from '../lib/lineAlarms'
 import AgentsPanel from './AgentsPanel'
@@ -72,7 +72,7 @@ import AgentsSetup from './AgentsSetup'
 import DrawingOverlay from './DrawingOverlay'
 import EventLayer from './EventLayer'
 import PatternLayer from './PatternLayer'
-import EventsButton from './EventsButton'
+import ReplayChip from './ReplayChip'
 import { loadEvents, useEventsData } from '../services/events'
 import { usePractice } from '../services/practice'
 import ForecastLoader, { BrandLoader } from './ForecastLoader'
@@ -228,7 +228,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   // Forecast step under the crosshair, for the value box.
   const [fcHover, setFcHover] = useState<{ x: number; y: number; index: number } | null>(null)
   // Replay: the outcome's notice text again while the mouse is on its pill.
-  const [pillTip, setPillTip] = useState<{ x: number; y: number; text: string } | null>(null)
+  const [pillTip, setPillTip] = useState<{ x: number; y: number; parts: TextPart[] } | null>(null)
   const [fcMenu, setFcMenu] = useState(false)
   // Comprehensive analysis with TradingAgents (opened from the KI-Prognose menu): side panel, its setup
   // dialog and the levels of the analysis shown.
@@ -525,15 +525,15 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         )
       }
       // The last AI line and until when it shows: a pattern result on the next bars keeps it on top instead of replacing it.
-      let ai = { text: '', until: 0 }
+      let ai: { parts: TextPart[]; until: number } = { parts: [], until: 0 }
       const report = (outcomes: ForecastOutcome[], held: boolean, patterns: PatternResult[] = []): void => {
-        // Nothing new settled: no notice (the kept AI line only joins a new one).
+        // Nothing new settled: no notice (the kept AI lines only join a new one).
         if (!outcomes.length && !patterns.length) return
-        if (outcomes.length) ai = { text: outcomes.map(outcomeText).join(' · '), until: Date.now() + HOLD_MS }
-        const kept = Date.now() < ai.until ? ai.text : ''
-        const text = [kept, resultsNotice(patterns)].filter(Boolean).join('\n')
-        if (!text) return
-        notice(text, undefined, HOLD_MS)
+        if (outcomes.length) ai = { parts: outcomes.map(outcomeText), until: Date.now() + HOLD_MS }
+        const kept = Date.now() < ai.until ? ai.parts : []
+        const parts = [...kept, ...(patterns.length ? [resultsNotice(patterns)] : [])]
+        if (!parts.length) return
+        notice(parts, undefined, HOLD_MS)
         const s = useStore.getState()
         if (!held || !((outcomes.length && s.replayHoldAi) || (patterns.length && s.replayHoldPatterns))) return
         holdUntil.current = Date.now() + HOLD_MS
@@ -587,7 +587,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         const bars = dataRef.current
         if (!st.ready || bars.length < 2) return
         // The forecast of the kept AI line may be unsettled again.
-        ai = { text: '', until: 0 }
+        ai = { parts: [], until: 0 }
         st.ahead.unshift(bars.at(-1)!)
         const kept = bars.slice(0, -1)
         api.candles.setData(kept.map(toBar))
@@ -1333,10 +1333,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
     if (!api || !fcDone?.length) return
     const bars = new Map(data.map((c) => [c.time, c]))
     const shown = fcDone.filter((o) => o.tf === timeframe && bars.has(o.time)).sort((a, b) => a.time - b.time)
-    const pills = new ForecastPills(
-      shown.map((o) => ({ time: o.time, high: bars.get(o.time)!.high, ok: o.dir, err: pct1(o.err) })),
-      FORECAST
-    )
+    const pills = new ForecastPills(shown.map((o) => ({ time: o.time, high: bars.get(o.time)!.high, grade: gradeOf(o) })))
     api.candles.attachPrimitive(pills)
     // The pill sits just above its candle's high: the mouse on that candle, up to PILL_STEP per pill above the high.
     const onMove = (p: MouseEventParams<Time>) => {
@@ -1344,7 +1341,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       const high = here.length ? api.candles.priceToCoordinate(bars.get(here[0].time)!.high) : null
       // Pills on one candle stack upwards.
       const on = p.point && high !== null && p.point.y <= high && p.point.y >= high - PILL_STEP * here.length - 8
-      setPillTip(on ? { x: p.point!.x, y: p.point!.y, text: here.map(outcomeText).join('\n') } : null)
+      setPillTip(on ? { x: p.point!.x, y: p.point!.y, parts: here.map(outcomeText) } : null)
     }
     api.chart.subscribeCrosshairMove(onMove)
     return () => {
@@ -1746,14 +1743,10 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
                 <span>
                   <span className="font-semibold text-white">{symbol}</span> · {tfLabel(timeframe)}
                 </span>
-                {/* In replay the live quote is the chart's future. */}
-                {replayOn ? (
-                  <span className="rounded bg-brand px-1.5 py-0.5 text-[11px] font-semibold text-white">{t('Replay')}</span>
-                ) : (
-                  <QuoteChip quote={quote} currency={currency} />
-                )}
+                {/* In replay the live quote is the chart's future; the replay chip is then the label. */}
+                {!replayOn && <QuoteChip quote={quote} currency={currency} />}
                 <MarketBadge symbol={symbol} timeZone={exchangeZone} />
-                <EventsButton />
+                <ReplayChip />
               </>
             )}
             {fc.state === 'error' && <span className="text-down">{fc.error}</span>}
@@ -1855,7 +1848,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
             className="pointer-events-none absolute z-30 w-max max-w-xs whitespace-pre-line rounded-lg border border-line bg-panel/95 px-3 py-2 text-xs text-white shadow-xl shadow-black/40"
             style={{ left: Math.max(4, Math.min(pillTip.x + 12, (containerRef.current?.clientWidth ?? 0) - 330)), top: Math.max(4, pillTip.y - 52) }}
           >
-            {pillTip.text}
+            <PartLines parts={pillTip.parts} />
           </div>
         )}
         {!IS_MOBILE && (replayOn || replayPick) && (

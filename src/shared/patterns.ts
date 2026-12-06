@@ -198,12 +198,21 @@ export function verdictOf(n: number, hit: number, base: number): Verdict {
   return hit - base > 2 * se ? 'better' : base - hit > 2 * se ? 'worse' : 'none'
 }
 
-export const right = (c: Candle[], k: number, dir: Dir) => (dir === 'up' ? c[k + HORIZON].close > c[k].close : c[k + HORIZON].close < c[k].close)
+export type Outcome = 'hit' | 'miss' | 'flat'
+/** A move under this share of the average candle length (bars up to and including k) is flat: neither hit nor miss. */
+export const FLAT_SHARE = 0.25
+
+/** How the close HORIZON bars after k went for a pattern hinting `dir`; one rule for the pills, the notice and the look-back. */
+export function outcomeAt(c: Candle[], k: number, dir: Dir): Outcome {
+  const d = c[k + HORIZON].close - c[k].close
+  if (d === 0 || Math.abs(d) < FLAT_SHARE * avgRange(c, k + 1)) return 'flat'
+  return (dir === 'up') === d > 0 ? 'hit' : 'miss'
+}
 
 /**
  * How often pattern `id` was right HORIZON bars later, against every bar with the same trend before that did not end
  * that pattern (chosen by the trend, never by the outcome). A case less than HORIZON bars after the last counted one
- * is left out, of the cases and of the base.
+ * is left out, of the cases and of the base. Flat outcomes count in neither share; a flat case still thins the next.
  */
 export function lookBack(c: Candle[], hits: PatternHit[], id: PatternId, lastFinished: number): LookBack {
   const L = PATTERN_LEN[id]
@@ -215,8 +224,10 @@ export function lookBack(c: Candle[], hits: PatternHit[], id: PatternId, lastFin
   for (const h of own) {
     if (h.end + HORIZON > lastFinished || h.end - lastCounted < HORIZON) continue
     lastCounted = h.end
+    const o = outcomeAt(c, h.end, h.dir)
+    if (o === 'flat') continue
     n++
-    if (right(c, h.end, h.dir)) ok++
+    if (o === 'hit') ok++
   }
   let m = 0
   let baseOk = 0
@@ -226,8 +237,10 @@ export function lookBack(c: Candle[], hits: PatternHit[], id: PatternId, lastFin
     if (!trend) continue
     const hint = HINT[id]
     if (hint && trend === hint) continue
+    const o = outcomeAt(c, k, hint ?? (trend === 'down' ? 'up' : 'down'))
+    if (o === 'flat') continue
     m++
-    if (right(c, k, hint ?? (trend === 'down' ? 'up' : 'down'))) baseOk++
+    if (o === 'hit') baseOk++
   }
   const hit = n ? ok / n : 0
   const base = m ? baseOk / m : 0
@@ -287,18 +300,18 @@ export function framePieces(idx: number[], start: number, end: number): [number,
 }
 
 export interface PatternResult extends PatternHit {
-  ok: boolean
+  outcome: Outcome
   move: number
 }
 
-/** The patterns that ended HORIZON bars before bar k, with their result (right or missed) as of bar k. */
+/** The patterns that ended HORIZON bars before bar k, with their result (hit, miss, flat) as of bar k. */
 export function settledAt(c: Candle[], k: number): PatternResult[] {
   const end = k - HORIZON
   if (end < 0 || k >= c.length) return []
   const out: PatternResult[] = []
   for (const id of IDS) {
     const dir = patternAt(c, id, end)
-    if (dir) out.push({ id, start: end - PATTERN_LEN[id] + 1, end, dir, ok: right(c, end, dir), move: c[k].close / c[end].close - 1 })
+    if (dir) out.push({ id, start: end - PATTERN_LEN[id] + 1, end, dir, outcome: outcomeAt(c, end, dir), move: c[k].close / c[end].close - 1 })
   }
   return out
 }
@@ -314,16 +327,16 @@ export function regularTail(c: Candle[], phase: (t: number) => string | null, ex
   return out.reverse()
 }
 
-/** A settled pattern with its move in HORIZON bars, or (ok null) one waiting for its result `left` bars more. */
-export type ReplayMark = PatternHit & ({ ok: boolean; move: number } | { ok: null; left: number })
+/** A settled pattern with its move in HORIZON bars, or (outcome null) one waiting for its result `left` bars more. */
+export type ReplayMark = PatternHit & ({ outcome: Outcome; move: number } | { outcome: null; left: number })
 
 /** Replay marks: results revealed from firstNew on, waiting for patterns older than the last 3 bars; the current ones stay as they are. `last` must be < c.length. */
 export function replayMarks(c: Candle[], hits: PatternHit[], last: number, firstNew: number): ReplayMark[] {
   const out: ReplayMark[] = []
   for (const h of hits) {
     const k = h.end + HORIZON
-    if (k <= last && k >= firstNew) out.push({ ...h, ok: right(c, h.end, h.dir), move: c[k].close / c[h.end].close - 1 })
-    else if (k > last && h.end <= last - 3) out.push({ ...h, ok: null, left: k - last })
+    if (k <= last && k >= firstNew) out.push({ ...h, outcome: outcomeAt(c, h.end, h.dir), move: c[k].close / c[h.end].close - 1 })
+    else if (k > last && h.end <= last - 3) out.push({ ...h, outcome: null, left: k - last })
   }
   return out
 }

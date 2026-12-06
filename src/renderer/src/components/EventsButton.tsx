@@ -27,7 +27,10 @@ export function toggleEvents(): void {
   useEventsUi.setState({ side: 'watchlist', selected: null, hovered: null, jump: null })
 }
 
-/** Chip in the chart legend: switches Events on and off; a yellow number blinks while important events are unseen. */
+/**
+ * Top-bar button: switches Events on and off; a yellow number blinks while important events are unseen. On shows as
+ * white text with a coloured icon, not the gradient: Events is often on for good, and a lasting gradient would shout.
+ */
 export default function EventsButton() {
   const symbol = useStore((s) => s.symbol)
   const on = useStore((s) => s.eventsOn)
@@ -36,11 +39,12 @@ export default function EventsButton() {
     <button
       onClick={toggleEvents}
       aria-pressed={on}
+      aria-label={count ? `${t('Events')} (${count})` : t('Events')}
       title={on ? t('Events ausschalten') : t('Events einschalten')}
-      className={`pointer-events-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium ${on ? 'bg-brand text-white shadow-glow' : 'bg-line text-slate-200 hover:text-white'}`}
+      className={`flex items-center gap-1.5 rounded px-2 py-1 hover:bg-line ${on ? 'text-white' : 'text-muted hover:text-white'}`}
     >
-      <CalendarClock size={12} />
-      {t('Events')}
+      <CalendarClock size={15} className={on ? 'text-accent' : ''} />
+      <span className="max-xl:hidden">{t('Events')}</span>
       {count > 0 && <span className="animate-pulse rounded bg-amber-500 px-1 text-[10px] font-bold text-black">{count}</span>}
     </button>
   )
