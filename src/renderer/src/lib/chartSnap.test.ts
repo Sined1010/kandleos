@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { IChartApi } from 'lightweight-charts'
-import { snapFooter, snapName, withSnapping } from './chartSnap.ts'
+import { setSnapChart, snapFooter, snapName, withSnapping } from './chartSnap.ts'
 import { setLang } from '../../../shared/i18n.ts'
 
 const now = new Date(2026, 11, 6, 14, 32)
@@ -72,4 +72,18 @@ test('withSnapping writes the value and the rest into their own footer fields', 
   })
   await withSnapping({ name: 'Anthropic', detail: 'ANT · 1D · 06.12.2026, 19:49' }, async () => {})
   assert.deepEqual([name.textContent, detail.textContent], ['Anthropic', 'ANT · 1D · 06.12.2026, 19:49'])
+})
+
+test('withSnapping without a chart hides the crosshair of the chart on screen (phone share)', async () => {
+  const live = { mode: 1 }
+  const chart = { options: () => ({ crosshair: live }), applyOptions: (o: { crosshair: { mode: number } }) => void Object.assign(live, o.crosshair) } as unknown as IChartApi
+  Object.assign(globalThis, {
+    document: { querySelectorAll: () => [], documentElement: { classList: { add() {}, remove() {} } } },
+    requestAnimationFrame: (f: () => void) => setTimeout(f, 0)
+  })
+  setSnapChart(chart)
+  let during = -1
+  await withSnapping({ name: 'x', detail: 'y' }, async () => void (during = live.mode))
+  setSnapChart(null)
+  assert.deepEqual([during, live.mode], [2, 1])
 })

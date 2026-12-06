@@ -5,6 +5,7 @@ import { t } from '../../../shared/i18n'
 import type { Timeframe } from '../../../shared/types'
 import { notice } from '../../../mobile/Notice'
 import { snapFooter, snapName, withSnapping } from '../lib/chartSnap'
+import { ipcError } from '../lib/format'
 import { useStore } from '../store/useStore'
 
 /**
@@ -32,12 +33,13 @@ export default function SnapButton({ symbol, timeframe, replayBar, chart, area }
     if (!r) return
     const now = new Date()
     try {
-      const done = await withSnapping(snapFooter(symbol, timeframe, now, replayBar, useStore.getState().names[symbol]), () =>
-        window.api.chartImage({ x: r.x, y: r.y, width: r.width, height: r.height }, snapName(symbol, timeframe, now, replayBar !== undefined), mode)
-      , chart)
+      const label = snapFooter(symbol, timeframe, now, replayBar, useStore.getState().names[symbol])
+      await withSnapping(label, () => window.api.chartCapture({ x: r.x, y: r.y, width: r.width, height: r.height }), chart)
+      // Only after the picture state has ended: the save dialog shows the normal chart behind it.
+      const done = await window.api.chartImage(snapName(symbol, timeframe, now, replayBar !== undefined), mode)
       if (done) notice(mode === 'copy' ? t('Bild kopiert') : t('Bild gespeichert'))
     } catch (e) {
-      notice(t('Bild hat nicht geklappt: {error}', { error: e instanceof Error ? e.message : String(e) }))
+      notice(t('Bild hat nicht geklappt: {error}', { error: ipcError(e) }))
     }
   }
 

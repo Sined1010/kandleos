@@ -29,6 +29,7 @@ import { locale, msg, t } from '../../../shared/i18n'
 import { phaseAt } from '../../../shared/market'
 import { barsKey, regularBars, regularTail, RESULT_TAIL, settledAt, type PatternResult } from '../../../shared/patterns'
 import { entryContext } from '../lib/entryContext'
+import { setSnapChart } from '../lib/chartSnap'
 import {
   FORECAST_MIN_BARS,
   forecastSteps,
@@ -185,6 +186,11 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const dataRef = useRef<Candle[]>([])
   const [api, setApi] = useState<ChartApi | null>(null)
+  // The phone's share menu takes the chart picture without this component: it finds the chart here (chartSnap.ts).
+  useEffect(() => {
+    setSnapChart(api?.chart ?? null)
+    return () => setSnapChart(null)
+  }, [api])
   const [data, setData] = useState<Candle[]>([])
   const [indicatorSeries, setIndicatorSeries] = useState<IndicatorSeries[]>([])
   const [legend, setLegend] = useState<LegendGroup[]>([])
@@ -1910,8 +1916,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       {agentsSetup && <AgentsSetup onClose={() => setAgentsSetup(false)} />}
       {/* mobile-ranges: hidden in the phone's full screen (mobile.css). */}
       <div className="mobile-ranges relative flex h-8 shrink-0 items-center border-t border-line bg-panel px-2">
-        {/* The picture's footer (lib/chartSnap.ts fills in the text): over the bar, only while a picture is taken. */}
-        <div className="snap-show absolute inset-0 z-10 items-center gap-2 bg-panel px-3 text-xs text-muted">
+        {/* The picture's footer (lib/chartSnap.ts fills in the text): over the bar, only while a picture is taken; it's cut like the picture when the side panel is open. */}
+        <div className="snap-show absolute inset-y-0 left-0 z-10 items-center gap-2 bg-panel px-3 text-xs text-muted" style={{ right: sideOpen ? AGENTS_WIDTH : 0 }}>
           <span data-snap="name" className="min-w-0 truncate text-sm font-semibold text-slate-100" />
           <span data-snap="detail" className="shrink-0" />
           <span className="ml-auto shrink-0">

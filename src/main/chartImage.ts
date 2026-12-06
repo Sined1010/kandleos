@@ -1,4 +1,4 @@
-// Checks for 'chart:image' (index.ts): the window sends only a rectangle and a file name, never a path.
+// Checks for 'chart:capture' / 'chart:image' (index.ts): the window sends only a rectangle and a file name, never a path.
 
 type Rect = { x: number; y: number; width: number; height: number }
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -21,3 +21,13 @@ export function checkRect(r: unknown, zoom: number, bounds: { width: number; hei
 /** A plain file name ending in .png (the save dialog's suggestion), or null. */
 export const checkName = (n: unknown): string | null =>
   typeof n === 'string' && /^[\w-][\w.-]{0,119}\.png$/.test(n) ? n : null
+
+// The picture between 'chart:capture' and 'chart:image', per window (webContents id): taken first, so the window leaves
+// its picture state before the save dialog opens.
+const held = new Map<number, unknown>()
+export const holdPicture = (id: number, picture: unknown): void => void held.set(id, picture)
+export function takePicture<T>(id: number): T | undefined {
+  const picture = held.get(id) as T | undefined
+  held.delete(id)
+  return picture
+}

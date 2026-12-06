@@ -1499,6 +1499,7 @@ export const EN: Record<string, string> = {
   '{n} gewertete Prognose': '{n} evaluated forecast',
   '{n} gewertete Prognosen': '{n} evaluated forecasts',
   'Noch zu wenige Prognosen für eine Aussage': 'Still too few forecasts for a conclusion',
+  'Noch zu wenige klare Prognosen für eine Aussage': 'Still too few clear forecasts for a conclusion',
   'Richtung stimmte in {hits} von {n}': 'Direction matched in {hits} of {n}',
   'Im Schnitt {err} daneben (Kurs bleibt gleich: {naive})': 'Off by {err} on average (price stays the same: {naive})',
   'Im 80 %-Bereich: {in80}': 'In the 80 % range: {in80}',

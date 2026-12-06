@@ -89,9 +89,9 @@ const api = {
   },
   /** Journal CSV through a save dialog; resolves to the file path, or null if cancelled. */
   journal: { saveCsv: (text: string, name: string): Promise<string | null> => ipcRenderer.invoke('journal:saveCsv', text, name) },
-  /** The chart area (CSS px) as a picture: copied ('copied') or saved through a dialog (path, or null if cancelled). */
-  chartImage: (rect: { x: number; y: number; width: number; height: number }, name: string, mode: 'copy' | 'save'): Promise<string | null> =>
-    ipcRenderer.invoke('chart:image', rect, name, mode),
+  /** Takes the chart area (CSS px) as a picture; chartImage then copies it ('copied') or saves it (path, or null if cancelled). */
+  chartCapture: (rect: { x: number; y: number; width: number; height: number }): Promise<void> => ipcRenderer.invoke('chart:capture', rect),
+  chartImage: (name: string, mode: 'copy' | 'save'): Promise<string | null> => ipcRenderer.invoke('chart:image', name, mode),
   /** Whether the forecast model is downloaded already (about 480 MB otherwise). */
   modelReady: (): Promise<boolean> => ipcRenderer.invoke('forecast:model-ready'),
   /** Model download progress in percent; returns an unsubscribe function. */

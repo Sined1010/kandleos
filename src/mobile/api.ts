@@ -178,6 +178,7 @@ export async function createMobileApi(): Promise<Api> {
     practice: { list: async () => [], append: async () => {} },
     journal: { saveCsv: async () => null },
     // The phone shares through Android (share.ts) instead.
+    chartCapture: async () => {},
     chartImage: async () => null,
     modelReady: () => (pc('model.ready') as Promise<boolean>).catch(() => false),
     onForecastProgress: (cb) => {

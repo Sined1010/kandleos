@@ -868,6 +868,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
               </text>
               {(selected || preview) && (
                 <circle
+                  className="snap-hide"
                   cx={ax}
                   cy={ay}
                   r={5}
@@ -1307,6 +1308,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
           ))}
         {!tip ? null : selected && until !== undefined ? (
           <rect
+            className="snap-hide"
             x={tip[0] - 6}
             y={tip[1] - 6}
             width={12}
@@ -1318,7 +1320,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
           />
         ) : selected ? (
           // No end yet: the handle sits at the right edge and pulling it left sets one.
-          <rect x={tip[0] - 7} y={tip[1] - 7} width={14} height={14} rx={3} fill={ALARM} fillOpacity={0.35} stroke={ALARM} strokeWidth={2} style={{ cursor: 'ew-resize', pointerEvents: 'all' }} onPointerDown={(e) => startUntilDrag(e, d)} />
+          <rect className="snap-hide" x={tip[0] - 7} y={tip[1] - 7} width={14} height={14} rx={3} fill={ALARM} fillOpacity={0.35} stroke={ALARM} strokeWidth={2} style={{ cursor: 'ew-resize', pointerEvents: 'all' }} onPointerDown={(e) => startUntilDrag(e, d)} />
         ) : d.type === 'hline' ? (
           <text x={tip[0] + 4} y={tip[1] + 4} fontSize={11} opacity={0.8} pointerEvents="none">
             ⏰
@@ -1705,7 +1707,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
       )}
       {tool !== 'cursor' && (CLICKS[tool] > 1 || tool === 'long' || tool === 'short') && (
         // Bottom centre: the top is taken by the legend row.
-        <div className={`pointer-events-none absolute ${bottomBar} left-1/2 z-10 -translate-x-1/2 rounded-lg bg-panel/90 px-2.5 py-1 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur`}>
+        <div className={`snap-hide pointer-events-none absolute ${bottomBar} left-1/2 z-10 -translate-x-1/2 rounded-lg bg-panel/90 px-2.5 py-1 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur`}>
           {tool === 'long' || tool === 'short'
             ? IS_MOBILE
               ? t('Fadenkreuz schieben · ⊕ setzt den Einstieg')

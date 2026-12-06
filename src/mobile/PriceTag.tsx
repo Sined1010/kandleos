@@ -149,7 +149,9 @@ export default function PriceTags({ chart, series, tags, right = 0, crossColor }
   // patch never covers the edge of a neighbouring tag.
   const { background, fontSize } = chart.options().layout
   const bg = (background as { color?: string }).color ?? 'transparent'
-  const covered = coveredTicks(pos.ticks, [...pos.at.map((a) => a.y), ...(cross?.price ? [cross.y] : [])], fontSize / 2)
+  const covered = coveredTicks(pos.ticks, pos.at.map((a) => a.y), fontSize / 2)
+  // The crosshair's patches apart: they leave the chart picture with its labels (snap-hide), the axis numbers come back.
+  const crossCovered = cross?.price ? coveredTicks(pos.ticks, [cross.y], fontSize / 2).filter((y) => !covered.includes(y)) : []
   const axisTag = (key: string, y: number, value: string, style: { background: string; color: string }, label?: string, z = 'z-10') => (
     <span key={key} className={`pointer-events-none absolute ${z} -translate-y-1/2`} style={{ top: y, right }}>
       <span className={`block text-center ${text}`} style={{ ...style, width: pos.w }}>
@@ -170,20 +172,20 @@ export default function PriceTags({ chart, series, tags, right = 0, crossColor }
   const timeX = cross?.x === undefined ? 0 : Math.min(Math.max(cross.x, half), chart.timeScale().width() - half)
   return (
     <>
-      {covered.map((y) => (
+      {[...covered, ...crossCovered].map((y) => (
         <span
           key={`cover:${y}`}
-          className="pointer-events-none absolute z-10 -translate-y-1/2"
+          className={`pointer-events-none absolute z-10 -translate-y-1/2 ${crossCovered.includes(y) ? 'snap-hide' : ''}`}
           style={{ top: y, right, width: pos.w, height: fontSize + 4, background: bg }}
         />
       ))}
       {pos.at.map(({ i, y, text: value, tag: g }) =>
         axisTag(`${g.label ?? 'tag'}:${i}`, y, value, { background: g.color, color: g.ink ?? '#fff' }, g.label)
       )}
-      {cross?.price && axisTag('cross', cross.y, cross.price, crossStyle, undefined, 'z-20')}
+      {cross?.price && axisTag('cross', cross.y, cross.price, crossStyle, undefined, 'snap-hide z-20')}
       {cross?.time && (
         <span
-          className="pointer-events-none absolute bottom-0 z-20 flex -translate-x-1/2 items-center"
+          className="snap-hide pointer-events-none absolute bottom-0 z-20 flex -translate-x-1/2 items-center"
           style={{ left: timeX, height: chart.timeScale().height() }}
         >
           <span className={`whitespace-nowrap ${text}`} style={crossStyle}>

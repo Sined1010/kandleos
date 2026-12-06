@@ -21,7 +21,7 @@ import { VERSION_RE } from '../shared/version'
 import { archive } from './archive'
 import { practice } from './practice'
 import { isBusy, readOrSetAside, writeFileAtomic } from './atomicFile'
-import { checkName, checkRect } from './chartImage'
+import { checkName, checkRect, holdPicture, takePicture } from './chartImage'
 import { applyBackup, exportBackup, pickBackup } from './backup'
 import { forecast, loadModel, modelReady } from './forecast'
 import { createRemoteOps } from './remoteOps'
@@ -288,15 +288,22 @@ ipcMain.handle('journal:saveCsv', async (e, text, name) => {
   await writeFileAtomic(filePath, text)
   return filePath
 })
-// Chart as a picture: the window sends where the chart is (CSS px) and a file name; main takes the picture itself and
-// saves it (dialog starts in Downloads, which OneDrive usually does not back up) or copies it.
-ipcMain.handle('chart:image', async (e, rect, name, mode) => {
-  const file = checkName(name)
+// Chart as a picture, in two steps so the window shows its picture state only while main reads the screen, not while
+// the save dialog is open: 'chart:capture' takes the picture where the window says the chart is (CSS px), then
+// 'chart:image' saves it (dialog starts in Downloads, which OneDrive usually does not back up) or copies it.
+ipcMain.handle('chart:capture', async (e, rect) => {
   const win = BrowserWindow.fromWebContents(e.sender)
   const box = win && checkRect(rect, e.sender.getZoomFactor(), win.getContentBounds())
-  if (!file || !box || (mode !== 'copy' && mode !== 'save')) throw new Error('invalid chart image')
+  if (!box) throw new Error('invalid chart image')
   const image = await e.sender.capturePage(box)
   if (image.isEmpty()) throw new Error('empty picture')
+  holdPicture(e.sender.id, image)
+})
+ipcMain.handle('chart:image', async (e, name, mode) => {
+  const file = checkName(name)
+  const win = BrowserWindow.fromWebContents(e.sender)
+  const image = takePicture<Electron.NativeImage>(e.sender.id)
+  if (!file || !win || !image || (mode !== 'copy' && mode !== 'save')) throw new Error('invalid chart image')
   if (mode === 'copy') {
     await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(image.toPNG())]), ...(process.platform === 'win32' && NO_HISTORY) })])
     return 'copied'

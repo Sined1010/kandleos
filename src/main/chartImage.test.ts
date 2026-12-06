@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkName, checkRect } from './chartImage.ts'
+import { checkName, checkRect, holdPicture, takePicture } from './chartImage.ts'
 
 const win = { width: 1000, height: 800 }
 
@@ -20,4 +20,12 @@ test('checkRect: nothing usable is null', () => {
 test('checkName: only plain png names', () => {
   assert.equal(checkName('KandleOS-_GSPC-1D-2026-12-06.png'), 'KandleOS-_GSPC-1D-2026-12-06.png')
   for (const bad of ['../a.png', 'a.exe', 'a b.png', 'C:\\x.png', '.png', 'x'.repeat(121) + '.png', '', 5]) assert.equal(checkName(bad), null)
+})
+
+test('a captured picture is held per window and handed out once', () => {
+  holdPicture(1, 'a')
+  holdPicture(2, 'b')
+  assert.equal(takePicture(1), 'a')
+  assert.equal(takePicture(1), undefined)
+  assert.equal(takePicture(2), 'b')
 })

@@ -91,12 +91,16 @@ function Tile({ label, value, color, children }: { label: string; value: React.R
   )
 }
 
-/** How accurate the settled replay forecasts were; the direction share only from MIN_FORECASTS clear ones on. */
+/**
+ * How accurate the settled replay forecasts were: the direction share only from MIN_FORECASTS clear ones on, the
+ * deviation and the 80 % band over all of them (from MIN_FORECASTS forecasts on).
+ */
 function AiTile({ s }: { s: ForecastStats }) {
-  const few = s.clear < MIN_FORECASTS
+  const few = s.n < MIN_FORECASTS
+  const fewClear = s.clear < MIN_FORECASTS
   const unclear = s.n - s.clear
   return (
-    <Tile label={t('KI-Genauigkeit im Replay')} value={few ? '–' : pct(s.hits / s.clear)}>
+    <Tile label={t('KI-Genauigkeit im Replay')} value={fewClear ? '–' : pct(s.hits / s.clear)}>
       {few ? (
         <>
           <div>{t(plural([msg('{n} gewertete Prognose'), msg('{n} gewertete Prognosen')], s.n), { n: s.n })}</div>
@@ -105,6 +109,7 @@ function AiTile({ s }: { s: ForecastStats }) {
       ) : (
         <>
           <div>{t('Richtung stimmte in {hits} von {n}', { hits: s.hits, n: s.clear })}</div>
+          {fewClear && <div>{t('Noch zu wenige klare Prognosen für eine Aussage')}</div>}
           {unclear > 0 && <div>{t('{n} ohne klare Richtung', { n: unclear })}</div>}
           <div>{t('Im Schnitt {err} daneben (Kurs bleibt gleich: {naive})', { err: pct1(s.err), naive: pct1(s.naive) })}</div>
           <div>{t('Im 80 %-Bereich: {in80}', { in80: pct(s.in80) })}</div>

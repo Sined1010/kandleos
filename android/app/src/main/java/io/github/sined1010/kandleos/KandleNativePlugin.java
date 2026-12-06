@@ -167,7 +167,14 @@ public class KandleNativePlugin extends Plugin {
             int right = Math.min(decor.getWidth(), at[0] + (int) Math.round((x + w) * dpr));
             int bottom = Math.min(decor.getHeight(), at[1] + (int) Math.round((y + h) * dpr));
             if (right <= left || bottom <= top) { call.reject("rectangle outside the window"); return; }
-            android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(right - left, bottom - top, android.graphics.Bitmap.Config.ARGB_8888);
+            // Every way out answers the call: a call left open would keep the page in its picture state (controls hidden).
+            android.graphics.Bitmap bmp;
+            try {
+                bmp = android.graphics.Bitmap.createBitmap(right - left, bottom - top, android.graphics.Bitmap.Config.ARGB_8888);
+            } catch (OutOfMemoryError e) {
+                call.reject("no memory for the picture");
+                return;
+            }
             // A window without a screen (display off, app just leaving) throws here; uncaught it closed the app.
             try {
                 android.view.PixelCopy.request(win, new android.graphics.Rect(left, top, right, bottom), bmp, result -> {
@@ -180,7 +187,7 @@ public class KandleNativePlugin extends Plugin {
                             JSObject ret = new JSObject();
                             ret.put("uri", android.net.Uri.fromFile(file).toString());
                             call.resolve(ret);
-                        } catch (java.io.IOException e) {
+                        } catch (java.io.IOException | RuntimeException e) {
                             call.reject("could not write the picture", e);
                         } finally {
                             bmp.recycle();

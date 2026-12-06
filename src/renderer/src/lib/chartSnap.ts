@@ -27,6 +27,10 @@ export function snapFooter(symbol: string, tf: Timeframe, now: Date, replayBar?:
   return { name: label, detail: `${head} · ${t('Replay, Stand {date}', { date: when })}` }
 }
 
+// The chart on screen (ChartArea sets it), for callers without one at hand: the phone's share menu.
+let snapChart: IChartApi | null = null
+export const setSnapChart = (chart: IChartApi | null): void => void (snapChart = chart)
+
 // lightweight-charts' CrosshairMode.Hidden; a value import would load the chart library in main-side tests.
 const HIDDEN = 2
 
@@ -34,7 +38,7 @@ const HIDDEN = 2
  * Runs `run` while the page shows the picture state: <html class="snapping">, the footer text in its fields
  * ([data-snap="name"|"detail"]), the crosshair hidden; two frames first so the change is on screen. Always restored.
  */
-export async function withSnapping<T>(label: SnapLabel, run: () => Promise<T>, chart?: IChartApi | null): Promise<T> {
+export async function withSnapping<T>(label: SnapLabel, run: () => Promise<T>, chart: IChartApi | null = snapChart): Promise<T> {
   // The value, not the object: options() is the chart's live object and changes with applyOptions.
   const mode = chart?.options().crosshair.mode
   for (const el of document.querySelectorAll<HTMLElement>('[data-snap]')) el.textContent = label[el.dataset.snap as keyof SnapLabel] ?? ''
