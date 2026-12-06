@@ -5,6 +5,7 @@ import { TF_MONTHS, TF_SECONDS, type Candle, type CandleProvider, type Timeframe
 import type { Drawing } from '../store/useStore.ts'
 import { drawingsKey } from './charts.ts'
 import type { Front, PracticeTrade } from './practice.ts'
+import type { ForecastOutcome, ReplayForecast } from './replayForecast.ts'
 
 /** End of a bar: one size later; month-based bars end where the next period starts (`zone`: exchange zone). */
 export function barEnd(time: number, tf: Timeframe, zone?: string): number {
@@ -66,6 +67,10 @@ export interface ReplayTab {
   /** Id of this replay run (its start time), to group its trades in the journal. */
   round: number
   back?: true
+  /** Open AI forecasts of this tab, fed the revealed bars (lib/replayForecast.ts). */
+  forecasts?: ReplayForecast[]
+  /** Forecasts settled in this replay, for the pills. */
+  fcDone?: ForecastOutcome[]
 }
 type Shown = { replay: Record<string, ReplayTab>; drawings: Record<string, Drawing[]>; activeTab: string; symbol: string }
 

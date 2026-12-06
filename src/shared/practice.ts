@@ -1,4 +1,4 @@
-// Paper trading: booking lines (reset / open / exit / after) kept in a JSONL file by main, and the ledger derived from them.
+// Paper trading: booking lines (reset / open / exit / after / forecast) kept in a JSONL file by main, and the ledger derived from them.
 // Pure functions; the file layer does the JSON.parse and the appending.
 import { PATTERN_LEN, type PatternId } from './patterns.ts'
 import { TF_SECONDS, type Timeframe } from './types.ts'
@@ -29,7 +29,13 @@ export type AfterRec = { id: string; would: 'target' | 'stop' | 'edge'; time: nu
  * at: wall clock (ms) of the booking. seen (s): the replay front (end of the latest revealed bar) when it was booked,
  * i.e. from when on the replay knew it; missing on lines from before this field.
  */
-export type PracticeLine = { v: 1; at: number; seen?: number } & ({ reset: ResetRec } | { open: OpenRec } | { exit: ExitRec } | { after: AfterRec })
+/** A replay forecast settled after n revealed bars. time (s): start of the n-th bar after the base; err/naive: mean
+ *  absolute deviation as a share of the close; in80: share of real closes inside the shown 80 % band (0…1). */
+export type ForecastRec = {
+  id: string; symbol: string; tf: Timeframe; round: number; baseTime: number; time: number; n: number
+  dir: boolean; err: number; naive: number; in80: number
+}
+export type PracticeLine = { v: 1; at: number; seen?: number } & ({ reset: ResetRec } | { open: OpenRec } | { exit: ExitRec } | { after: AfterRec } | { forecast: ForecastRec })
 
 const REASONS: readonly string[] = ['target', 'stop', 'edge', 'manual', 'replayEnd', 'delete']
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -83,18 +89,26 @@ function parseAfter(r: unknown): AfterRec | null {
   return { id: r.id, would: r.would, time: r.time, price: r.price }
 }
 
+function parseForecast(r: unknown): ForecastRec | null {
+  if (!isObj(r) || !str(r.id) || !str(r.symbol) || typeof r.tf !== 'string' || !Object.hasOwn(TF_SECONDS, r.tf)) return null
+  if (!nonNeg(r.round) || !num(r.baseTime) || !num(r.time) || !Number.isInteger(r.n) || (r.n as number) < 1 || (r.n as number) > 64) return null
+  if (typeof r.dir !== 'boolean' || !nonNeg(r.err) || !nonNeg(r.naive) || !nonNeg(r.in80) || r.in80 > 1) return null
+  return { id: r.id, symbol: r.symbol, tf: r.tf as Timeframe, round: r.round, baseTime: r.baseTime, time: r.time, n: r.n as number, dir: r.dir, err: r.err, naive: r.naive, in80: r.in80 }
+}
+
 /** Takes an already JSON-parsed value; null when it is not exactly one well-formed booking line. */
 export function parsePracticeLine(v: unknown): PracticeLine | null {
   if (!isObj(v) || v.v !== PRACTICE_FORMAT || !num(v.at)) return null
-  const kinds = (['reset', 'open', 'exit', 'after'] as const).filter((k) => v[k] !== undefined)
+  const kinds = (['reset', 'open', 'exit', 'after', 'forecast'] as const).filter((k) => v[k] !== undefined)
   if (kinds.length !== 1) return null
   // A broken seen is dropped, never the line.
   const base: { v: 1; at: number; seen?: number } = { v: 1, at: v.at, ...(nonNeg(v.seen) && { seen: v.seen }) }
   if (kinds[0] === 'reset') { const reset = parseReset(v.reset); return reset && { ...base, reset } }
   if (kinds[0] === 'open') { const open = parseOpen(v.open); return open && { ...base, open } }
   if (kinds[0] === 'exit') { const exit = parseExit(v.exit); return exit && { ...base, exit } }
-  const after = parseAfter(v.after)
-  return after && { ...base, after }
+  if (kinds[0] === 'after') { const after = parseAfter(v.after); return after && { ...base, after } }
+  const forecast = parseForecast(v.forecast)
+  return forecast && { ...base, forecast }
 }
 
 const risk = (o: OpenRec) => (o.qty * Math.abs(o.price - o.stop)) / o.factor / o.rate

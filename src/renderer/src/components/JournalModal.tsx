@@ -3,13 +3,14 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { notice } from '../../../mobile/Notice'
 import { getLang, locale, msg, t } from '../../../shared/i18n'
 import {
-  hideFuture, inPeriod, journalCsv, journalGroups, journalInsights, journalStats, journalTrades,
-  type Group, type Insight, type JournalTrade, type Period, type Stats
+  forecastsInPeriod, forecastStats, hideFuture, hideFutureForecasts, inPeriod, journalCsv, journalForecasts, journalGroups, journalInsights,
+  journalRounds, journalStats, journalTrades, MIN_FORECASTS, type ForecastStats, type Group, type Insight, type JournalTrade, type Period, type Stats
 } from '../../../shared/journal'
 import { PATTERN_NAME } from '../../../shared/patterns'
 import type { ExitReason } from '../../../shared/practice'
 import { tfLabel } from '../../../shared/types'
 import { backdropClose } from '../lib/backdrop'
+import { pct1 } from '../lib/replayForecast'
 import { THEME } from '../lib/theme'
 import { usePractice } from '../services/practice'
 import { useStore } from '../store/useStore'
@@ -38,6 +39,7 @@ const AI_ORDER = ['with', 'against', 'none']
 /** Texts with a count: [one, several] (no plural engine; `one` when n === 1). */
 const SUMMARY = [msg('{when}: {sum} aus {n} Übungs-Trade.'), msg('{when}: {sum} aus {n} Übungs-Trades.')]
 const HIDDEN = [msg('{n} Trade aus diesem Zeitraum ausgeblendet'), msg('{n} Trades aus diesem Zeitraum ausgeblendet')]
+const HIDDEN_FC = [msg('{n} Prognose aus diesem Zeitraum ausgeblendet'), msg('{n} Prognosen aus diesem Zeitraum ausgeblendet')]
 const WINS_OF = [msg('{wins} von {n} Trade im Plus'), msg('{wins} von {n} Trades im Plus')]
 const plural = (texts: string[], n: number) => texts[n === 1 ? 0 : 1]
 const H3 = 'mb-2 text-xs font-semibold text-muted'
@@ -86,6 +88,27 @@ function Tile({ label, value, color, children }: { label: string; value: React.R
       </div>
       <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted">{children}</div>
     </div>
+  )
+}
+
+/** How accurate the settled replay forecasts were; figures only from MIN_FORECASTS on. */
+function AiTile({ s }: { s: ForecastStats }) {
+  const few = s.n < MIN_FORECASTS
+  return (
+    <Tile label={t('KI-Genauigkeit im Replay')} value={few ? '–' : pct(s.hits / s.n)}>
+      {few ? (
+        <>
+          <div>{t(plural([msg('{n} gewertete Prognose'), msg('{n} gewertete Prognosen')], s.n), { n: s.n })}</div>
+          <div>{t('Noch zu wenige Prognosen für eine Aussage')}</div>
+        </>
+      ) : (
+        <>
+          <div>{t('Richtung stimmte in {hits} von {n}', { hits: s.hits, n: s.n })}</div>
+          <div>{t('Im Schnitt {err} daneben (Kurs bleibt gleich: {naive})', { err: pct1(s.err), naive: pct1(s.naive) })}</div>
+          <div>{t('Im 80 %-Bereich: {in80}', { in80: pct(s.in80) })}</div>
+        </>
+      )}
+    </Tile>
   )
 }
 
@@ -166,21 +189,28 @@ export default function JournalModal({ onClose }: { onClose: () => void }): Reac
     Object.values(s.replay).flatMap((r) => r.trades.filter((x) => x.state === 'waiting' || x.state === 'open').map((x) => x.id)).join('\n')
   )
   const all = useMemo(() => journalTrades(lines, new Set(liveKey ? liveKey.split('\n') : [])), [lines, liveKey])
+  const fcAll = useMemo(() => journalForecasts(lines), [lines])
   const v = useMemo(() => {
     // In a running replay: nothing known only after its front (earliest front per symbol), except the running rounds' own trades.
     const fronts: Record<string, number> = {}
     for (const r of Object.values(replay)) fronts[r.symbol] = Math.min(fronts[r.symbol] ?? Infinity, r.front.time)
     const rounds = new Set(Object.values(replay).map((r) => r.round))
-    const p = inPeriod(symbol ? all.filter((x) => x.open.symbol === symbol) : all, period, Date.now())
+    const trades = symbol ? all.filter((x) => x.open.symbol === symbol) : all
+    const fcs = symbol ? fcAll.filter((f) => f.symbol === symbol) : fcAll
+    // 'Letzte Runde' = newest round of trades and forecasts together (of the chosen symbol, as before for trades).
+    const last = journalRounds(trades, fcs)
+    const time = Date.now()
+    const p = inPeriod(trades, period, time, last)
     const now = hideFuture(p.now, fronts, rounds)
+    const fc = hideFutureForecasts(forecastsInPeriod(fcs, period, time, last), fronts, rounds)
     const groups = journalGroups(now.shown)
     return {
       shown: now.shown, hidden: now.hidden, stats: journalStats(now.shown), groups, insights: journalInsights(groups),
-      before: p.before && journalStats(hideFuture(p.before, fronts, rounds).shown)
+      before: p.before && journalStats(hideFuture(p.before, fronts, rounds).shown), fc: forecastStats(fc.shown), fcHidden: fc.hidden
     }
-  }, [all, replay, symbol, period])
-  const symbols = useMemo(() => [...new Set(all.map((x) => x.open.symbol))].sort(), [all])
-  const hasRound = all.some((x) => x.open.ctx)
+  }, [all, fcAll, replay, symbol, period])
+  const symbols = useMemo(() => [...new Set([...all.map((x) => x.open.symbol), ...fcAll.map((f) => f.symbol)])].sort(), [all, fcAll])
+  const hasRound = all.some((x) => x.open.ctx) || fcAll.length > 0
 
   const exportCsv = async () => {
     try {
@@ -259,7 +289,7 @@ export default function JournalModal({ onClose }: { onClose: () => void }): Reac
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-slate-300">
           {!loaded ? (
             <p className="text-muted">{t('Übungskonto nicht geladen')}</p>
-          ) : !all.length ? (
+          ) : !all.length && !fcAll.length ? (
             <p className="text-muted">
               {liveKey
                 ? t('Noch keine abgeschlossenen Übungs-Trades. Offene Trades erscheinen hier, sobald sie beendet sind.')
@@ -272,8 +302,20 @@ export default function JournalModal({ onClose }: { onClose: () => void }): Reac
                   {t(plural(HIDDEN, v.hidden), { n: v.hidden })}
                 </p>
               )}
+              {v.fcHidden > 0 && (
+                <p className="mb-3 text-xs text-amber-500" title={t('Sie liegen im laufenden Replay noch in der Zukunft und sind nach dem Replay wieder da.')}>
+                  {t(plural(HIDDEN_FC, v.fcHidden), { n: v.fcHidden })}
+                </p>
+              )}
               {!shown.length ? (
-                <p className="text-muted">{t('Keine Trades in dieser Auswahl.')}</p>
+                <>
+                  <p className="text-muted">{t('Keine Trades in dieser Auswahl.')}</p>
+                  {v.fc.n > 0 && (
+                    <div className="mt-4 grid grid-cols-4 gap-3">
+                      <AiTile s={v.fc} />
+                    </div>
+                  )}
+                </>
               ) : (
                 <>
                   <p className="text-xl font-semibold leading-snug text-white">
@@ -324,9 +366,7 @@ export default function JournalModal({ onClose }: { onClose: () => void }): Reac
                         {t('Profitfaktor {pf} (Gewinne geteilt durch Verluste)', { pf: stats.profitFactorR === null ? '–' : num(stats.profitFactorR) })}
                       </div>
                     </Tile>
-                    <Tile label={t('KI-Prognose im Replay')} value="–">
-                      <div>{t('noch keine Prognosen im Replay')}</div>
-                    </Tile>
+                    <AiTile s={v.fc} />
                   </div>
 
                   <div className="mt-5 grid grid-cols-2 gap-6">

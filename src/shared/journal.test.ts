@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { hideFuture, inPeriod, journalCsv, journalGroups, journalInsights, journalStats, journalTrades, type JournalTrade } from './journal.ts'
-import { ledger, type AfterRec, type ExitRec, type OpenRec, type PracticeLine } from './practice.ts'
+import {
+  forecastStats, forecastsInPeriod, hideFuture, hideFutureForecasts, inPeriod, journalCsv, journalForecasts, journalGroups, journalInsights,
+  journalRounds, journalStats, journalTrades, type JournalForecast, type JournalTrade
+} from './journal.ts'
+import { ledger, type AfterRec, type ExitRec, type ForecastRec, type OpenRec, type PracticeLine } from './practice.ts'
 
 const open = (o: Partial<OpenRec> = {}): OpenRec => ({
   id: 'A', symbol: 'AAPL', tf: '1h', type: 'long', time: 1000, price: 100, qty: 1, stop: 90, target: 120,
@@ -65,6 +68,56 @@ test('inPeriod round and 7d with before', () => {
   assert.deepEqual(r.now.map((x) => x.open.id), ['n'])
   assert.deepEqual(r.before?.map((x) => x.open.id), ['o'])
   assert.equal(inPeriod(t, 'all', now).before, null)
+})
+
+const fcRec = (f: Partial<ForecastRec> = {}): ForecastRec => ({
+  id: 'F', symbol: 'AAPL', tf: '1h', round: 1, baseTime: 1000, time: 8000, n: 2, dir: true, err: 0.01, naive: 0.02, in80: 1, ...f,
+})
+const fc = (at: number, f: Partial<ForecastRec> = {}): PracticeLine => ({ v: 1, at, forecast: fcRec(f) })
+const jf = (f: Partial<JournalForecast> = {}): JournalForecast => ({ ...fcRec(f), at: 1, seen: 100, ...f })
+
+test('journalForecasts reads forecast lines, falls back for seen', () => {
+  const lines = [op(1), seenAt(fc(2, { id: 'a' }), 500), fc(3, { id: 'b' }), ex(4)]
+  const f = journalForecasts(lines)
+  assert.deepEqual(f.map((x) => [x.id, x.at, x.seen]), [['b', 3, 11600], ['a', 2, 500]])
+  assert.equal(f[0].err, 0.01)
+  assert.deepEqual(journalTrades(lines, none), journalTrades([op(1), ex(4)], none))
+})
+
+test('forecastStats averages', () => {
+  const s = forecastStats([
+    jf({ dir: true, err: 0.01, naive: 0.02, in80: 1 }), jf({ dir: false, err: 0.02, naive: 0.02, in80: 0.5 }), jf({ dir: true, err: 0.03, naive: 0.02, in80: 0 }),
+  ])
+  assert.deepEqual(s, { n: 3, hits: 2, err: 0.02, naive: 0.02, in80: 0.5 })
+  assert.deepEqual(forecastStats([]), { n: 0, hits: 0, err: 0, naive: 0, in80: 0 })
+})
+
+test("inPeriod 'round' with shared rounds", () => {
+  const a = trade('a', 110, { ctx: { round: 5 } }, {}, 1)
+  const b = trade('b', 110, { ctx: { round: 5 } }, {}, 2)
+  const f = [jf({ round: 6 })]
+  const rounds = journalRounds([b, a], f)
+  assert.deepEqual(rounds, [6, 5])
+  assert.deepEqual(inPeriod([b, a], 'round', 9, rounds), { now: [], before: [b, a] })
+  assert.deepEqual(forecastsInPeriod(f, 'round', 9, rounds), f)
+  assert.deepEqual(inPeriod([b, a], 'round', 9, []), { now: [], before: null })
+  assert.deepEqual(forecastsInPeriod(f, 'round', 9, []), [])
+})
+
+test('forecastsInPeriod 7d by at, all keeps everything', () => {
+  const D = 86400000, now = 20 * D
+  const f = [jf({ id: 'n', at: now - D }), jf({ id: 'o', at: now - 8 * D })]
+  assert.deepEqual(forecastsInPeriod(f, '7d', now, []).map((x) => x.id), ['n'])
+  assert.deepEqual(forecastsInPeriod(f, '30d', now, []).map((x) => x.id), ['n', 'o'])
+  assert.equal(forecastsInPeriod(f, 'all', now, []), f)
+})
+
+test('hideFutureForecasts hides seen after the front except running rounds', () => {
+  const f = [jf({ id: 'p', seen: 500 }), jf({ id: 'l', seen: 501 }), jf({ id: 'r', seen: 900, round: 7 }), jf({ id: 'o', symbol: 'MSFT', seen: 900 })]
+  const r = hideFutureForecasts(f, { AAPL: 500 }, new Set([7]))
+  assert.equal(r.hidden, 1)
+  assert.deepEqual(r.shown.map((x) => x.id), ['p', 'r', 'o'])
+  assert.equal(hideFutureForecasts(f, { AAPL: 500 }, new Set()).hidden, 2)
 })
 
 test('hideFuture hides trades known after the front of the replayed symbol only and strips a later after', () => {

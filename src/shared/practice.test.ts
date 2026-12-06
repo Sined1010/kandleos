@@ -129,3 +129,22 @@ test('parsePracticeLine keeps a valid seen and drops a broken one, never the lin
     assert.equal(l && 'seen' in l, false)
   }
 })
+
+const fcRec = { id: 'f1', symbol: 'BTCUSDT', tf: '1h', round: 7, baseTime: 1000, time: 8200, n: 3, dir: true, err: 0.012, naive: 0.02, in80: 2 / 3 }
+const fcLine = { v: 1, at: 5, seen: 9000, forecast: fcRec }
+
+test('parsePracticeLine accepts a forecast line', () => {
+  assert.deepEqual(parsePracticeLine(fcLine), fcLine)
+})
+
+test('parsePracticeLine rejects broken forecast lines', () => {
+  const bad = (f: Record<string, unknown>) => parsePracticeLine({ ...fcLine, forecast: { ...fcRec, ...f } })
+  for (const f of [{ n: 0 }, { n: 65 }, { in80: 1.5 }, { err: -0.1 }, { tf: '7m' }, { dir: 'yes' }, { symbol: '' }]) assert.equal(bad(f), null)
+  assert.equal(parsePracticeLine({ ...fcLine, open: open() }), null)
+})
+
+test('ledger ignores forecast lines', () => {
+  const l = ledger([reset(1, 1000), fcLine as PracticeLine])
+  assert.equal(l.balance, 1000)
+  assert.equal(l.trades.length, 0)
+})

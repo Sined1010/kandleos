@@ -1,4 +1,4 @@
-import { CircleQuestionMark, Pause, Play, SkipForward, X } from 'lucide-react'
+import { CircleQuestionMark, Pause, Play, SkipForward, Sparkles, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { locale, msg, t } from '../../../shared/i18n'
 import { ledger } from '../../../shared/practice'
@@ -47,6 +47,7 @@ export default function ReplayBar(p: {
   const posAccount = useStore((s) => s.posAccount)
   const posCurrency = useStore((s) => s.posCurrency)
   const language = useStore((s) => s.language)
+  const hold = useStore((s) => s.replayHoldAi)
   const { balance, pct } = accountChange(book, posAccount)
   const cur = book.currency ?? accountCurrency(posCurrency, language)
   const openPractice = () => {
@@ -105,6 +106,16 @@ export default function ReplayBar(p: {
                 {n}×
               </button>
             ))}
+            {/* Playback pauses while a settled AI forecast's notice shows. */}
+            <button
+              onClick={() => useStore.getState().setReplayHoldAi(!hold)}
+              aria-pressed={hold}
+              title={t('Bei KI-Ergebnis anhalten')}
+              aria-label={t('Bei KI-Ergebnis anhalten')}
+              className={`ml-1 rounded px-1.5 py-0.5 ${hold ? 'bg-brand text-white' : 'text-muted hover:bg-line hover:text-white'}`}
+            >
+              <Sparkles size={14} />
+            </button>
           </div>
           {time !== undefined && (
             <span className="border-l border-line pl-1.5 tabular-nums">

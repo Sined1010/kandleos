@@ -58,6 +58,7 @@ import { useBack } from '../../../mobile/useBack'
 import { metaFor, useChartMeta } from '../store/chartMeta'
 import { drawingsKey, replayOf, setEntryContextSource, useQuotes, useStore } from '../store/useStore'
 import { aheadBefore, appendNewer, barEnd, finished, presentEdge, replayBundleMs } from '../lib/replay'
+import { outcomeText, pillText, type ForecastOutcome } from '../lib/replayForecast'
 import { loadReveal, running as tradeRunning, straddles } from '../lib/practice'
 import { notice } from '../../../mobile/Notice'
 import { alarmClock, isArmed } from '../../../shared/alarms'
@@ -93,6 +94,8 @@ const OLDER_MARGIN = 50
 // Replay: candles left ahead at which the next section loads; empty sections in a row that end it (a halted stock).
 const AHEAD_LOW = 30
 const EMPTY_MAX = 5
+// How long a settled replay forecast's notice shows, and playback waits with "pause at AI result".
+const HOLD_MS = 4000
 const OLDER_HINT = {
   loading: msg('Lade ältere Kerzen …'),
   end: msg('Keine älteren Daten'),
@@ -252,7 +255,16 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   const goodTf = useRef<{ timeframe: Timeframe; range: RangeId | null } | null>(null)
   // Replay steps of the load effect; `flush` shows a step still bundled.
   const stepRef = useRef<{ forward: (bundled?: boolean) => boolean; back: () => void; flush: () => void } | null>(null)
+  // Settled replay forecasts: notice, and with `held` (playback, "pause at AI result") the hold below. Set by the load effect.
+  const outcomeRef = useRef<((outcomes: ForecastOutcome[], held: boolean) => void) | null>(null)
+  // Playback waits until then; the notice has its own timer, so the pause needs this one.
+  const holdUntil = useRef(0)
   const [playing, setPlaying] = useState(false)
+  // For runForecast: its async closure sees the `playing` of the click.
+  const playingRef = useRef(false)
+  playingRef.current = playing
+  // Whether the shown forecast is recorded in the replay (switching it off then hides the open ones' bands).
+  const countedRef = useRef(false)
   const [speed, setSpeed] = useState<1 | 3 | 10>(1)
   const [ahead, setAhead] = useState<'loading' | 'end' | 'error' | null>(null)
 
@@ -491,6 +503,15 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           () => active && mark('error')
         )
       }
+      const report = (outcomes: ForecastOutcome[], held: boolean): void => {
+        if (!outcomes.length) return
+        notice(outcomes.map(outcomeText).join(' · '), undefined, HOLD_MS)
+        if (!held || !useStore.getState().replayHoldAi) return
+        holdUntil.current = Date.now() + HOLD_MS
+        // The bar it settled on shows during the pause (with its pill).
+        commit()
+      }
+      outcomeRef.current = report
       /** Reveals the next candle; false when none comes now (end, error). `bundled`: playback, the rest follows with push's timer. */
       const forward = (bundled = false): boolean => {
         if (!st.ready) return true
@@ -509,11 +530,13 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           return false
         }
         push(bar)
-        useStore.getState().revealBar(tab, bar, timeframe)
+        const outcomes = useStore.getState().revealBar(tab, bar, timeframe)
         // Not after an error: playback would ask again on every tick.
         if (st.ahead.length < AHEAD_LOW && st.state === null) more()
         showAhead()
         if (!bundled) commit()
+        // Held only while playback runs: a held → key also steps bundled, and a manual step gets only the notice.
+        report(outcomes, playingRef.current)
         return true
       }
       const back = (): void => {
@@ -574,6 +597,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         if (soon) writeTime()
         active = false
         stepRef.current = null
+        outcomeRef.current = null
         fcRun.current++
         clearTimeout(retry)
         clearTimeout(soon)
@@ -685,8 +709,11 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   // Replay playback; declared after the load effect, whose cleanup drops the steps first. Pausing shows the last step at once.
   useEffect(() => {
     if (!replayOn) return setPlaying(false)
-    if (!playing) return
-    const id = setInterval(() => stepRef.current?.forward(true) === false && setPlaying(false), 1000 / speed)
+    if (!playing) return void (holdUntil.current = 0) // a pause ends the hold, so Play starts at once
+    const id = setInterval(() => {
+      if (Date.now() < holdUntil.current) return
+      if (stepRef.current?.forward(true) === false) setPlaying(false)
+    }, 1000 / speed)
     return () => {
       clearInterval(id)
       stepRef.current?.flush()
@@ -1061,6 +1088,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
     }
     // Also stops the check still running for it.
     fcRun.current++
+    // Still counted when settled, but its band does not come back. All of them: an older open one must not pop up instead.
+    // Not for a forecast that does not count (after ←, other size): the counting ones were never switched off.
+    if (replayOn && countedRef.current) useStore.getState().hideReplayForecasts(useStore.getState().activeTab)
     setFc({ state: 'idle' })
   }
 
@@ -1087,7 +1117,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
    * Backtests after the forecast is shown: loads older bars until `runs` backtests with enough history fit,
    * then compares them with what really followed. A forecast made stale meanwhile drops the result.
    */
-  const runCheck = async (run: number, shown: ForecastResult, n: number, runs: number, calibrate: boolean) => {
+  /** `replayTab`: the replay tab the forecast was recorded in; its entry gets the factor. */
+  const runCheck = async (run: number, shown: ForecastResult, n: number, runs: number, calibrate: boolean, replayTab?: string) => {
     const { raw } = shown
     const update = (patch: Partial<ForecastResult>) =>
       setFc((f) => (run === fcRun.current && f.result ? { ...f, result: { ...f.result, ...patch } } : f))
@@ -1108,7 +1139,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         else if (r !== 'added') break
       }
       if (stale()) return drop()
-      const bars = dataRef.current
+      // Not the bars after the base (live: newer candles, replay: revealed meanwhile): they would leak into the factor.
+      const bars = dataRef.current.filter((c) => c.time <= shown.baseTime)
       const closes = bars.map((c) => c.close)
       // The newest bar is still moving: no backtest is scored against it.
       const cutoffs = checkCutoffs(bars.length - 1, n, runs)
@@ -1133,7 +1165,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         ...past[0].slice(0, n).map((q, i) => ({ time: bars[c + i].time, value: q[Q.median] }))
       ]
       lastCheck.current = { check, scale, path }
-      update({ check, checkTotal: undefined, bandScale: scale, steps: scale === null ? raw : scaleBands(raw, scale), backtestPath: path })
+      const patch = { check, checkTotal: undefined, bandScale: scale, steps: scale === null ? raw : scaleBands(raw, scale), backtestPath: path }
+      update(patch)
+      if (replayTab) useStore.getState().updateReplayForecast(replayTab, shown.baseTime, { factor: scale, shown: { ...shown, ...patch } })
       archiveNow(scale)
     } catch {
       // A failed check leaves the forecast as it is.
@@ -1149,6 +1183,11 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
     if (!api) return
     // A copy: live ticks keep changing the chart's bars while the model runs.
     const bars = dataRef.current.slice()
+    // Replay: only a forecast from the front bar (not after ←) is recorded and settled; taken at the start of the run.
+    const rs = useStore.getState()
+    const tab = rs.activeTab
+    const r = replayOn ? replayOf(rs) : undefined
+    const counts = !!r && !r.back && barEnd(bars.at(-1)!.time, timeframe, timezoneRef.current) === r.front.time
     const run = ++fcRun.current
     if (!quiet) setFc({ state: 'loading' })
     const stop = quiet
@@ -1190,10 +1229,19 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         backtestPath: reuse?.path ?? null
       }
       setFc({ state: 'shown', result })
+      countedRef.current = counts
+      if (counts) {
+        // Recorded at once, not after the check: switching off or ← must not take a bad forecast out of the rating.
+        const outcomes = useStore.getState().addReplayForecast(tab, {
+          baseTime: result.baseTime, base: result.base, tf: timeframe, steps: result.raw, factor: result.bandScale, shown: result, hidden: false,
+          bars: dataRef.current.filter((c) => c.time > result.baseTime)
+        })
+        outcomeRef.current?.(outcomes, playingRef.current)
+      } else if (r) notice(t('Diese Prognose zählt nicht – zum Werten an der vordersten Kerze einschalten'), undefined, 4000)
       // Archived as shown: with calibration that waits for the check's factor.
       const awaitFactor = calibrate && backtestRuns > 0 && !reuse
       if (!awaitFactor) keep(result, quiet)
-      if (backtestRuns && !reuse) void runCheck(run, result, n, backtestRuns, calibrate)
+      if (backtestRuns && !reuse) void runCheck(run, result, n, backtestRuns, calibrate, counts ? tab : undefined)
     } catch (e) {
       const error = ipcError(e)
       // A failed refresh keeps the forecast already shown.
@@ -1217,6 +1265,33 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
     lastNewest.current = newest
     if (grew && forecastRun.autoUpdate && fc.state === 'shown' && !replayOn) void runForecast(true)
   }, [newest])
+
+  // Replay: an open forecast's band comes back after a tab switch or reload (not once switched off, not after ←).
+  const fcOpen = useStore((s) => (IS_MOBILE ? undefined : replayOf(s)?.forecasts))
+  const fcBack = useStore((s) => !IS_MOBILE && !!replayOf(s)?.back)
+  const hasData = data.length > 0
+  useEffect(() => {
+    if (!replayOn || fc.state !== 'idle' || fcBack || !hasData) return
+    const f = fcOpen?.filter((x) => !x.hidden && x.tf === timeframe).at(-1)
+    if (!f) return
+    countedRef.current = true
+    setFc({ state: 'shown', result: f.shown })
+  }, [fcOpen, fcBack, fc.state, timeframe, hasData])
+
+  // Replay: a pill with the outcome at the last bar of each settled forecast (from the store; `fc` is empty after ←).
+  const fcDone = useStore((s) => (IS_MOBILE ? undefined : replayOf(s)?.fcDone))
+  useEffect(() => {
+    if (!api || !fcDone?.length) return
+    const times = new Set(data.map((c) => c.time))
+    const pills = createSeriesMarkers(
+      api.candles,
+      fcDone
+        .filter((o) => o.tf === timeframe && times.has(o.time))
+        .sort((a, b) => a.time - b.time)
+        .map((o) => ({ time: ts(o.time), position: 'aboveBar' as const, shape: 'circle' as const, color: o.dir ? UP : DOWN, text: pillText(o) }))
+    )
+    return () => pills.detach()
+  }, [api, fcDone, data, timeframe])
 
   // Draws a computed forecast the way the forecast settings say; a settings change only redraws.
   useEffect(() => {
@@ -1715,7 +1790,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           />
         )}
         {!IS_MOBILE && (replayOn || replayPick) && (
-          <div className="absolute left-1/2 z-30 -translate-x-1/2" style={{ bottom: (api?.chart.timeScale().height() ?? 28) + 8 }}>
+          <div className="absolute left-1/2 z-30 w-max -translate-x-1/2" style={{ bottom: (api?.chart.timeScale().height() ?? 28) + 8 }}>
             <ReplayBar
               mode={replayOn ? 'on' : 'pick'}
               playing={playing}

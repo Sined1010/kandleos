@@ -1476,8 +1476,15 @@ export const EN: Record<string, string> = {
   'Schnitt je Trade': 'Average per trade',
   'R = dein Risiko bis zum Stop': 'R = your risk up to the stop',
   'Profitfaktor {pf} (Gewinne geteilt durch Verluste)': 'Profit factor {pf} (gains divided by losses)',
-  'KI-Prognose im Replay': 'AI forecast in replay',
-  'noch keine Prognosen im Replay': 'no forecasts in replay yet',
+  'KI-Genauigkeit im Replay': 'AI accuracy in replay',
+  '{n} gewertete Prognose': '{n} evaluated forecast',
+  '{n} gewertete Prognosen': '{n} evaluated forecasts',
+  'Noch zu wenige Prognosen für eine Aussage': 'Still too few forecasts for a conclusion',
+  'Richtung stimmte in {hits} von {n}': 'Direction matched in {hits} of {n}',
+  'Im Schnitt {err} daneben (Kurs bleibt gleich: {naive})': 'Off by {err} on average (price stays the same: {naive})',
+  'Im 80 %-Bereich: {in80}': 'In the 80 % range: {in80}',
+  '{n} Prognose aus diesem Zeitraum ausgeblendet': '{n} forecast from this period hidden',
+  '{n} Prognosen aus diesem Zeitraum ausgeblendet': '{n} forecasts from this period hidden',
   'Balken: Anteil der Trades im Plus. Rechts: wie viele im Plus, und der Schnitt je Trade in R.':
     'Bars: share of trades in profit. Right: how many in profit, and the average per trade in R.',
   'Mit oder gegen die KI-Prognose': 'With or against the AI forecast',
@@ -1515,5 +1522,11 @@ export const EN: Record<string, string> = {
   'Ausstieg Zeit': 'Exit time',
   'Ausstieg Preis (Schnitt)': 'Exit price (average)',
   Ausstiegsart: 'Exit type',
-  Hätte: 'Would have'
+  Hätte: 'Would have',
+  'KI-Prognose zu Ende: Richtung {dir} · {err} daneben (Kurs bleibt gleich: {naive})':
+    'AI forecast ended: direction {dir} · off by {err} (price stays the same: {naive})',
+  getroffen: 'hit',
+  verfehlt: 'missed',
+  'Diese Prognose zählt nicht – zum Werten an der vordersten Kerze einschalten': 'This forecast does not count – switch it on at the latest candle to have it evaluated',
+  'Bei KI-Ergebnis anhalten': 'Pause on AI result'
 }

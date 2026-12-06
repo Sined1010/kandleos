@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { fileStorage } from './fileStorage'
-import { isCrypto, type Candle, type Quote, type StockSource, type Timeframe } from '../../../shared/types'
+import { isCrypto, TF_SECONDS, type Candle, type Quote, type StockSource, type Timeframe } from '../../../shared/types'
 import { ledger, type EntryCtx, type PracticeLine } from '../../../shared/practice'
 import {
   atFront, closeOutLines, exitTrade, fillTrade, immediate, movesFilledEntry, openEndsNotBefore, orderBlock, placeOrder, practiceMoney, reconcile, reveal, steppedBack,
@@ -20,6 +20,7 @@ import { cleanPositionPrefs, type PositionPrefs } from '../lib/fx'
 import { lineNow } from '../lib/lineAlarms'
 import { pushStep, recordStep, runStep, type Dir, type History } from '../lib/undo'
 import { historyKey, replayOf, shownDrawings, withShown, type ReplayTab } from '../lib/replay'
+import { addForecast, patchForecast, revealForecasts, type ForecastOutcome, type ReplayForecast } from '../lib/replayForecast'
 import { cleanIndicators, emptySync, MAX_TABS, type SyncState } from '../../../shared/sync'
 import { STORE_VERSION, storeShapeOk } from '../../../shared/storeShape'
 import type { FeedStatus } from '../services/marketData'
@@ -233,8 +234,19 @@ interface State extends PositionPrefs {
   /** Over a running replay of the tab its open trades are booked first. */
   startReplay: (time: number, src: Pick<ReplayTab, 'provider' | 'currency' | 'timeZone'>, front: Front) => void
   endReplay: () => void
-  /** A bar of tab `tab` revealed: the front moves on and its practice trades run through it (lib/practice.ts reveal). */
-  revealBar: (tab: string, bar: Candle, tf: Timeframe) => void
+  /**
+   * A bar of tab `tab` revealed: the front moves on and its practice trades run through it (lib/practice.ts reveal),
+   * as do its open AI forecasts; returns the forecasts settled by this bar.
+   */
+  revealBar: (tab: string, bar: Candle, tf: Timeframe) => ForecastOutcome[]
+  /** Replay pause switch "Bei KI-Ergebnis anhalten": playback stops when an AI forecast is settled. */
+  replayHoldAi: boolean
+  setReplayHoldAi: (on: boolean) => void
+  /** Records a forecast shown at the front; settles it at once if its bars are all there. */
+  addReplayForecast: (tab: string, f: ReplayForecast) => ForecastOutcome[]
+  updateReplayForecast: (tab: string, baseTime: number, patch: Partial<Pick<ReplayForecast, 'factor' | 'shown' | 'hidden'>>) => void
+  /** All open forecasts of the tab hidden (they still count). */
+  hideReplayForecasts: (tab: string) => void
   /** ← in tab `tab`: no trading until forward to the front again. */
   markReplayBack: (tab: string) => void
   /** The practice box `boxId` (already in the list, built complete) becomes an order; at the front's close it fills at once. */
@@ -350,6 +362,14 @@ const replayEnded = (s: State, tab: string, out: PracticeLine[]) => {
   const { [`${tab}:${r.symbol}:replay`]: _h, ...history } = s.history
   return { replay, history }
 }
+const fcStamp = () => ({ at: Date.now(), id: () => crypto.randomUUID() })
+/** The open forecasts of these replay tabs dropped unrated (their bars no longer fit); settled ones (fcDone) stay. */
+const dropForecasts = (replay: Record<string, ReplayTab>, tabs: string[], keep: (f: ReplayForecast, r: ReplayTab) => boolean = () => false): Partial<State> => {
+  const hit = tabs.filter((id) => replay[id]?.forecasts?.some((f) => !keep(f, replay[id])))
+  return hit.length ? { replay: { ...replay, ...Object.fromEntries(hit.map((id) => [id, { ...replay[id], forecasts: replay[id].forecasts!.filter((f) => keep(f, replay[id])) }])) } } : {}
+}
+/** Extended hours change only stock bars below one day (ChartArea extendable). */
+const sameBars = (f: ReplayForecast, r: ReplayTab) => isCrypto(r.symbol) || TF_SECONDS[f.tf] >= 86400
 /** The drawing lists with one drawing's passed alarm end removed (shared/lineAlarm.ts endAhead). */
 const endsAhead = (drawings: Record<string, Drawing[]>, key: string, id: string, now: number) => {
   const list = drawings[key]
@@ -515,11 +535,16 @@ export const useStore = create<State>()(
           selectedId: null,
           tool: 'cursor' as const
         })),
-      setTimeframe: (timeframe) => set((s) => syncTab(s, { timeframe, range: null })),
+      setTimeframe: (timeframe) =>
+        set((s) => ({ ...syncTab(s, { timeframe, range: null }), ...(timeframe !== s.timeframe && dropForecasts(s.replay, [s.activeTab])) })),
       range: null,
-      setRange: (range) => set((s) => syncTab(s, { range, timeframe: rangeById(range).tf })),
+      setRange: (range) =>
+        set((s) => {
+          const timeframe = rangeById(range).tf
+          return { ...syncTab(s, { range, timeframe }), ...(timeframe !== s.timeframe && dropForecasts(s.replay, [s.activeTab])) }
+        }),
       extendedHours: false,
-      toggleExtendedHours: () => set((s) => ({ extendedHours: !s.extendedHours })),
+      toggleExtendedHours: () => set((s) => ({ extendedHours: !s.extendedHours, ...dropForecasts(s.replay, Object.keys(s.replay), sameBars) })),
       forecastView: { style: 'candles', band50: true, band80: true, band90: true, hover: true },
       setForecastView: (patch) => set((s) => ({ forecastView: { ...s.forecastView, ...patch } })),
       forecastRun: { horizon: 'auto', backtestRuns: 30, calibrate: false, autoUpdate: false, archive: true },
@@ -615,10 +640,38 @@ export const useStore = create<State>()(
         const r = s.replay[tab]
         const others = Object.entries(s.replay).flatMap(([k, x]) => (k === tab ? [] : x.trades))
         const res = r && reveal(r, bar, tf, (pending, mine) => practiceMoney([...hooks.lines(), ...pending], [...others, ...mine]), Date.now())
-        if (!res) return
-        set({ replay: { ...s.replay, [tab]: res.tab } })
+        if (!res) return []
+        const fc = revealForecasts(res.tab, bar, tf, fcStamp())
+        set({ replay: { ...s.replay, [tab]: fc.tab } })
         if (res.lines.length) hooks.book(res.lines)
+        // A booking of its own: a bad forecast line must not take the trade lines with it.
+        if (fc.lines.length) hooks.book(fc.lines)
+        return fc.done
       },
+      replayHoldAi: true,
+      setReplayHoldAi: (replayHoldAi) => set({ replayHoldAi }),
+      addReplayForecast: (tab, f) => {
+        const s = get()
+        const r = s.replay[tab]
+        if (!r || !hooks.loaded()) return []
+        const fc = addForecast(r, f, fcStamp())
+        set({ replay: { ...s.replay, [tab]: fc.tab } })
+        if (fc.lines.length) hooks.book(fc.lines)
+        return fc.done
+      },
+      updateReplayForecast: (tab, baseTime, patch) =>
+        set((s) => {
+          const r = s.replay[tab]
+          const forecasts = patchForecast(r?.forecasts, baseTime, patch)
+          return r && forecasts !== r.forecasts ? { replay: { ...s.replay, [tab]: { ...r, forecasts } } } : {}
+        }),
+      hideReplayForecasts: (tab) =>
+        set((s) => {
+          const r = s.replay[tab]
+          return r?.forecasts?.some((f) => !f.hidden)
+            ? { replay: { ...s.replay, [tab]: { ...r, forecasts: r.forecasts.map((f) => ({ ...f, hidden: true })) } } }
+            : {}
+        }),
       markReplayBack: (tab) =>
         set((s) => (s.replay[tab] && !s.replay[tab].back ? { replay: { ...s.replay, [tab]: { ...s.replay[tab], back: true } } } : {})),
       placePracticeOrder: (boxId, sizing) =>
@@ -934,6 +987,7 @@ export const useStore = create<State>()(
         flowSupply,
         eventsOn,
         eventsSeen,
+        replayHoldAi,
         updateCheck,
         updateLatest,
         updateCheckedAt
@@ -956,6 +1010,7 @@ export const useStore = create<State>()(
         flowSupply,
         eventsOn,
         eventsSeen,
+        replayHoldAi,
         names,
         symbol,
         timeframe,

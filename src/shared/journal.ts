@@ -1,7 +1,7 @@
 // Practice journal maths: booking lines -> trades -> periods, stats, groups and three insight sentences. Pure functions.
 import { msg } from './i18n.ts'
 import { PATTERN_NAME } from './patterns.ts'
-import { exitMoney, type AfterRec, type ExitReason, type ExitRec, type OpenRec, type PracticeLine } from './practice.ts'
+import { exitMoney, type AfterRec, type ExitReason, type ExitRec, type ForecastRec, type OpenRec, type PracticeLine } from './practice.ts'
 import { TF_SECONDS } from './types.ts'
 
 /** seen / afterSeen (s): the replay front from which on its open and exits / its after line were known (hideFuture). */
@@ -48,19 +48,60 @@ export function journalTrades(lines: PracticeLine[], live: Set<string>): Journal
   return out.sort((a, b) => b.bookedAt - a.bookedAt)
 }
 
+/** seen (s): line.seen, or for older lines the end of the bar at `time` (as journalTrades). */
+export type JournalForecast = ForecastRec & { at: number; seen: number }
+export const MIN_FORECASTS = 5
+
+/** The settled replay forecasts, newest booking first. */
+export function journalForecasts(lines: PracticeLine[]): JournalForecast[] {
+  return lines
+    .flatMap((l) => ('forecast' in l ? [{ ...l.forecast, at: l.at, seen: l.seen ?? l.forecast.time + TF_SECONDS[l.forecast.tf] }] : []))
+    .sort((a, b) => b.at - a.at)
+}
+
+/** Means of err/naive/in80; all 0 when the list is empty. */
+export type ForecastStats = { n: number; hits: number; err: number; naive: number; in80: number }
+
+export function forecastStats(list: JournalForecast[]): ForecastStats {
+  const n = list.length
+  const mean = (f: (x: JournalForecast) => number) => (n ? list.reduce((s, x) => s + f(x), 0) / n : 0)
+  return { n, hits: list.filter((x) => x.dir).length, err: mean((x) => x.err), naive: mean((x) => x.naive), in80: mean((x) => x.in80) }
+}
+
+/** Rounds of trades and forecasts together, unique, newest first (so 'round' means the same round for both). */
+export function journalRounds(trades: JournalTrade[], forecasts: JournalForecast[]): number[] {
+  const all = [...trades.flatMap((t) => (t.open.ctx ? [t.open.ctx.round] : [])), ...forecasts.map((f) => f.round)]
+  return [...new Set(all)].sort((a, b) => b - a)
+}
+
 export type Period = 'round' | '7d' | '30d' | 'all'
 
-export function inPeriod(trades: JournalTrade[], p: Period, now: number): { now: JournalTrade[]; before: JournalTrade[] | null } {
-  if (p === 'all') return { now: trades, before: null }
+/** The period and the one before it ('round': rounds[0] and rounds[1]; 7d/30d: by `at`). */
+function split<T>(list: T[], p: Period, now: number, rounds: number[], round: (x: T) => number | undefined, at: (x: T) => number) {
+  if (p === 'all') return { now: list, before: null }
   if (p === 'round') {
-    const rounds = [...new Set(trades.flatMap((t) => (t.open.ctx ? [t.open.ctx.round] : [])))].sort((a, b) => b - a)
-    const of = (r: number) => trades.filter((t) => t.open.ctx?.round === r)
+    const of = (r: number) => list.filter((x) => round(x) === r)
     if (!rounds.length) return { now: [], before: null }
     return { now: of(rounds[0]), before: rounds.length > 1 ? of(rounds[1]) : null }
   }
   const n = (p === '7d' ? 7 : 30) * DAY
-  const between = (from: number, to: number) => trades.filter((t) => t.bookedAt > from && t.bookedAt <= to)
+  const between = (from: number, to: number) => list.filter((x) => at(x) > from && at(x) <= to)
   return { now: between(now - n, now), before: between(now - 2 * n, now - n) }
+}
+
+/** rounds: from journalRounds, so trades and forecasts share the last round; without it the trades' own rounds. */
+export function inPeriod(trades: JournalTrade[], p: Period, now: number, rounds?: number[]): { now: JournalTrade[]; before: JournalTrade[] | null } {
+  return split(trades, p, now, rounds ?? journalRounds(trades, []), (t) => t.open.ctx?.round, (t) => t.bookedAt)
+}
+
+export function forecastsInPeriod(list: JournalForecast[], p: Period, now: number, rounds: number[]): JournalForecast[] {
+  return split(list, p, now, rounds, (f) => f.round, (f) => f.at).now
+}
+
+/** As hideFuture: a forecast known after its symbol's front is hidden, except from the running rounds. */
+export function hideFutureForecasts(list: JournalForecast[], fronts: Record<string, number>, rounds: Set<number>): { shown: JournalForecast[]; hidden: number } {
+  const shown = list.filter((f) => fronts[f.symbol] === undefined || rounds.has(f.round) || f.seen <= fronts[f.symbol])
+  return { shown, hidden: list.length - shown.length }
 }
 
 /**
