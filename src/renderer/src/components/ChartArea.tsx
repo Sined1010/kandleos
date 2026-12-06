@@ -1743,10 +1743,11 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
                 <span>
                   <span className="font-semibold text-white">{symbol}</span> · {tfLabel(timeframe)}
                 </span>
+                {/* Before the quote: that one goes away in replay, and the chip must not jump. */}
+                <ReplayChip />
                 {/* In replay the live quote is the chart's future; the replay chip is then the label. */}
                 {!replayOn && <QuoteChip quote={quote} currency={currency} />}
                 <MarketBadge symbol={symbol} timeZone={exchangeZone} />
-                <ReplayChip />
               </>
             )}
             {fc.state === 'error' && <span className="text-down">{fc.error}</span>}

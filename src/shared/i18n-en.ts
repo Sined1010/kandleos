@@ -1446,6 +1446,7 @@ export const EN: Record<string, string> = {
   Journal: 'Journal',
   'Replay-Menü': 'Replay menu',
   'Replay starten': 'Start replay',
+  'Wahl abbrechen': 'Cancel pick',
   'Replay beenden': 'End replay',
   'Journal öffnen': 'Open journal',
   'Deine Übungs-Trades und die KI im Rückblick': 'Your practice trades and the AI in review',

@@ -24,7 +24,9 @@ export default function ReplayChip() {
   const item = 'flex w-full items-center px-3 py-1 text-left text-sm text-white hover:bg-bg'
   return (
     // One gradient over both parts while active, so they read as one chip.
+    // The chart wrapper deselects the drawing on pointerdown; a click on the chip must not.
     <span
+      onPointerDown={(e) => e.stopPropagation()}
       className={`pointer-events-auto relative inline-flex items-stretch rounded-md font-medium ${
         active ? 'bg-brand text-white shadow-glow' : 'bg-line text-slate-200'
       }`}
@@ -67,7 +69,7 @@ export default function ReplayChip() {
               }}
               className={item}
             >
-              {replayOn ? t('Replay beenden') : t('Replay starten')}
+              {replayOn ? t('Replay beenden') : replayPick ? t('Wahl abbrechen') : t('Replay starten')}
             </button>
             <button
               role="menuitem"
