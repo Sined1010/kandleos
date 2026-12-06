@@ -3,7 +3,8 @@ import type { Grade } from './replayForecast'
 import { THEME } from './theme'
 
 // Replay: the outcome of each settled AI forecast above its last bar — a dot and ✓/✗ in the grade's colour (teal,
-// caution orange, rose); the numbers are in the tooltip. A series primitive, drawn on top of the candles.
+// caution orange, rose), or a neutral – when the forecast gave no clear direction; the numbers are in the tooltip.
+// A series primitive, drawn on top of the candles.
 
 export interface ForecastPill {
   time: number
@@ -11,7 +12,8 @@ export interface ForecastPill {
   grade: Grade
 }
 
-const COLOR: Record<Grade, string> = { better: THEME.up, worse: THEME.caution, wrong: THEME.down }
+const COLOR: Record<Grade, string> = { better: THEME.up, worse: THEME.caution, wrong: THEME.down, unclear: THEME.text }
+const SIGN: Record<Grade, string> = { better: '✓', worse: '✓', wrong: '✗', unclear: '–' }
 
 /** Height of one pill (dot and text); pills on one bar stack upwards. */
 export const PILL_STEP = 26
@@ -42,7 +44,7 @@ class Renderer implements IPrimitivePaneRenderer {
         ctx.beginPath()
         ctx.arc(x, cy, R, 0, Math.PI * 2)
         ctx.fill()
-        const sign = p.grade === 'wrong' ? '✗' : '✓'
+        const sign = SIGN[p.grade]
         ctx.fillText(sign, x - ctx.measureText(sign).width / 2, cy - R - 4)
       }
       ctx.restore()

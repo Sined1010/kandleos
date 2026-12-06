@@ -88,8 +88,22 @@ test('forecastStats averages', () => {
   const s = forecastStats([
     jf({ dir: true, err: 0.01, naive: 0.02, in80: 1 }), jf({ dir: false, err: 0.02, naive: 0.02, in80: 0.5 }), jf({ dir: true, err: 0.03, naive: 0.02, in80: 0 }),
   ])
-  assert.deepEqual(s, { n: 3, hits: 2, err: 0.02, naive: 0.02, in80: 0.5 })
-  assert.deepEqual(forecastStats([]), { n: 0, hits: 0, err: 0, naive: 0, in80: 0 })
+  assert.deepEqual(s, { n: 3, clear: 3, hits: 2, err: 0.02, naive: 0.02, in80: 0.5 })
+  assert.deepEqual(forecastStats([]), { n: 0, clear: 0, hits: 0, err: 0, naive: 0, in80: 0 })
+})
+
+test('forecastStats: direction only among clear forecasts, deviation over all', () => {
+  const s = forecastStats([
+    jf({ up: 0.7, dir: true, err: 0.01 }), jf({ up: 0.5, dir: false, err: 0.02 }), jf({ dir: false, err: 0.03 }), jf({ up: 0.4, dir: true, err: 0.02 }),
+  ])
+  assert.equal(s.n, 4)
+  assert.equal(s.clear, 2)
+  assert.equal(s.hits, 1)
+  assert.equal(s.err, 0.02)
+  assert.deepEqual(
+    [forecastStats([jf({ up: 0.55, dir: true })]).clear, forecastStats([jf({ up: 0.55, dir: true })]).hits],
+    [0, 0]
+  )
 })
 
 test("inPeriod 'round' with shared rounds", () => {

@@ -2,6 +2,7 @@ import type { Candle } from '../../../shared/types.ts'
 import type { EntryCtx } from '../../../shared/practice.ts'
 import { currentPatterns, findPatterns } from '../../../shared/patterns.ts'
 import { sma } from './indicators.ts'
+import { probabilityAbove, trend } from '../../../shared/forecast.ts'
 
 type Forecast = { times: number[]; steps: number[][]; baseTime: number }
 
@@ -18,9 +19,10 @@ export function entryContext(bars: Candle[], forecast: Forecast | null, front: n
   if (ids.length) out.patterns = ids
 
   if (forecast && forecast.baseTime < front && forecast.times.length && forecast.times[forecast.times.length - 1] > front) {
-    const median = forecast.steps[forecast.steps.length - 1]?.[10]
-    if (median > close) out.fc = 'up'
-    else if (median < close) out.fc = 'down'
+    // As the summary card: only a chance of a higher close outside 40–60 % is a direction (against the close now).
+    const last = forecast.steps[forecast.steps.length - 1]
+    const v = last ? trend(probabilityAbove(last, close)) : 'flat'
+    if (v !== 'flat') out.fc = v
   }
 
   if (shown.length >= 50) {

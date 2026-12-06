@@ -91,11 +91,12 @@ function Tile({ label, value, color, children }: { label: string; value: React.R
   )
 }
 
-/** How accurate the settled replay forecasts were; figures only from MIN_FORECASTS on. */
+/** How accurate the settled replay forecasts were; the direction share only from MIN_FORECASTS clear ones on. */
 function AiTile({ s }: { s: ForecastStats }) {
-  const few = s.n < MIN_FORECASTS
+  const few = s.clear < MIN_FORECASTS
+  const unclear = s.n - s.clear
   return (
-    <Tile label={t('KI-Genauigkeit im Replay')} value={few ? '–' : pct(s.hits / s.n)}>
+    <Tile label={t('KI-Genauigkeit im Replay')} value={few ? '–' : pct(s.hits / s.clear)}>
       {few ? (
         <>
           <div>{t(plural([msg('{n} gewertete Prognose'), msg('{n} gewertete Prognosen')], s.n), { n: s.n })}</div>
@@ -103,7 +104,8 @@ function AiTile({ s }: { s: ForecastStats }) {
         </>
       ) : (
         <>
-          <div>{t('Richtung stimmte in {hits} von {n}', { hits: s.hits, n: s.n })}</div>
+          <div>{t('Richtung stimmte in {hits} von {n}', { hits: s.hits, n: s.clear })}</div>
+          {unclear > 0 && <div>{t('{n} ohne klare Richtung', { n: unclear })}</div>}
           <div>{t('Im Schnitt {err} daneben (Kurs bleibt gleich: {naive})', { err: pct1(s.err), naive: pct1(s.naive) })}</div>
           <div>{t('Im 80 %-Bereich: {in80}', { in80: pct(s.in80) })}</div>
         </>
@@ -402,7 +404,7 @@ export default function JournalModal({ onClose }: { onClose: () => void }): Reac
                             </td>
                             <td className="py-1 pr-3">{o.type === 'long' ? t('Long') : t('Short')}</td>
                             <td className="py-1 pr-3">{c?.patterns?.map((p) => t(PATTERN_NAME[p])).join(', ') || '–'}</td>
-                            <td className="py-1 pr-3">{!c ? '–' : c.fc ? `${c.fc === 'up' ? t('steigt') : t('fällt')} · ${side(x, c.fc)}` : t('keine')}</td>
+                            <td className="py-1 pr-3">{!c ? '–' : c.fc ? `${c.fc === 'up' ? t('steigt') : t('fällt')} · ${side(x, c.fc)}` : t('keine klare')}</td>
                             <td className="py-1 pr-3">{c?.trend ? `${c.trend === 'up' ? t('aufwärts') : t('abwärts')} · ${side(x, c.trend)}` : '–'}</td>
                             <td className="py-1 pr-3">{exitText(x)}</td>
                             <td className="py-1 pr-3 text-right" style={{ color: resultColor(x.result, signedMoney(x.result, o.currency)) }}>

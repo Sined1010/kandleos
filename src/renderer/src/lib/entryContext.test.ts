@@ -8,11 +8,16 @@ const mk = (closes: number[]): Candle[] =>
 const flat = (n: number) => mk(Array(n).fill(100))
 const rising = (n: number) => mk(Array.from({ length: n }, (_, i) => 100 + i))
 const falling = (n: number) => mk(Array.from({ length: n }, (_, i) => 200 - i))
-/** One forecast step whose median (index 10) is `median`. */
+/** One forecast step from median − 10 to median + 10 in steps of 1 (median at index 10). */
 const fc = (median: number, baseTime: number, endTime: number) => ({
   baseTime,
   times: [endTime],
-  steps: [Array.from({ length: 21 }, (_, i) => (i === 10 ? median : 0))]
+  steps: [Array.from({ length: 21 }, (_, i) => median - 10 + i)]
+})
+
+test('a forecast with 40–60 % chance against the close gives no direction', () => {
+  // Close 100 in the band 91…111: chance of a higher close 55 %, though the median is above.
+  assert.equal('fc' in entryContext(flat(20), fc(101, 10, 30), 20), false)
 })
 
 test('no forecast, no trend under 50 bars', () => {

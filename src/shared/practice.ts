@@ -30,10 +30,11 @@ export type AfterRec = { id: string; would: 'target' | 'stop' | 'edge'; time: nu
  * i.e. from when on the replay knew it; missing on lines from before this field.
  */
 /** A replay forecast settled after n revealed bars. time (s): start of the n-th bar after the base; err/naive: mean
- *  absolute deviation as a share of the close; in80: share of real closes inside the shown 80 % band (0…1). */
+ *  absolute deviation as a share of the close; in80: share of real closes inside the shown 80 % band (0…1);
+ *  up: chance of a higher close the forecast gave (0…1), missing on lines from before it was stored. */
 export type ForecastRec = {
   id: string; symbol: string; tf: Timeframe; round: number; baseTime: number; time: number; n: number
-  dir: boolean; err: number; naive: number; in80: number
+  dir: boolean; err: number; naive: number; in80: number; up?: number
 }
 export type PracticeLine = { v: 1; at: number; seen?: number } & ({ reset: ResetRec } | { open: OpenRec } | { exit: ExitRec } | { after: AfterRec } | { forecast: ForecastRec })
 
@@ -93,7 +94,11 @@ function parseForecast(r: unknown): ForecastRec | null {
   if (!isObj(r) || !str(r.id) || !str(r.symbol) || typeof r.tf !== 'string' || !Object.hasOwn(TF_SECONDS, r.tf)) return null
   if (!nonNeg(r.round) || !num(r.baseTime) || !num(r.time) || !Number.isInteger(r.n) || (r.n as number) < 1 || (r.n as number) > 64) return null
   if (typeof r.dir !== 'boolean' || !nonNeg(r.err) || !nonNeg(r.naive) || !nonNeg(r.in80) || r.in80 > 1) return null
-  return { id: r.id, symbol: r.symbol, tf: r.tf as Timeframe, round: r.round, baseTime: r.baseTime, time: r.time, n: r.n as number, dir: r.dir, err: r.err, naive: r.naive, in80: r.in80 }
+  if (r.up !== undefined && !(nonNeg(r.up) && r.up <= 1)) return null
+  return {
+    id: r.id, symbol: r.symbol, tf: r.tf as Timeframe, round: r.round, baseTime: r.baseTime, time: r.time, n: r.n as number, dir: r.dir, err: r.err, naive: r.naive, in80: r.in80,
+    ...(r.up !== undefined && { up: r.up as number }),
+  }
 }
 
 /** Takes an already JSON-parsed value; null when it is not exactly one well-formed booking line. */

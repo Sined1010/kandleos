@@ -1,4 +1,5 @@
 // Practice journal maths: booking lines -> trades -> periods, stats, groups and three insight sentences. Pure functions.
+import { trend } from './forecast.ts'
 import { msg } from './i18n.ts'
 import { PATTERN_NAME } from './patterns.ts'
 import { exitMoney, type AfterRec, type ExitReason, type ExitRec, type ForecastRec, type OpenRec, type PracticeLine } from './practice.ts'
@@ -59,13 +60,17 @@ export function journalForecasts(lines: PracticeLine[]): JournalForecast[] {
     .sort((a, b) => b.at - a.at)
 }
 
-/** Means of err/naive/in80; all 0 when the list is empty. */
-export type ForecastStats = { n: number; hits: number; err: number; naive: number; in80: number }
+/**
+ * Means of err/naive/in80 over all n; all 0 when the list is empty. clear: forecasts with a clear direction (chance
+ * outside 40–60 %, or from before the chance was stored); hits: right directions among them.
+ */
+export type ForecastStats = { n: number; clear: number; hits: number; err: number; naive: number; in80: number }
 
 export function forecastStats(list: JournalForecast[]): ForecastStats {
   const n = list.length
   const mean = (f: (x: JournalForecast) => number) => (n ? list.reduce((s, x) => s + f(x), 0) / n : 0)
-  return { n, hits: list.filter((x) => x.dir).length, err: mean((x) => x.err), naive: mean((x) => x.naive), in80: mean((x) => x.in80) }
+  const clear = list.filter((x) => x.up === undefined || trend(x.up) !== 'flat')
+  return { n, clear: clear.length, hits: clear.filter((x) => x.dir).length, err: mean((x) => x.err), naive: mean((x) => x.naive), in80: mean((x) => x.in80) }
 }
 
 /** Rounds of trades and forecasts together, unique, newest first (so 'round' means the same round for both). */
@@ -149,7 +154,7 @@ export type Group = { key: string; label: string; n: number; wins: number; sumR:
 export type Groups = ReturnType<typeof journalGroups>
 
 const LABELS: Record<string, string> = {
-  with: msg('mit KI-Prognose'), against: msg('gegen KI-Prognose'), none: msg('ohne KI-Prognose'),
+  with: msg('mit KI-Prognose'), against: msg('gegen KI-Prognose'), none: msg('ohne klare KI-Prognose'),
   trendWith: msg('mit dem Trend'), trendAgainst: msg('gegen den Trend'), long: msg('Long'), short: msg('Short'),
 }
 

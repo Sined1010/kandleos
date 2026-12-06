@@ -137,9 +137,15 @@ test('parsePracticeLine accepts a forecast line', () => {
   assert.deepEqual(parsePracticeLine(fcLine), fcLine)
 })
 
+test('parsePracticeLine keeps a forecast chance of 0…1', () => {
+  const withUp = { ...fcLine, forecast: { ...fcRec, up: 0.55 } }
+  assert.deepEqual(parsePracticeLine(withUp), withUp)
+  assert.equal('up' in (parsePracticeLine(fcLine) as { forecast: object }).forecast, false)
+})
+
 test('parsePracticeLine rejects broken forecast lines', () => {
   const bad = (f: Record<string, unknown>) => parsePracticeLine({ ...fcLine, forecast: { ...fcRec, ...f } })
-  for (const f of [{ n: 0 }, { n: 65 }, { in80: 1.5 }, { err: -0.1 }, { tf: '7m' }, { dir: 'yes' }, { symbol: '' }]) assert.equal(bad(f), null)
+  for (const f of [{ n: 0 }, { n: 65 }, { in80: 1.5 }, { err: -0.1 }, { tf: '7m' }, { dir: 'yes' }, { symbol: '' }, { up: 1.2 }, { up: -0.1 }, { up: 'x' }]) assert.equal(bad(f), null)
   assert.equal(parsePracticeLine({ ...fcLine, open: open() }), null)
 })
 

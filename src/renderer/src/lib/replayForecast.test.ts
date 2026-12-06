@@ -8,6 +8,7 @@ import type { ReplayTab } from './replay.ts'
 import type { ForecastResult } from '../components/ForecastInfo'
 import { setLang } from '../../../shared/i18n.ts'
 import { parsePracticeLine } from '../../../shared/practice.ts'
+import { probabilityAbove, scaleBands } from '../../../shared/forecast.ts'
 import type { Candle, Timeframe } from '../../../shared/types.ts'
 
 const H = 3600
@@ -209,6 +210,56 @@ test('gradeOf: direction first, then against "price stays the same"', () => {
   assert.equal(gradeOf({ dir: true, err: 0.31, naive: 0.287 }), 'worse')
   assert.equal(gradeOf({ dir: true, err: 0, naive: 0 }), 'better')
   assert.equal(gradeOf({ dir: false, err: 0.01, naive: 0.5 }), 'wrong')
+})
+
+test('gradeOf: no clear view (40–60 %) is unclear, whatever happened', () => {
+  assert.equal(gradeOf({ dir: false, err: 0.01, naive: 0.5, up: 0.55 }), 'unclear')
+  assert.equal(gradeOf({ dir: true, err: 0.01, naive: 0.5, up: 0.4 }), 'unclear')
+  assert.equal(gradeOf({ dir: true, err: 0.01, naive: 0.5, up: 0.6 }), 'unclear')
+  assert.equal(gradeOf({ dir: true, err: 0.01, naive: 0.5, up: 0.61 }), 'better')
+  assert.equal(gradeOf({ dir: false, err: 0.01, naive: 0.5, up: 0.2 }), 'wrong')
+})
+
+test('settled outcomes carry the chance of the shown last step', () => {
+  const r = feedAll([fc()], [bar(11 * H, 101), bar(12 * H, 102), bar(13 * H, 104)])
+  assert.equal(r.done[0].up, probabilityAbove(q(103, 2), 100))
+  // Stretched by the factor, as the summary card shows it.
+  const s = feedAll([fc({ steps: [q(100.5, 1)], factor: 5 })], [bar(11 * H, 101)])
+  const shown = probabilityAbove(scaleBands([q(100.5, 1)], 5)[0], 100)
+  assert.notEqual(shown, probabilityAbove(q(100.5, 1), 100))
+  assert.ok(Math.abs(s.done[0].up! - shown) < 1e-9)
+})
+
+test('settleAtEnd takes the chance of the whole forecast, not of the cut step', () => {
+  // Cut after 2 bars the last step would say 45 %; the forecast as shown said ≥ 99 %.
+  const part = fc({ steps: [q(100.5, 2), q(99.9, 2), q(103, 2)], bars: [bar(11 * H, 101), bar(12 * H, 102)] })
+  const r = settleAtEnd(tabOf({ front: { time: 13 * H, close: 102 }, forecasts: [part] }), '1h', stamp)
+  assert.equal(r.done[0].up, probabilityAbove(q(103, 2), 100))
+  const rec = 'forecast' in r.lines[0] ? r.lines[0].forecast : undefined
+  assert.equal(rec?.up, r.done[0].up)
+})
+
+test('outcomeText: unclear, and the chance leads the detail', () => {
+  const o: ForecastOutcome = { baseTime: 0, time: 0, tf: '1h', n: 10, dir: false, err: 0.02, naive: 0.03, in80: 0.8, up: 0.55 }
+  setLang('de')
+  assert.deepEqual(outcomeText(o), {
+    head: 'KI-Prognose: keine klare Richtung',
+    detail: 'Chance ↑ 55 % · Abweichung 2,0 % · Kurs bleibt gleich 3,0 % · im 80 %-Bereich: 8 von 10 Kerzen'
+  })
+  assert.equal(outcomeText({ ...o, up: 0.8, dir: true }).head, 'KI-Prognose: Richtung stimmte, genauer als „Kurs bleibt gleich“')
+  setLang('en')
+  assert.deepEqual(outcomeText(o), {
+    head: 'AI forecast: no clear direction',
+    detail: 'Chance ↑ 55 % · off by 2.0 % · price stays the same 3.0 % · in the 80 % range: 8 of 10 candles'
+  })
+  setLang('de')
+})
+
+test('outcomeLine stores the chance when there is one', () => {
+  const o: ForecastOutcome = { baseTime: 1000, time: 4600, tf: '1h', n: 1, dir: true, err: 0.01, naive: 0.02, in80: 1, up: 0.72 }
+  const l = outcomeLine(o, { id: 'x', symbol: 'ETHUSDT', tf: '1h', round: 7, seen: 9000, at: 5 })
+  assert.equal('forecast' in l && l.forecast.up, 0.72)
+  assert.deepEqual(parsePracticeLine(JSON.parse(JSON.stringify(l))), l)
 })
 
 test('outcomeText: head and grey detail', () => {
