@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent } from 'react'
-import { tipLeft } from '../lib/tipPlace'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent, type RefObject } from 'react'
+import { tipLeft, tipLeftOf, tipTop } from '../lib/tipPlace'
 
 interface Tip {
+  /** below: under the element (top bars); left: beside the `beside` pane, level with the element. */
+  side: 'below' | 'left'
   top: number
   anchor: number
   name: string
@@ -13,10 +15,12 @@ const hinted = (target: EventTarget) => (target instanceof Element ? target.clos
 /**
  * Own hints for the top bar, like the left toolbar's: after 200 ms, the name in bold with the detail below, under the
  * button and kept inside the window. Buttons carry `data-hint` (and `data-hint-detail`) instead of `title`; the
- * handlers go on the bar and read them. Keyboard focus shows a hint too, a click (mouse, Enter, Space) hides it; a
- * button whose menu is open (`aria-expanded`) shows none.
+ * handlers go on the bar and read them. With `beside`, hints open left of that pane instead (the watchlist: the list
+ * stays readable). Elements with `data-hint-slow` wait 800 ms, so moving through a list does not flash a hint per row.
+ * Keyboard focus shows a hint too, a click (mouse, Enter, Space) hides it; a button whose menu is open (`aria-expanded`)
+ * shows none.
  */
-export function useBarHint() {
+export function useBarHint(opts?: { beside?: RefObject<HTMLElement | null> }) {
   const [tip, setTip] = useState<Tip | null>(null)
   const timer = useRef<number>(undefined)
   // The button the pointer or focus is on; a click keeps it, so moving on the same button does not bring the hint back.
@@ -34,12 +38,14 @@ export function useBarHint() {
     setTip(null)
     current.current = el
     if (el.getAttribute('aria-expanded') === 'true') return
+    const beside = opts?.beside?.current
     timer.current = window.setTimeout(() => {
       // The button may be gone by now (symbol switch, update badge).
       if (!el.isConnected) return
       const r = el.getBoundingClientRect()
-      setTip({ top: r.bottom + 6, anchor: r.left, name: el.dataset.hint ?? '', detail: el.dataset.hintDetail || undefined })
-    }, 200)
+      const text = { name: el.dataset.hint ?? '', detail: el.dataset.hintDetail || undefined }
+      setTip(beside ? { side: 'left', top: r.top, anchor: beside.getBoundingClientRect().left, ...text } : { side: 'below', top: r.bottom + 6, anchor: r.left, ...text })
+    }, el.hasAttribute('data-hint-slow') ? 800 : 200)
   }
 
   // A hint measured at its button would no longer line up with it.
@@ -62,7 +68,11 @@ export function useBarHint() {
     const el = box.current
     if (!tip || !el) return
     el.style.left = '0px'
-    el.style.left = `${tipLeft(tip.anchor, el.offsetWidth, window.innerWidth)}px`
+    if (tip.side === 'below') el.style.left = `${tipLeft(tip.anchor, el.offsetWidth, window.innerWidth)}px`
+    else {
+      el.style.left = `${tipLeftOf(tip.anchor, el.offsetWidth)}px`
+      el.style.top = `${tipTop(tip.top, el.offsetHeight, window.innerHeight)}px`
+    }
   }, [tip])
 
   const handlers = {
@@ -79,7 +89,9 @@ export function useBarHint() {
       const el = hinted(e.target)
       if (el?.matches(':focus-visible')) open(el)
     },
-    onBlur: close
+    onBlur: close,
+    // A dragged row takes the pointer along; its hint would stay behind.
+    onDragStart: close
   }
   const node = tip && (
     <div

@@ -97,14 +97,15 @@ export default function MarketBadge({ symbol, timeZone, plain, ext, sep }: { sym
   )
 }
 
-/** Small status dot for list rows; the tooltip spells the status out. */
-export function MarketDot({ symbol, timeZone }: { symbol: string; timeZone?: string }) {
+/** Small status dot for list rows; the tooltip spells the status out (`hint`: as the PC watchlist's own hint instead). */
+export function MarketDot({ symbol, timeZone, hint }: { symbol: string; timeZone?: string; hint?: boolean }) {
   useTick()
   const d = describe(symbol, timeZone)
   if (!d) return null
+  const name = `${d.label}${d.detail ? ` · ${d.detail}` : ''}`
   return (
     <span
-      title={`${d.label}${d.detail ? ` · ${d.detail}` : ''}\n${d.title}`}
+      {...(hint ? { 'data-hint': name, 'data-hint-detail': d.title } : { title: `${name}\n${d.title}` })}
       aria-label={d.label}
       className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${d.dot}`}
     />

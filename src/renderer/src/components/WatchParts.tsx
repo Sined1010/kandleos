@@ -22,13 +22,13 @@ export function ChangePill({ change, className = '' }: { change?: number; classN
   )
 }
 
-/** Bell behind the name while the symbol has an alarm that has not gone off. */
-export function AlarmMark({ symbol }: { symbol: string }) {
+/** Bell behind the name while the symbol has an alarm that has not gone off (`hint`: own hint instead of `title`). */
+export function AlarmMark({ symbol, hint }: { symbol: string; hint?: boolean }) {
   // A boolean, so other symbols' alarms do not re-render this row.
   const on = useStore((s) => armedFor(s.alarms, symbol))
   if (!on) return null
   return (
-    <span role="img" aria-label={t('Kurs-Alarm aktiv')} title={t('Kurs-Alarm aktiv')} className="inline-flex shrink-0 rounded bg-amber-500/15 px-0.5 text-amber-500">
+    <span role="img" aria-label={t('Kurs-Alarm aktiv')} {...(hint ? { 'data-hint': t('Kurs-Alarm aktiv') } : { title: t('Kurs-Alarm aktiv') })} className="inline-flex shrink-0 rounded bg-amber-500/15 px-0.5 text-amber-500">
       <Bell size={11} />
     </span>
   )

@@ -13,6 +13,7 @@ import {
   FolderInput,
   FolderOpen,
   FolderPlus,
+  Ellipsis,
   Info,
   LayoutGrid,
   ListOrdered,
@@ -23,10 +24,9 @@ import {
   SquareArrowOutUpRight,
   SquarePlus,
   Trash2,
-  X,
   type LucideIcon
 } from 'lucide-react'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { t } from '../../../shared/i18n'
 import { isCrypto, type Quote } from '../../../shared/types'
@@ -46,6 +46,7 @@ import { InfoPanel } from './CompanyInfo'
 import { ExtIcon, extTitle, MarketDot } from './MarketBadge'
 import { AlarmMark, AvgText, ChangePill, folderOf, FolderAvg, round2, sortOptions, usePinned, useReplayedSymbol, useSortedSymbols } from './WatchParts'
 import { avgChange } from '../lib/watchlist'
+import { folderHint, rowHint, type Hint } from '../lib/watchHints'
 import SymbolSearch from './SymbolSearch'
 import { removeFromWatchlist } from './WatchStar'
 import { ask } from '../../../mobile/MessageBox'
@@ -70,10 +71,11 @@ const removeSymbol = async (folderId: string, symbol: string) => {
 }
 
 /** Folder menu shared by the list heading, the open folder's bar and the folder tile; only the first entry differs. */
-const folderMenu = (f: Folder, first: MenuEntry, rename: () => void, add: () => void): MenuRow[] => [
+const folderMenu = (f: Folder, first: MenuEntry, rename: () => void, add: () => void, dblClick: boolean): MenuRow[] => [
   { heading: f.name },
   first,
-  { label: t('Umbenennen'), icon: Pencil, run: rename },
+  // Only where a double-click on the name renames (the list heading).
+  { label: t('Umbenennen'), icon: Pencil, run: rename, ...(dblClick ? { right: t('Doppelklick') } : {}) },
   { label: t('Symbol hinzufügen'), icon: Plus, run: add },
   '-',
   { label: t('Ordner löschen'), icon: Trash2, run: () => deleteFolder(f), danger: true }
@@ -179,6 +181,8 @@ export default function Watchlist() {
     setOpenId(null)
   }
   const asideRef = useRef<HTMLElement>(null)
+  // Hints of rows and folders open left of the watchlist, so they cover no other row.
+  const listHint = useBarHint({ beside: asideRef })
   // Whether the last click or focus was in the watchlist: Backspace elsewhere belongs to the chart (deletes a drawing).
   const inside = useRef(false)
   useEffect(() => {
@@ -239,6 +243,7 @@ export default function Watchlist() {
   return (
     <aside ref={asideRef} className="flex w-64 shrink-0 flex-col border-l border-line bg-panel">
       {hint.tip}
+      {listHint.tip}
       {/* One row, as tall as the chart tabs beside it: tabs in normal case and the folder view as one switch leave room
           for buttons as big as the top bar's, even with a two-digit Events number. min-h, so an overflow still wraps. */}
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-y-1 border-b border-line px-2" {...hint.handlers}>
@@ -315,8 +320,8 @@ export default function Watchlist() {
         </div>
       )}
       {side === 'practice' && <PracticePanel />}
-      <div className={`flex-1 overflow-y-auto pb-6 ${side !== 'watchlist' ? 'hidden' : ''}`}>
-        {(view === 'list' || !open) && <PinnedSection tiles={view !== 'list'} onMenu={setMenu} />}
+      <div className={`flex-1 overflow-y-auto pb-6 ${side !== 'watchlist' ? 'hidden' : ''}`} {...listHint.handlers}>
+        {(view === 'list' || !open) && <PinnedSection tiles={view !== 'list'} onMenu={setMenu} menuAt={menu ?? moveMenu} />}
         {(view === 'list' ? folders : open ? [open] : []).map((f) => (
           <FolderSection
             key={f.id}
@@ -329,6 +334,7 @@ export default function Watchlist() {
             onBack={open && closeFolder}
             onNameReset={resetName}
             onMenu={setMenu}
+            menuAt={menu ?? moveMenu}
             drag={drag}
           />
         ))}
@@ -444,7 +450,7 @@ function RowMenu(props: { at: RowAt; canMove: boolean; onInfo: () => void; onAla
       ? { label: t('Infos zum Wert'), icon: Info, reason: t('Infos gibt es nur für Aktien.') }
       : { label: t('Infos zum Wert'), icon: Info, run: onInfo },
     '-',
-    ...(at.rename ? [{ label: t('Umbenennen'), icon: Pencil, run: at.rename }] : []),
+    ...(at.rename ? [{ label: t('Umbenennen'), icon: Pencil, run: at.rename, right: t('Doppelklick') }] : []),
     canMove
       ? { label: t('Verschieben nach'), icon: FolderInput, sub: true, run: onMove }
       : { label: t('Verschieben nach'), icon: FolderInput, reason: t('Kein anderer Ordner') },
@@ -470,11 +476,13 @@ interface SectionProps {
   onBack?: () => void
   onNameReset: (symbol: string) => void
   onMenu: (row: RowAt) => void
+  /** The open row menu, so its row keeps the hover look while the mouse is in the menu. */
+  menuAt: RowAt | null
   drag: Drag
 }
 
 function FolderSection(props: SectionProps) {
-  const { folder: f, editing, onEdit, onEditDone, adding, onAdding, onBack, onNameReset, onMenu, drag } = props
+  const { folder: f, editing, onEdit, onEditDone, adding, onAdding, onBack, onNameReset, onMenu, menuAt, drag } = props
   const active = useStore((s) => s.symbol)
   const setSymbol = useStore((s) => s.setSymbol)
   const toggle = useStore((s) => s.toggleFolder)
@@ -525,7 +533,6 @@ function FolderSection(props: SectionProps) {
   const noop = own >= 0 && (insertBefore === dragged!.symbol || insertBefore === (f.symbols[own + 1] ?? null))
   const markerAt = noop ? undefined : insertBefore
 
-  const iconBtn = 'rounded p-1 text-muted hover:bg-line hover:text-white'
   return (
     <section
       onDragOver={(e) => {
@@ -557,13 +564,14 @@ function FolderSection(props: SectionProps) {
                 ? { label: t('Aufklappen'), icon: ChevronsUpDown, run: () => toggle(f.id) }
                 : { label: t('Zuklappen'), icon: ChevronsDownUp, run: () => toggle(f.id) },
             onEdit,
-            startAdding
+            startAdding,
+            !onBack
           )}
           onClose={() => setHeadMenu(null)}
         />
       )}
       <div
-        className={`group/head flex items-center gap-1 px-2 ${onBack ? 'mb-1 border-b border-line py-1.5' : 'pb-1 pt-3'}`}
+        className={`group/head flex items-center gap-1 px-2 ${onBack ? 'mb-1 border-b border-line py-1.5' : 'pb-1 pt-3'} ${headMenu ? 'bg-line' : 'hover:bg-line'}`}
         onContextMenu={(e) => {
           e.preventDefault()
           if (!editing) setHeadMenu({ x: e.clientX, y: e.clientY })
@@ -581,7 +589,7 @@ function FolderSection(props: SectionProps) {
               spring.current = window.setTimeout(onBack, 600)
             }}
             onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && stopSpring()}
-            title={t('Zurück zu den Ordnern')}
+            data-hint={t('Zurück zu den Ordnern')}
             aria-label={t('Zurück zu den Ordnern')}
             className={`rounded border px-1 py-0.5 ${
               springing ? 'border-accent bg-accent/20 text-white' : 'border-line text-muted hover:bg-line hover:text-white'
@@ -602,7 +610,7 @@ function FolderSection(props: SectionProps) {
         {editing ? (
           <FolderNameInput folder={f} onDone={onEditDone} className="flex-1" />
         ) : onBack ? (
-          <span className="min-w-0 flex-1 truncate text-xs text-muted">
+          <span className="min-w-0 flex-1 truncate text-xs text-muted" {...hintAttrs(folderHint(f.name, 'bar'))}>
             {t('Ordner')} › <span className="font-semibold text-white">{f.name}</span>{' '}
             <span className="text-muted/50">{f.symbols.length}</span>
           </span>
@@ -611,42 +619,30 @@ function FolderSection(props: SectionProps) {
           <span
             onClick={() => toggle(f.id)}
             onDoubleClick={onEdit}
-            title={t('Doppelklick zum Umbenennen')}
+            {...hintAttrs(folderHint(f.name, 'list'))}
             className="min-w-0 flex-1 cursor-pointer truncate text-[11px] font-semibold uppercase tracking-wider text-muted"
           >
             {f.name} <span className="font-normal text-muted/50">{f.symbols.length}</span>
           </span>
         )}
-        {/* Ø and the buttons share one cell: Ø shows, hovering or focusing the heading swaps in the buttons
-            (opacity, so the keyboard still reaches them), and the folder name keeps its width. */}
-        <div className="grid shrink-0 items-center">
-          <div className="peer/btns col-start-1 row-start-1 flex opacity-0 focus-within:opacity-100 group-hover/head:opacity-100">
-            <button
-              onClick={startAdding}
-              className={iconBtn}
-              title={t('Symbol hinzufügen')}
-              aria-label={t('Symbol zu {name} hinzufügen', { name: f.name })}
-            >
-              <Plus size={14} />
-            </button>
-            <button onClick={onEdit} className={iconBtn} title={t('Umbenennen')} aria-label={t('{name} umbenennen', { name: f.name })}>
-              <Pencil size={13} />
-            </button>
-            <button
-              onClick={() => deleteFolder(f)}
-              className={`${iconBtn} hover:text-down`}
-              title={t('Ordner löschen')}
-              aria-label={t('{name} löschen', { name: f.name })}
-            >
-              <Trash2 size={13} />
-            </button>
-          </div>
-          {/* After the buttons in the DOM so it can follow their focus (peer); the ← bar's autofocused back button must not hide it. */}
-          <AvgText
-            avg={avg}
-            className="pointer-events-none col-start-1 row-start-1 justify-self-end pr-1 text-[11px] group-hover/head:opacity-0 peer-focus-within/btns:opacity-0"
-          />
-        </div>
+        <AvgText avg={avg} className="shrink-0 pl-1 text-[11px]" />
+        {!editing && (
+          // Opacity, not hidden: the keyboard still reaches it. Stays while its menu is open.
+          <button
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect()
+              setHeadMenu({ x: r.left, y: r.bottom + 4 })
+            }}
+            aria-label={t('Aktionen für {symbol}', { symbol: f.name })}
+            aria-haspopup="menu"
+            aria-expanded={!!headMenu}
+            className={`shrink-0 rounded px-1 text-muted hover:text-white focus-visible:text-white ${
+              headMenu ? '' : 'opacity-0 focus-visible:opacity-100 group-hover/head:opacity-100'
+            }`}
+          >
+            <Ellipsis size={15} />
+          </button>
+        )}
       </div>
 
       {adding && (
@@ -663,7 +659,16 @@ function FolderSection(props: SectionProps) {
       )}
 
       {shown && !f.symbols.length && !adding && (
-        <p className="px-8 py-1 text-xs text-muted/60">{t('Leer – „+“ oder Symbol hierher ziehen')}</p>
+        <div className="px-7 pb-2 pt-0.5 text-xs text-muted/60">
+          <button
+            onClick={startAdding}
+            className="-ml-1 inline-flex items-center gap-1 rounded-md bg-accent/10 px-1.5 py-0.5 text-accent-soft hover:bg-accent/20"
+          >
+            <Plus size={13} />
+            {t('Symbol hinzufügen')}
+          </button>
+          <div className="mt-1">{t('oder ein Symbol hierher ziehen')}</div>
+        </div>
       )}
 
       {shown && (
@@ -697,60 +702,40 @@ function FolderSection(props: SectionProps) {
               ) : (
                 <span
                   className="min-w-0"
-                  title={t('{symbol} – Doppelklick zum Umbenennen', { symbol: s })}
                   onDoubleClick={(e) => {
                     e.stopPropagation()
                     setRenaming(s)
                   }}
                 >
                   <span className="flex items-center gap-1.5">
-                    <MarketDot symbol={s} timeZone={q?.timezone} />
+                    <MarketDot symbol={s} timeZone={q?.timezone} hint />
                     <span className="truncate font-medium text-white">{names[s] ?? s}</span>
-                    <AlarmMark symbol={s} />
+                    <AlarmMark symbol={s} hint />
                   </span>
                   {names[s] && <span className="block truncate text-[10px] text-muted">{s}</span>}
                 </span>
               )
             const price = <RowPrice symbol={s} q={q} tiles={tiles} />
             const change = <RowChange symbol={s} q={q} tiles={tiles} />
-            const buttons = (
-              <div
-                className={`hidden gap-1.5 group-hover/row:flex ${
-                  tiles ? 'absolute right-1 top-1 rounded bg-panel/90 px-1 py-0.5' : 'w-16 justify-end'
-                }`}
-              >
-                <PinButton symbol={s} />
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setRenaming(s)
-                  }}
-                  className="text-muted hover:text-white"
-                  aria-label={t('{symbol} umbenennen', { symbol: s })}
-                >
-                  <Pencil size={13} />
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    removeSymbol(f.id, s)
-                  }}
-                  className="text-muted hover:text-down"
-                  aria-label={t('{symbol} aus {name} entfernen', { symbol: s, name: f.name })}
-                >
-                  <X size={14} />
-                </button>
-              </div>
+            const open = menuAt?.symbol === s && menuAt.folderId === f.id && !menuAt.pinned
+            const end = (
+              <RowEnd tiles={tiles} open={open}>
+                {change}
+                <RowDots
+                  label={t('Aktionen für {symbol}', { symbol: names[s] ?? s })}
+                  open={open}
+                  onOpen={(btn, row) =>
+                    onMenu({ symbol: s, folderId: f.id, x: btn.left, y: btn.bottom + 4, left: row.left, rename: () => setRenaming(s) })
+                  }
+                />
+              </RowEnd>
             )
             return (
               <div
                 key={s}
                 draggable={renaming !== s}
-                title={
-                  sorting
-                    ? t('Ziehen in einen anderen Ordner · Rechtsklick für weitere Aktionen')
-                    : t('Ziehen zum Sortieren oder in einen anderen Ordner · Rechtsklick für weitere Aktionen')
-                }
+                // No hint while its name is being edited: the input's focus would bring it up and keep it there.
+                {...(renaming !== s && hintAttrs(rowHint(names[s], s, sorting ? 'sorted' : 'own')))}
                 onContextMenu={(e) => {
                   e.preventDefault()
                   onMenu({
@@ -784,13 +769,7 @@ function FolderSection(props: SectionProps) {
                   if (right !== markRight) setMarkRight(right)
                 }}
                 onClick={() => setSymbol(s)}
-                className={`group/row relative cursor-pointer ${
-                  tiles
-                    ? `flex min-w-0 flex-col gap-1 rounded-md p-2 ${s === active ? 'bg-accent/10 ring-1 ring-brand-to' : 'bg-bg/60 hover:bg-bg'}`
-                    : `grid grid-cols-[1fr_auto_auto] items-center gap-2 py-1.5 pl-7 pr-3 ${
-                        s === active ? 'bg-accent/10 shadow-[inset_2px_0_0_var(--color-brand-to)]' : 'hover:bg-bg'
-                      }`
-                }`}
+                className={rowLook(tiles, s === active, open)}
               >
                 {(tiles
                   ? markerAt !== undefined && (markRight ? markRight === s : markerAt === s)
@@ -808,15 +787,14 @@ function FolderSection(props: SectionProps) {
                   // Wraps the pill below the price instead of cutting the price in a narrow tile.
                   <span className="flex flex-wrap items-start justify-between gap-x-1 gap-y-0.5">
                     {price}
-                    {change}
+                    {end}
                   </span>
                 ) : (
                   <>
                     {price}
-                    {change}
+                    {end}
                   </>
                 )}
-                {buttons}
               </div>
             )
           })}
@@ -835,7 +813,7 @@ function RowPrice({ symbol, q, tiles }: { symbol: string; q?: Quote; tiles: bool
     <span className={`tabular-nums ${tiles ? 'text-xs' : 'text-right'}`}>
       {q ? formatPrice(q.price) : '—'}
       {q?.ext && (
-        <span className={`flex items-center gap-1 text-[10px] text-muted ${tiles ? '' : 'justify-end'}`} title={extTitle(q.ext)}>
+        <span className={`flex items-center gap-1 text-[10px] text-muted ${tiles ? '' : 'justify-end'}`} data-hint={extTitle(q.ext)}>
           <ExtIcon phase={q.ext.phase} />
           {formatPrice(q.ext.price)}
         </span>
@@ -847,7 +825,7 @@ function RowPrice({ symbol, q, tiles }: { symbol: string; q?: Quote; tiles: bool
 function RowChange({ symbol, q: live, tiles }: { symbol: string; q?: Quote; tiles: boolean }) {
   const q = useReplayed(symbol) ? undefined : live
   return (
-    <span className={`text-right tabular-nums ${tiles ? 'ml-auto shrink-0' : 'w-16 group-hover/row:hidden'}`}>
+    <span className="block text-right tabular-nums">
       <ChangePill change={q?.changePct} className={tiles ? 'inline-block px-1.5 py-px text-[11px]' : 'block py-0.5 text-[11px]'} />
       {q?.ext && (
         <span className={`block text-[10px] ${q.ext.changePct >= 0 ? 'text-up/80' : 'text-down/80'}`}>{formatChange(q.ext.changePct)}</span>
@@ -856,21 +834,53 @@ function RowChange({ symbol, q: live, tiles }: { symbol: string; q?: Quote; tile
   )
 }
 
-/** Hover button of a row: pins the symbol above the folders, or unpins it. */
-function PinButton({ symbol }: { symbol: string }) {
-  const pinned = useStore((s) => s.pinned.includes(symbol))
-  const label = pinned ? t('{symbol} nicht mehr anheften', { symbol }) : t('{symbol} oben anheften', { symbol })
+/** Hint marks for the list's hints (useBarHint beside the watchlist); rows and folder names wait longer. */
+const hintAttrs = (h: Hint) => ({ 'data-hint': h.name, 'data-hint-detail': h.detail, 'data-hint-slow': '' })
+
+/** A row or tile: grey under the mouse and while its menu is open, calm purple when it is the chart's symbol. */
+const rowLook = (tiles: boolean, active: boolean, open: boolean) =>
+  `group/row relative cursor-pointer ${
+    tiles
+      ? `flex min-w-0 flex-col gap-1 rounded-md p-2 ${active ? 'bg-accent/14 ring-1 ring-accent' : open ? 'bg-line' : 'bg-bg/60 hover:bg-line'}`
+      : `grid grid-cols-[1fr_auto_auto] items-center gap-2 py-1.5 pl-7 pr-3 ${
+          active ? 'bg-accent/14 shadow-[inset_2px_0_0_var(--color-accent)]' : open ? 'bg-line' : 'hover:bg-line'
+        }`
+  }`
+
+/**
+ * The change and the row's "⋯" share one cell: the change shows, hovering or focusing the row (or its open menu) swaps in
+ * "⋯". Opacity, not hidden, so the keyboard still reaches the button; only visible focus counts, as a menu picked by
+ * mouse hands the focus back to the button. Children: the change, then the button.
+ */
+function RowEnd({ tiles, open, children }: { tiles: boolean; open: boolean; children: [ReactNode, ReactNode] }) {
+  return (
+    <span className={`grid items-center ${tiles ? 'ml-auto shrink-0' : 'w-16'}`}>
+      <span className={`col-start-1 row-start-1 ${open ? 'opacity-0' : 'group-hover/row:opacity-0 group-has-[button:focus-visible]/row:opacity-0'}`}>{children[0]}</span>
+      {/* relative: the faded change (opacity < 1) is painted above unpositioned siblings and would catch the click. */}
+      <span
+        className={`relative col-start-1 row-start-1 justify-self-end ${open ? '' : 'opacity-0 group-hover/row:opacity-100 group-has-[button:focus-visible]/row:opacity-100'}`}
+      >
+        {children[1]}
+      </span>
+    </span>
+  )
+}
+
+/** "⋯" of a row: opens the same menu as a right-click, below the button. */
+function RowDots({ label, open, onOpen }: { label: string; open: boolean; onOpen: (btn: DOMRect, row: DOMRect) => void }) {
   return (
     <button
       onClick={(e) => {
         e.stopPropagation()
-        useStore.getState().togglePin(symbol)
+        const row = e.currentTarget.closest('.group\\/row') ?? e.currentTarget
+        onOpen(e.currentTarget.getBoundingClientRect(), row.getBoundingClientRect())
       }}
-      className={pinned ? 'text-accent hover:text-white' : 'text-muted hover:text-white'}
-      title={label}
       aria-label={label}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      className="rounded px-1 text-muted hover:text-white focus-visible:text-white"
     >
-      {pinned ? <PinOff size={13} /> : <Pin size={13} />}
+      <Ellipsis size={15} />
     </button>
   )
 }
@@ -879,7 +889,7 @@ function PinButton({ symbol }: { symbol: string }) {
  * Pinned symbols above all folders, looking like folder rows (tiles in the folder view). A click opens, the pin
  * button or the right-click menu unpins. Neither draggable nor a drop target: moving belongs to the folders.
  */
-function PinnedSection({ tiles, onMenu }: { tiles: boolean; onMenu: (row: RowAt) => void }) {
+function PinnedSection({ tiles, onMenu, menuAt }: { tiles: boolean; onMenu: (row: RowAt) => void; menuAt: RowAt | null }) {
   const order = useSortedSymbols(usePinned())
   if (!order.length) return null
   return (
@@ -892,55 +902,61 @@ function PinnedSection({ tiles, onMenu }: { tiles: boolean; onMenu: (row: RowAt)
       </div>
       <div className={tiles ? 'grid grid-cols-2 gap-1.5 px-2 pb-2' : ''}>
         {order.map((s) => (
-          <PinnedRow key={s} symbol={s} tiles={tiles} onMenu={onMenu} />
+          <PinnedRow key={s} symbol={s} tiles={tiles} onMenu={onMenu} open={menuAt?.symbol === s && !!menuAt.pinned} />
         ))}
       </div>
     </section>
   )
 }
 
-function PinnedRow({ symbol: s, tiles, onMenu }: { symbol: string; tiles: boolean; onMenu: (row: RowAt) => void }) {
+function PinnedRow(props: { symbol: string; tiles: boolean; onMenu: (row: RowAt) => void; open: boolean }) {
+  const { symbol: s, tiles, onMenu, open } = props
   const q = useQuotes((st) => st.quotes[s])
   const name = useStore((st) => st.names[s])
   const active = useStore((st) => st.symbol === s)
   return (
     <div
-      title={t('Rechtsklick für weitere Aktionen')}
+      {...hintAttrs(rowHint(name, s, 'pinned'))}
       onClick={() => useStore.getState().setSymbol(s)}
       onContextMenu={(e) => {
         e.preventDefault()
         onMenu({ symbol: s, folderId: folderOf(s), x: e.clientX, y: e.clientY, left: e.currentTarget.getBoundingClientRect().left, pinned: true })
       }}
-      className={`group/row relative cursor-pointer ${
-        tiles
-          ? `flex min-w-0 flex-col gap-1 rounded-md p-2 ${active ? 'bg-accent/10 ring-1 ring-brand-to' : 'bg-bg/60 hover:bg-bg'}`
-          : `grid grid-cols-[1fr_auto_auto] items-center gap-2 py-1.5 pl-7 pr-3 ${
-              active ? 'bg-accent/10 shadow-[inset_2px_0_0_var(--color-brand-to)]' : 'hover:bg-bg'
-            }`
-      }`}
+      className={rowLook(tiles, active, open)}
     >
       <span className="min-w-0">
         <span className="flex items-center gap-1.5">
-          <MarketDot symbol={s} timeZone={q?.timezone} />
+          <MarketDot symbol={s} timeZone={q?.timezone} hint />
           <span className="truncate font-medium text-white">{name ?? s}</span>
-          <AlarmMark symbol={s} />
+          <AlarmMark symbol={s} hint />
         </span>
         {name && <span className="block truncate text-[10px] text-muted">{s}</span>}
       </span>
       {tiles ? (
         <span className="flex flex-wrap items-start justify-between gap-x-1 gap-y-0.5">
           <RowPrice symbol={s} q={q} tiles />
-          <RowChange symbol={s} q={q} tiles />
+          <RowEnd tiles={tiles} open={open}>
+        <RowChange symbol={s} q={q} tiles={tiles} />
+        <RowDots
+          label={t('Aktionen für {symbol}', { symbol: name ?? s })}
+          open={open}
+          onOpen={(btn, row) => onMenu({ symbol: s, folderId: folderOf(s), x: btn.left, y: btn.bottom + 4, left: row.left, pinned: true })}
+        />
+      </RowEnd>
         </span>
       ) : (
         <>
           <RowPrice symbol={s} q={q} tiles={false} />
-          <RowChange symbol={s} q={q} tiles={false} />
+          <RowEnd tiles={tiles} open={open}>
+        <RowChange symbol={s} q={q} tiles={tiles} />
+        <RowDots
+          label={t('Aktionen für {symbol}', { symbol: name ?? s })}
+          open={open}
+          onOpen={(btn, row) => onMenu({ symbol: s, folderId: folderOf(s), x: btn.left, y: btn.bottom + 4, left: row.left, pinned: true })}
+        />
+      </RowEnd>
         </>
       )}
-      <div className={`hidden gap-1.5 group-hover/row:flex ${tiles ? 'absolute right-1 top-1 rounded bg-panel/90 px-1 py-0.5' : 'w-16 justify-end'}`}>
-        <PinButton symbol={s} />
-      </div>
     </div>
   )
 }
@@ -978,7 +994,8 @@ function FolderGrid({ folders, editing, onOpen, onEdit, onEditDone, onAdd, focus
             menu.folder,
             { label: t('Öffnen'), icon: FolderOpen, run: () => onOpen(menu.folder.id) },
             () => onEdit(menu.folder.id),
-            () => onAdd(menu.folder.id)
+            () => onAdd(menu.folder.id),
+            false
           )}
           onClose={() => setMenu(null)}
         />
@@ -990,6 +1007,7 @@ function FolderGrid({ folders, editing, onOpen, onEdit, onEditDone, onAdd, focus
           role="button"
           tabIndex={0}
           aria-label={t('{name} öffnen', { name: f.name })}
+          {...(editing !== f.id && hintAttrs(folderHint(f.name, 'tile')))}
           onClick={() => editing !== f.id && onOpen(f.id)}
           onKeyDown={(e) => {
             if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== e.currentTarget) return
@@ -1014,8 +1032,8 @@ function FolderGrid({ folders, editing, onOpen, onEdit, onEditDone, onAdd, focus
             drag.current = null
             setOver(null)
           }}
-          className={`group/tile relative flex cursor-pointer flex-col items-center gap-1 rounded-md px-1 pb-1.5 pt-2.5 outline-none hover:bg-bg focus-visible:ring-1 focus-visible:ring-accent ${
-            over === f.id ? 'bg-accent/10 ring-1 ring-accent' : ''
+          className={`group/tile relative flex cursor-pointer flex-col items-center gap-1 rounded-md px-1 pb-1.5 pt-2.5 outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+            over === f.id ? 'bg-accent/10 ring-1 ring-accent' : menu?.folder.id === f.id ? 'bg-line' : 'hover:bg-line'
           }`}
         >
           <span className="relative block h-9 w-12">
@@ -1026,7 +1044,7 @@ function FolderGrid({ folders, editing, onOpen, onEdit, onEditDone, onAdd, focus
           {editing === f.id ? (
             <FolderNameInput folder={f} onDone={onEditDone} className="w-full text-center" />
           ) : (
-            <span className="w-full truncate text-center text-[11px] text-white" title={f.name}>
+            <span className="w-full truncate text-center text-[11px] text-white">
               {f.name}
             </span>
           )}
@@ -1035,13 +1053,17 @@ function FolderGrid({ folders, editing, onOpen, onEdit, onEditDone, onAdd, focus
             <button
               onClick={(e) => {
                 e.stopPropagation()
-                onEdit(f.id)
+                const r = e.currentTarget.getBoundingClientRect()
+                setMenu({ folder: f, x: r.left, y: r.bottom + 4 })
               }}
-              title={t('Umbenennen')}
-              aria-label={t('{name} umbenennen', { name: f.name })}
-              className="absolute right-0.5 top-0.5 hidden rounded p-0.5 text-muted hover:bg-line hover:text-white group-hover/tile:block group-focus-within/tile:block"
+              aria-label={t('Aktionen für {symbol}', { symbol: f.name })}
+              aria-haspopup="menu"
+              aria-expanded={menu?.folder.id === f.id}
+              className={`absolute right-0.5 top-0.5 rounded px-0.5 text-muted hover:text-white focus-visible:text-white ${
+                menu?.folder.id === f.id ? '' : 'opacity-0 group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100 group-has-[:focus-visible]/tile:opacity-100'
+              }`}
             >
-              <Pencil size={12} />
+              <Ellipsis size={14} />
             </button>
           )}
         </div>
