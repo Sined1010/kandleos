@@ -74,7 +74,7 @@ export default function WelcomeModal({ onOpenAbout }: { onOpenAbout: () => void 
               {t('Echtzeit-Kurse für US-Aktien: Alpaca (offizielle Schnittstelle) oder Finnhub kannst du jederzeit in den Einstellungen eintragen.')}
             </p>
             <button onClick={cryptoOnly} className={`mt-2 ${link}`}>
-              {t('Ohne Aktien starten (nur Krypto)')}
+              {t('Nur Krypto (ohne Aktien)')}
             </button>
           </>
         )}
@@ -91,7 +91,7 @@ export default function WelcomeModal({ onOpenAbout }: { onOpenAbout: () => void 
                 className="mt-0.5 accent-accent"
               />
               <span className="text-slate-200">
-                {t('Einmal täglich bei GitHub nachsehen, ob es eine neue Version gibt. GitHub sieht dabei deine IP-Adresse; heruntergeladen oder installiert wird nichts automatisch.')}
+                {t('Einmal täglich nach Updates suchen. GitHub sieht dabei deine IP-Adresse.')}
               </span>
             </label>
           </>
@@ -108,7 +108,7 @@ export default function WelcomeModal({ onOpenAbout }: { onOpenAbout: () => void 
         <div className={PAGE?.foot ?? 'mt-5 flex items-center justify-end gap-3'}>
           {!alpaca && !ack && (
             <p className="text-muted" role="status">
-              {t('Bitte bestätigen, dass du Yahoo Finance nur privat nutzt.')}
+              {t('Bitte bestätige, dass du Yahoo nur privat nutzt, oder wähle „Nur Krypto“.')}
             </p>
           )}
           <button

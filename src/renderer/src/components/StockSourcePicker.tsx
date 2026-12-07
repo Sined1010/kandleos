@@ -32,7 +32,7 @@ export function useSourceForm() {
         ? t('Bitte beide Alpaca-Keys eintragen.')
         : t('Beide Alpaca-Keys eintragen oder eine andere Quelle wählen.')
       : source === 'yahoo'
-        ? t('Bitte bestätigen, dass du Yahoo Finance nur privat nutzt.')
+        ? t('Bitte bestätige, dass du Yahoo nur privat nutzt, oder wähle „Nur Krypto“.')
         : t('Bitte zuerst auswählen, welche Kurse du sehen möchtest.')
 
   /** Checks newly entered Alpaca keys, then stores the choice. False if something is missing or the keys were rejected. */

@@ -113,7 +113,7 @@ export default function SettingsModal({ onClose, linkSection, keysFromPc = false
             className="mt-0.5 accent-accent"
           />
           <span>
-            {t('Einmal täglich bei GitHub nachsehen, ob es eine neue Version gibt. GitHub sieht dabei deine IP-Adresse; heruntergeladen oder installiert wird nichts automatisch.')}
+            {t('Einmal täglich nach Updates suchen. GitHub sieht dabei deine IP-Adresse.')}
           </span>
         </label>
         {/* Fills in by itself once the check (started by ticking the box) has an answer. */}

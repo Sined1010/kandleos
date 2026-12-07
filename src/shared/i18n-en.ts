@@ -595,7 +595,7 @@ export const EN: Record<string, string> = {
   'Kurse': 'Prices',
   'Aktien, Indizes und Rohstoffe weltweit kommen von Yahoo Finance (je nach Börse meist 15 Minuten verzögert), Kryptokurse live von Binance – ohne Anmeldung.': 'Stocks, indices and commodities worldwide come from Yahoo Finance (usually delayed by 15 minutes, depending on the exchange), crypto prices live from Binance. You do not need to sign up.',
   'Echtzeit-Kurse für US-Aktien: Alpaca (offizielle Schnittstelle) oder Finnhub kannst du jederzeit in den Einstellungen eintragen.': 'Real-time prices for US stocks: you can add Alpaca (official interface) or Finnhub in the settings at any time.',
-  'Ohne Aktien starten (nur Krypto)': 'Start without stocks (crypto only)',
+  'Nur Krypto (ohne Aktien)': 'Crypto only (no stocks)',
   'Deine Aktienquelle ist Alpaca. Ändern kannst du sie jederzeit in den Einstellungen.': 'Your stock source is Alpaca. You can change it in the settings at any time.',
   'Bitte zuerst auswählen, welche Kurse du sehen möchtest.': 'Please choose first which prices you want to see.',
   'KandleOS ist ein Werkzeug zur Chartanalyse. Prognosen und Analysen sind keine Anlageberatung und keine Kauf- oder Verkaufsempfehlung. Alle Kurse ohne Gewähr; die Nutzung erfolgt auf eigenes Risiko.':
@@ -623,8 +623,8 @@ export const EN: Record<string, string> = {
     'Please enter both Alpaca keys.',
   'Beide Alpaca-Keys eintragen oder eine andere Quelle wählen.':
     'Enter both Alpaca keys or choose another source.',
-  'Bitte bestätigen, dass du Yahoo Finance nur privat nutzt.':
-    'Please confirm that you use Yahoo Finance for private purposes only.',
+  'Bitte bestätige, dass du Yahoo nur privat nutzt, oder wähle „Nur Krypto“.':
+    'Please confirm private use of Yahoo, or choose “Crypto only”.',
   'Mit Key laufen US-Aktien in Echtzeit mit, auch vor- und nachbörslich. Ohne Key werden die Kurse alle 5 s (Alpaca) oder 15 s (Yahoo) abgefragt. Für andere Börsen, Indizes und Krypto ändert sich nichts. Kostenloser Key:':
     'With a key, US stocks update in real time, including pre- and after-market. Without a key, prices are polled every 5 s (Alpaca) or 15 s (Yahoo). Nothing changes for other exchanges, indices and crypto. Free key:',
   'Der Key wird verschlüsselt auf diesem Rechner gespeichert (unter Linux nur mit gnome-keyring oder KWallet). Für einen anderen Rechner unten bei „Daten sichern“ mitexportieren oder dort neu eintragen.':
@@ -874,7 +874,7 @@ export const EN: Record<string, string> = {
   'Neue Version auf GitHub herunterladen': 'Download the new version from GitHub',
   'Update': 'Update',
   'Updates': 'Updates',
-  'Einmal täglich bei GitHub nachsehen, ob es eine neue Version gibt. GitHub sieht dabei deine IP-Adresse; heruntergeladen oder installiert wird nichts automatisch.': 'Check GitHub once a day for a new version. GitHub sees your IP address; nothing is downloaded or installed automatically.',
+  'Einmal täglich nach Updates suchen. GitHub sieht dabei deine IP-Adresse.': 'Check for updates once a day. GitHub sees your IP address.',
   'Nach Updates suchen': 'Check for updates',
   'Frage GitHub …': 'Asking GitHub …',
   'GitHub war nicht erreichbar.': 'Could not reach GitHub.',
