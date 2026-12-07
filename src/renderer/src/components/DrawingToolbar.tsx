@@ -31,6 +31,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Menu } from './Menu'
 import { CLICKS } from '../../../shared/drawings'
 import { msg, t } from '../../../shared/i18n'
 import { ask } from '../../../mobile/MessageBox'
@@ -161,37 +162,18 @@ export default function DrawingToolbar() {
   // In replay the box tools are how one trades: marked with a dot.
   const replayOn = useStore((s) => !!replayOf(s))
   const navRef = useRef<HTMLElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
   /** The button the list was opened from; focus goes back to it when the list closes. */
   const opener = useRef<HTMLElement | null>(null)
   const [list, setList] = useState<{ group: GroupId; top: number } | null>(null)
   const [tip, setTip] = useState<Tip | null>(null)
   const timer = useRef(0)
-  const closeList = (focusBack: boolean) => {
-    setList(null)
-    if (focusBack) opener.current?.focus()
-  }
 
   useEffect(() => {
     if (!list) return
-    // Into the list at its current tool, so it works by keyboard.
-    menuRef.current?.querySelector<HTMLElement>('[data-current]')?.focus()
-    // Captured and stopped: otherwise the chart's own Esc (cancel the tool, deselect, leave full screen) runs as
-    // well, and the arrows would step the replay or move the chart.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return e.stopPropagation(), closeList(true)
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-      e.stopPropagation()
-      e.preventDefault()
-      const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
-      const at = items.indexOf(document.activeElement as HTMLElement)
-      items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
-    }
-    // A list or hint measured at its button would no longer line up with it.
+    // A list or hint measured at its button would no longer line up with it. (Keys: Menu.)
     const onResize = () => (setList(null), setTip(null))
-    window.addEventListener('keydown', onKey, true)
     window.addEventListener('resize', onResize)
-    return () => (window.removeEventListener('keydown', onKey, true), window.removeEventListener('resize', onResize))
+    return () => window.removeEventListener('resize', onResize)
   }, [list])
   useEffect(() => () => clearTimeout(timer.current), [])
 
@@ -360,46 +342,33 @@ export default function DrawingToolbar() {
         </button>
       )}
       {open && (
-        <>
-          {/* Fixed inside the bar (not a portal): it stays in the chart's full-screen element. */}
-          <span className="fixed inset-0 z-40" onClick={() => closeList(false)} onContextMenu={(e) => (e.preventDefault(), reopenAt(e.clientX, e.clientY))} />
-          {/* role="menu" makes ChartArea leave Esc alone, so Esc here only closes the list. */}
-          <div
-            role="menu"
-            aria-label={t(open.label)}
-            // Next to its button, but moved up so its last row stays in the window (small window, app zoom).
-            ref={(el) => {
-              menuRef.current = el
-              if (!el) return
-              const r = el.getBoundingClientRect()
-              const over = r.bottom - (window.innerHeight - 8)
-              if (over > 0) el.style.top = `${Math.max(8, r.top - over)}px`
-            }}
-            className="fixed z-50 w-72 rounded-lg border border-line bg-panel/95 py-1 shadow-2xl shadow-black/50 backdrop-blur"
-            style={{ top: list.top, left: (navRef.current?.getBoundingClientRect().right ?? 44) + 8 }}
-          >
-            <div aria-hidden className="px-3 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted">{t(open.label)}</div>
-            {open.tools.map((id) => {
-              const { Icon } = ICON[id]
-              const current = shownTool(open.id, last) === id
-              return (
-                <button
-                  key={id}
-                  role="menuitem"
-                  data-current={current || undefined}
-                  title={hintOf(id)}
-                  onClick={() => (setTool(id), closeList(true))}
-                  className={`relative flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm text-white hover:bg-line focus:bg-line focus:outline-none ${current ? 'bg-indigo-500/15' : ''}`}
-                >
-                  <Icon size={15} className="shrink-0 text-muted" />
-                  {t(NAME[id])}
-                  <span className="ml-auto pl-3 text-[11px] text-muted">{id === 'cursor' ? '' : clicks(id)}</span>
+        // Fixed inside the bar (not a portal): it stays in the chart's full-screen element. Keyed by group, so a
+        // right-click beside it that opens another group's list starts that one afresh.
+        <Menu
+          key={open.id}
+          label={t(open.label)}
+          className="fixed z-50"
+          style={{ top: list.top, left: (navRef.current?.getBoundingClientRect().right ?? 44) + 8 }}
+          opener={opener.current}
+          backdrop={{ className: 'fixed inset-0 z-40', onContextMenu: (e) => reopenAt(e.clientX, e.clientY) }}
+          rows={[
+            { heading: t(open.label) },
+            ...open.tools.map((id) => ({
+              label: t(NAME[id]),
+              icon: ICON[id].Icon,
+              title: hintOf(id),
+              chosen: shownTool(open.id, last) === id,
+              right: (
+                <>
+                  {id === 'cursor' ? '' : clicks(id)}
                   {isTrade(id) && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-indigo-300" />}
-                </button>
-              )
-            })}
-          </div>
-        </>
+                </>
+              ),
+              run: () => setTool(id)
+            }))
+          ]}
+          onClose={() => setList(null)}
+        />
       )}
       {tip && !list && (
         <div

@@ -10,6 +10,7 @@ import { presentEdge } from '../lib/replay'
 import { usePractice } from '../services/practice'
 import { useEventsUi } from '../store/eventsUi'
 import { replayOf, useStore } from '../store/useStore'
+import { Menu } from './Menu'
 import { money } from './PositionCard'
 import { resultColor, signedPct } from './PracticeCard'
 
@@ -142,20 +143,13 @@ function ReplaySettings(): React.JSX.Element {
   const holdAi = useStore((s) => s.replayHoldAi)
   const holdPatterns = useStore((s) => s.replayHoldPatterns)
   const patternsOn = useStore((s) => s.indicators.patterns.on)
-  // The bar stops pointerdown, so outside clicks are caught in the capture phase.
+  // The bar stops pointerdown, so outside clicks are caught in the capture phase (keys: Menu).
   useEffect(() => {
     if (!open) return
     const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('pointerdown', down, true)
-    document.addEventListener('keydown', key)
-    return () => {
-      document.removeEventListener('pointerdown', down, true)
-      document.removeEventListener('keydown', key)
-    }
+    return () => document.removeEventListener('pointerdown', down, true)
   }, [open])
-  const item = 'flex w-full items-center justify-between gap-3 rounded px-2 py-1 text-left enabled:hover:bg-line disabled:text-muted disabled:opacity-60'
-  const mark = (on: boolean) => <span className={on ? 'text-brand' : 'text-transparent'}>✓</span>
   return (
     <div ref={ref} className="relative ml-1">
       <button
@@ -171,30 +165,21 @@ function ReplaySettings(): React.JSX.Element {
         {(holdAi || (holdPatterns && patternsOn)) && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-brand" />}
       </button>
       {open && (
-        <div
-          role="menu"
-          aria-label={t('Replay-Einstellungen')}
-          className="absolute bottom-full right-0 z-40 mb-2 w-64 rounded-lg border border-line bg-panel/95 p-2 text-xs text-slate-300 shadow-2xl backdrop-blur"
-        >
-          <div className="text-sm font-semibold text-white">{t('Replay-Einstellungen')}</div>
-          <div className="mb-1 text-muted">{t('Bei Ergebnis anhalten')}</div>
-          <button role="menuitemcheckbox" aria-checked={holdAi} onClick={() => useStore.getState().setReplayHoldAi(!holdAi)} className={item}>
-            <span>✨ {t('KI-Prognose')}</span>
-            {mark(holdAi)}
-          </button>
-          <button
-            role="menuitemcheckbox"
-            aria-checked={holdPatterns}
-            disabled={!patternsOn}
-            title={patternsOn ? undefined : t('Kerzenmuster unter „Indikatoren“ einschalten')}
-            onClick={() => useStore.getState().setReplayHoldPatterns(!holdPatterns)}
-            className={item}
-          >
-            <span>{t('Kerzenmuster')}</span>
-            {mark(holdPatterns)}
-          </button>
-          <div className="mt-1 border-t border-line px-2 pt-1 text-muted">{t('Hinweis und ✓/✗-Pille kommen immer; angehalten wird ca. 4 s.')}</div>
-        </div>
+        <Menu
+          label={t('Replay-Einstellungen')}
+          className="absolute bottom-full right-0 z-40 mb-2"
+          backdrop={false}
+          opener={ref.current?.querySelector('button')}
+          rows={[
+            { heading: t('Bei Ergebnis anhalten') },
+            { label: t('KI-Prognose'), on: holdAi, run: () => useStore.getState().setReplayHoldAi(!holdAi) },
+            patternsOn
+              ? { label: t('Kerzenmuster'), on: holdPatterns, run: () => useStore.getState().setReplayHoldPatterns(!holdPatterns) }
+              : { label: t('Kerzenmuster'), on: holdPatterns, reason: t('Kerzenmuster unter „Indikatoren“ einschalten') }
+          ]}
+          footer={t('Hinweis und ✓/✗-Pille kommen immer; angehalten wird ca. 4 s.')}
+          onClose={() => setOpen(false)}
+        />
       )}
     </div>
   )

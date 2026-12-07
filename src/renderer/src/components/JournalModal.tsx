@@ -1,5 +1,5 @@
 import { BookOpen, X } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { notice } from '../../../mobile/Notice'
 import { getLang, locale, msg, t } from '../../../shared/i18n'
 import {
@@ -184,6 +184,9 @@ export default function JournalModal({ onClose }: { onClose: () => void }): Reac
   const replay = useStore((s) => s.replay)
   const [period, setPeriod] = useState<Period>('all')
   const [symbol, setSymbol] = useState('')
+  // Into the window, so keys act here and not on what opened it (the replay menu's button would stay behind it).
+  const dialog = useRef<HTMLDivElement>(null)
+  useEffect(() => dialog.current?.focus(), [])
   useEffect(() => {
     // The dialog role makes the replay's Esc wait (ChartArea), so this one closes the window.
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -244,11 +247,13 @@ export default function JournalModal({ onClose }: { onClose: () => void }): Reac
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" {...backdropClose(onClose)}>
       <div
+        ref={dialog}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="journal-title"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-[1120px] max-w-[95vw] flex-col rounded-xl border border-line bg-panel/95 text-sm shadow-2xl backdrop-blur"
+        className="flex max-h-[90vh] w-[1120px] max-w-[95vw] flex-col rounded-xl border border-line bg-panel/95 text-sm shadow-2xl outline-none backdrop-blur"
       >
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
           <BookOpen size={18} className="text-accent" />

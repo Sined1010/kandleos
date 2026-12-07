@@ -1,7 +1,8 @@
-import { ChevronDown, Rewind } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { BookOpen, ChevronDown, Play, Rewind, Square, X } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { t } from '../../../shared/i18n'
 import { replayOf, useStore } from '../store/useStore'
+import { Menu } from './Menu'
 
 /**
  * Chip in the chart legend (PC): starts the start-point pick or ends the replay; ▾ opens the menu (start/end, Journal).
@@ -12,17 +13,10 @@ export default function ReplayChip() {
   const replayOn = useStore((s) => !!replayOf(s))
   const replayPick = useStore((s) => s.replayPick)
   const [menu, setMenu] = useState(false)
+  const menuBtn = useRef<HTMLButtonElement>(null)
   const active = replayOn || replayPick
   const startOrEnd = () => (replayOn ? useStore.getState().endReplay() : useStore.getState().setReplayPick(!replayPick))
-  useEffect(() => {
-    if (!menu) return
-    // Captured and stopped, so Esc only closes the menu (not deselect, cancel the tool or leave full screen).
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setMenu(false))
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [menu])
 
-  const item = 'flex w-full items-center px-3 py-1 text-left text-sm text-white hover:bg-bg'
   return (
     // One gradient over both parts while active, so they read as one chip.
     // The chart wrapper deselects the drawing on pointerdown; a click on the chip must not.
@@ -44,6 +38,7 @@ export default function ReplayChip() {
         {t('Replay')}
       </button>
       <button
+        ref={menuBtn}
         onClick={() => setMenu((o) => !o)}
         aria-expanded={menu}
         aria-haspopup="menu"
@@ -54,39 +49,32 @@ export default function ReplayChip() {
         <ChevronDown size={12} />
       </button>
       {menu && (
-        <>
-          {/* Above the chart's forecast button (z-30). */}
-          {/* Inside the chart wrapper in React: its pointerdown would reach the wrapper and deselect a drawing. */}
-          <span className="pointer-events-auto fixed inset-0 z-40" onPointerDown={(e) => e.stopPropagation()} onClick={() => setMenu(false)} />
-          {/* role="menu" makes ChartArea leave Esc alone, so Esc here only closes the menu. */}
-          <span
-            role="menu"
-            className="pointer-events-auto absolute left-0 top-full z-50 mt-1 w-44 rounded-lg border border-line bg-panel/95 py-1 font-normal shadow-2xl shadow-black/50 backdrop-blur"
-          >
-            <button
-              role="menuitem"
-              onClick={() => {
-                setMenu(false)
-                startOrEnd()
-              }}
-              className={item}
-            >
-              {replayOn ? t('Replay beenden') : replayPick ? t('Wahl abbrechen') : t('Replay starten')}
-            </button>
-            <button
-              role="menuitem"
-              onClick={() => {
-                setMenu(false)
+        // Above the chart's forecast button (z-30). Inside the chart wrapper in React: Menu keeps its pointerdown from
+        // reaching the wrapper, which would deselect a drawing.
+        <Menu
+          label={t('Replay-Menü')}
+          className="pointer-events-auto absolute left-0 top-full z-50 mt-1 font-normal"
+          backdrop={{ className: 'pointer-events-auto fixed inset-0 z-40' }}
+          opener={menuBtn.current}
+          rows={[
+            { heading: t('Replay') },
+            {
+              label: replayOn ? t('Replay beenden') : replayPick ? t('Wahl abbrechen') : t('Replay starten'),
+              icon: replayOn ? Square : replayPick ? X : Play,
+              run: startOrEnd
+            },
+            {
+              label: t('Journal'),
+              icon: BookOpen,
+              run: () => {
                 // The journal is drawn outside the chart's full-screen area (App), as in openPractice/openEvents.
                 if (document.fullscreenElement) void document.exitFullscreen()
                 useStore.getState().setJournalOpen(true)
-              }}
-              className={item}
-            >
-              {t('Journal')}
-            </button>
-          </span>
-        </>
+              }
+            }
+          ]}
+          onClose={() => setMenu(false)}
+        />
       )}
     </span>
   )

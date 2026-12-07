@@ -1,12 +1,13 @@
 import type { IChartApi } from 'lightweight-charts'
-import { Camera } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Camera, Copy, Download } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { t } from '../../../shared/i18n'
 import type { Timeframe } from '../../../shared/types'
 import { notice } from '../../../mobile/Notice'
 import { snapFooter, snapName, withSnapping } from '../lib/chartSnap'
 import { ipcError } from '../lib/format'
 import { useStore } from '../store/useStore'
+import { Menu } from './Menu'
 
 /**
  * PC: the chart as a picture, copied or saved (main takes it, see 'chart:image'). `area` is the chart with the bar
@@ -20,13 +21,7 @@ export default function SnapButton({ symbol, timeframe, replayBar, chart, area }
   area: () => DOMRect | null
 }) {
   const [menu, setMenu] = useState(false)
-  useEffect(() => {
-    if (!menu) return
-    // Captured and stopped, so Esc only closes the menu (not deselect, cancel the tool or leave full screen).
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setMenu(false))
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [menu])
+  const btn = useRef<HTMLButtonElement>(null)
 
   const take = async (mode: 'copy' | 'save') => {
     setMenu(false)
@@ -44,10 +39,10 @@ export default function SnapButton({ symbol, timeframe, replayBar, chart, area }
     }
   }
 
-  const item = 'flex w-full items-center px-3 py-1 text-left text-sm text-white hover:bg-bg'
   return (
     <span className="snap-hide relative ml-1 inline-flex">
       <button
+        ref={btn}
         onClick={() => setMenu((o) => !o)}
         aria-expanded={menu}
         aria-haspopup="menu"
@@ -58,18 +53,18 @@ export default function SnapButton({ symbol, timeframe, replayBar, chart, area }
         <Camera size={13} />
       </button>
       {menu && (
-        <>
-          <span className="fixed inset-0 z-40" onPointerDown={(e) => e.stopPropagation()} onClick={() => setMenu(false)} />
-          {/* Opens upwards over the chart: below the bar there is nothing. role="menu" keeps Esc from the chart. */}
-          <span role="menu" className="absolute bottom-full right-0 z-50 mb-1 w-44 rounded-lg border border-line bg-panel/95 py-1 shadow-2xl shadow-black/50 backdrop-blur">
-            <button role="menuitem" onClick={() => void take('copy')} className={item}>
-              {t('Bild kopieren')}
-            </button>
-            <button role="menuitem" onClick={() => void take('save')} className={item}>
-              {t('Bild speichern …')}
-            </button>
-          </span>
-        </>
+        // Opens upwards over the chart: below the bar there is nothing.
+        <Menu
+          label={t('Chart als Bild')}
+          className="absolute bottom-full right-0 z-50 mb-1"
+          opener={btn.current}
+          rows={[
+            { heading: t('Chart als Bild') },
+            { label: t('Bild kopieren'), icon: Copy, run: () => void take('copy') },
+            { label: t('Bild speichern …'), icon: Download, run: () => void take('save') }
+          ]}
+          onClose={() => setMenu(false)}
+        />
       )}
     </span>
   )

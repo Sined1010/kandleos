@@ -1,25 +1,38 @@
 import {
+  ArrowDownAZ,
+  ArrowDownWideNarrow,
   ArrowLeft,
   ArrowUpDown,
+  ArrowUpNarrowWide,
+  Bell,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
+  Folder as FolderIcon,
+  FolderInput,
+  FolderOpen,
   FolderPlus,
+  Info,
   LayoutGrid,
+  ListOrdered,
   Pencil,
   Pin,
   PinOff,
   Plus,
+  SquareArrowOutUpRight,
+  SquarePlus,
   Trash2,
-  X
+  X,
+  type LucideIcon
 } from 'lucide-react'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { t } from '../../../shared/i18n'
 import { isCrypto, type Quote } from '../../../shared/types'
 import { formatChange, formatPrice } from '../lib/format'
-import { insertTarget } from '../lib/watchlist'
+import { insertTarget, type WatchSort } from '../lib/watchlist'
+import { Menu, type MenuEntry, type MenuRow } from './Menu'
 import { MAX_TABS, replayOf, useQuotes, useStore, type Folder } from '../store/useStore'
 import AlarmsModal from './AlarmsModal'
 import { useBarHint } from './BarHint'
@@ -45,7 +58,6 @@ const DRAG_TYPE = 'application/x-kandleos-symbol'
  * to start renaming it (the row edits its own name).
  */
 type RowAt = { symbol: string; folderId: string; x: number; y: number; left: number; rename?: () => void; pinned?: true }
-type MenuItem = { label: string; run?: () => void; reason?: string; danger?: boolean }
 
 const deleteFolder = async (f: Folder) => {
   if (f.symbols.length && !(await ask(t('Ordner „{name}“ mit {count} Symbolen löschen?', { name: f.name, count: f.symbols.length }), t('Löschen'), { danger: true }))) return
@@ -58,12 +70,17 @@ const removeSymbol = async (folderId: string, symbol: string) => {
 }
 
 /** Folder menu shared by the list heading, the open folder's bar and the folder tile; only the first entry differs. */
-const folderMenu = (f: Folder, first: MenuItem, rename: () => void, add: () => void): MenuItem[] => [
+const folderMenu = (f: Folder, first: MenuEntry, rename: () => void, add: () => void): MenuRow[] => [
+  { heading: f.name },
   first,
-  { label: t('Umbenennen'), run: rename },
-  { label: t('Symbol hinzufügen'), run: add },
-  { label: t('Ordner löschen'), run: () => deleteFolder(f), danger: true }
+  { label: t('Umbenennen'), icon: Pencil, run: rename },
+  { label: t('Symbol hinzufügen'), icon: Plus, run: add },
+  '-',
+  { label: t('Ordner löschen'), icon: Trash2, run: () => deleteFolder(f), danger: true }
 ]
+
+/** A menu at the mouse position (right-click), moved into the window by Menu itself. */
+const atMouse = (x: number, y: number) => ({ className: 'fixed z-50', style: { left: x, top: y } })
 
 function FolderNameInput({ folder: f, onDone, className }: { folder: Folder; onDone: () => void; className: string }) {
   const rename = useStore((s) => s.renameFolder)
@@ -128,6 +145,13 @@ export default function Watchlist() {
   const setView = useStore((s) => s.setWatchlistView)
   const sort = useStore((s) => s.watchlistSort)
   const sortLabel = sortOptions().find((o) => o.value === sort)?.label
+  // The menu's own short texts; the long ones (sortOptions) stay for the button's hint and the phone.
+  const sortEntry = (value: WatchSort, label: string, icon: LucideIcon): MenuEntry => ({
+    label,
+    icon,
+    chosen: sort === value,
+    run: () => useStore.getState().setWatchlistSort(value)
+  })
   const hint = useBarHint()
   const sortBtn = useRef<HTMLButtonElement>(null)
   const newFolder = () => {
@@ -341,30 +365,33 @@ export default function Watchlist() {
         />
       )}
       {moveMenu && (
-        <ContextMenu
-          x={moveMenu.x}
-          y={moveMenu.y}
-          label={t('Verschieben nach …')}
-          items={folders
-            .filter((f) => f.id !== moveMenu.folderId)
-            .map((f) => ({ label: f.name, run: () => moveSymbol(moveMenu.symbol, moveMenu.folderId, f.id, null) }))}
+        <Menu
+          {...atMouse(moveMenu.x, moveMenu.y)}
+          label={t('Verschieben nach')}
+          rows={[
+            { heading: t('Verschieben nach') },
+            ...folders
+              .filter((f) => f.id !== moveMenu.folderId)
+              .map((f) => ({ label: f.name, icon: FolderIcon, run: () => moveSymbol(moveMenu.symbol, moveMenu.folderId, f.id, null) }))
+          ]}
           onClose={() => setMoveMenu(null)}
         />
       )}
       {sortMenu && (
-        <ContextMenu
-          x={sortMenu.x}
-          y={sortMenu.y}
+        <Menu
+          {...atMouse(sortMenu.x, sortMenu.y)}
           label={t('Sortieren')}
-          items={sortOptions().map((o) => ({
-            label: `${o.value === sort ? '✓ ' : ''}${o.label}`,
-            run: () => useStore.getState().setWatchlistSort(o.value)
-          }))}
-          onClose={() => {
-            setSortMenu(null)
-            // Back to the button that opened the menu, as a menu button should; the keyboard would otherwise start over.
-            sortBtn.current?.focus()
-          }}
+          // Back to the button that opened the menu, as a menu button should; the keyboard would otherwise start over.
+          opener={sortBtn.current}
+          rows={[
+            { heading: t('Sortieren') },
+            sortEntry('own', t('Eigene Reihenfolge'), ListOrdered),
+            sortEntry('name', t('Name A–Z'), ArrowDownAZ),
+            { heading: t('Tagesänderung') },
+            sortEntry('up', t('Stärkste zuerst'), ArrowDownWideNarrow),
+            sortEntry('down', t('Schwächste zuerst'), ArrowUpNarrowWide)
+          ]}
+          onClose={() => setSortMenu(null)}
         />
       )}
       {alarmFor && <AlarmsModal symbol={alarmFor} onClose={() => setAlarmFor(null)} />}
@@ -391,75 +418,44 @@ function RowMenu(props: { at: RowAt; canMove: boolean; onInfo: () => void; onAla
   const addTab = useStore((s) => s.addTab)
   const tabsFull = useStore((s) => s.tabs.length >= MAX_TABS)
   const pinned = useStore((st) => st.pinned.includes(at.symbol))
+  const name = useStore((st) => st.names[at.symbol])
   const s = at.symbol
-  const items: MenuItem[] = [
-    { label: t('Öffnen'), run: () => setSymbol(s) },
+  const rows: MenuRow[] = [
+    { heading: name ?? s },
+    { label: t('Öffnen'), icon: SquareArrowOutUpRight, run: () => setSymbol(s) },
     tabsFull
-      ? { label: t('In neuem Tab öffnen'), reason: t('Höchstens {max} Charts gleichzeitig', { max: MAX_TABS }) }
+      ? { label: t('In neuem Tab öffnen'), icon: SquarePlus, reason: t('Höchstens {max} Charts gleichzeitig', { max: MAX_TABS }) }
       : {
           label: t('In neuem Tab öffnen'),
+          icon: SquarePlus,
           // The new tab starts as a copy of the current chart, then shows this symbol.
           run: () => {
             addTab()
             setSymbol(s)
           }
         },
-    { label: pinned ? t('Nicht mehr anheften') : t('Oben anheften'), run: () => useStore.getState().togglePin(s) },
-    isCrypto(s) ? { label: t('Infos zum Wert'), reason: t('Infos gibt es nur für Aktien.') } : { label: t('Infos zum Wert'), run: onInfo },
-    { label: t('Kurs-Alarm …'), run: onAlarm },
-    ...(at.rename ? [{ label: t('Umbenennen'), run: at.rename }] : []),
-    canMove ? { label: t('Verschieben nach …'), run: onMove } : { label: t('Verschieben nach …'), reason: t('Kein anderer Ordner') },
-    { label: t('Aus Watchlist löschen'), run: () => (at.pinned ? removeFromWatchlist(s) : removeSymbol(at.folderId, s)), danger: true }
+    '-',
+    pinned
+      ? { label: t('Nicht mehr anheften'), icon: PinOff, run: () => useStore.getState().togglePin(s) }
+      : { label: t('Oben anheften'), icon: Pin, run: () => useStore.getState().togglePin(s) },
+    { label: t('Kurs-Alarm …'), icon: Bell, run: onAlarm },
+    isCrypto(s)
+      ? { label: t('Infos zum Wert'), icon: Info, reason: t('Infos gibt es nur für Aktien.') }
+      : { label: t('Infos zum Wert'), icon: Info, run: onInfo },
+    '-',
+    ...(at.rename ? [{ label: t('Umbenennen'), icon: Pencil, run: at.rename }] : []),
+    canMove
+      ? { label: t('Verschieben nach'), icon: FolderInput, sub: true, run: onMove }
+      : { label: t('Verschieben nach'), icon: FolderInput, reason: t('Kein anderer Ordner') },
+    '-',
+    {
+      label: t('Aus Watchlist löschen'),
+      icon: Trash2,
+      run: () => (at.pinned ? removeFromWatchlist(s) : removeSymbol(at.folderId, s)),
+      danger: true
+    }
   ]
-  return <ContextMenu x={at.x} y={at.y} label={t('Aktionen für {symbol}', { symbol: s })} items={items} onClose={onClose} />
-}
-
-/** Menu at the mouse position; unavailable entries stay visible with the reason underneath. */
-function ContextMenu({ x, y, label, items, onClose }: { x: number; y: number; label: string; items: MenuItem[]; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-  return (
-    <>
-      <div
-        className="fixed inset-0 z-40"
-        onClick={onClose}
-        onContextMenu={(e) => {
-          e.preventDefault()
-          onClose()
-        }}
-      />
-      <div
-        role="menu"
-        aria-label={label}
-        className="fixed z-50 max-h-[calc(100vh-16px)] w-52 overflow-y-auto rounded-lg border border-line bg-panel/95 py-1 text-xs shadow-2xl shadow-black/50 backdrop-blur"
-        // Long menus ("Move to …" with many folders) start at the top and scroll instead of leaving the window.
-        style={{ left: Math.min(x, window.innerWidth - 216), top: Math.max(8, Math.min(y, window.innerHeight - 40 * items.length - 10)) }}
-      >
-        {items.map((item, i) => (
-          <button
-            // Folder names can repeat ("Move to …" lists them), so the position is the key.
-            key={i}
-            role="menuitem"
-            autoFocus={i === 0}
-            disabled={!item.run}
-            onClick={() => {
-              item.run?.()
-              onClose()
-            }}
-            className={`block w-full px-3 py-1.5 text-left outline-none disabled:cursor-default disabled:text-muted ${
-              item.danger ? 'text-down hover:bg-down/10 focus:bg-down/10' : 'text-white hover:bg-line focus:bg-line'
-            } disabled:hover:bg-transparent`}
-          >
-            {item.label}
-            {item.reason && <span className="block text-[10px] text-muted/70">{item.reason}</span>}
-          </button>
-        ))}
-      </div>
-    </>
-  )
+  return <Menu {...atMouse(at.x, at.y)} label={t('Aktionen für {symbol}', { symbol: name ?? s })} rows={rows} onClose={onClose} />
 }
 
 interface SectionProps {
@@ -549,15 +545,16 @@ function FolderSection(props: SectionProps) {
       className={dropTarget && dragged?.from !== f.id ? 'bg-accent/10 ring-1 ring-inset ring-accent' : ''}
     >
       {headMenu && (
-        <ContextMenu
-          x={headMenu.x}
-          y={headMenu.y}
+        <Menu
+          {...atMouse(headMenu.x, headMenu.y)}
           label={t('Aktionen für {symbol}', { symbol: f.name })}
-          items={folderMenu(
+          rows={folderMenu(
             f,
             onBack
-              ? { label: t('Zurück zu den Ordnern'), run: onBack }
-              : { label: f.collapsed ? t('Aufklappen') : t('Zuklappen'), run: () => toggle(f.id) },
+              ? { label: t('Zurück zu den Ordnern'), icon: ArrowLeft, run: onBack }
+              : f.collapsed
+                ? { label: t('Aufklappen'), icon: ChevronsUpDown, run: () => toggle(f.id) }
+                : { label: t('Zuklappen'), icon: ChevronsDownUp, run: () => toggle(f.id) },
             onEdit,
             startAdding
           )}
@@ -973,13 +970,12 @@ function FolderGrid({ folders, editing, onOpen, onEdit, onEditDone, onAdd, focus
   return (
     <div ref={grid} className="grid grid-cols-3 gap-1 p-2">
       {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
+        <Menu
+          {...atMouse(menu.x, menu.y)}
           label={t('Aktionen für {symbol}', { symbol: menu.folder.name })}
-          items={folderMenu(
+          rows={folderMenu(
             menu.folder,
-            { label: t('Öffnen'), run: () => onOpen(menu.folder.id) },
+            { label: t('Öffnen'), icon: FolderOpen, run: () => onOpen(menu.folder.id) },
             () => onEdit(menu.folder.id),
             () => onAdd(menu.folder.id)
           )}

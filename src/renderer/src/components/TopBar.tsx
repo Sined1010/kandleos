@@ -11,6 +11,7 @@ import { IDLE, ON } from './barLook'
 import { useBarHint } from './BarHint'
 import CompanyInfoButton from './CompanyInfo'
 import Logo from './Logo'
+import { Menu, type MenuRow } from './Menu'
 import SavedCharts from './SavedCharts'
 import SymbolSearch from './SymbolSearch'
 import UpdateBadge from './UpdateBadge'
@@ -182,6 +183,7 @@ function TimeframePicker() {
   const timeframe = useStore((s) => s.timeframe)
   const setTimeframe = useStore((s) => s.setTimeframe)
   const [open, setOpen] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
   const pick = (tf: Timeframe) => {
     setTimeframe(tf)
     setOpen(false)
@@ -196,6 +198,7 @@ function TimeframePicker() {
         </button>
       ))}
       <button
+        ref={opener}
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
@@ -208,31 +211,17 @@ function TimeframePicker() {
         <ChevronDown size={14} />
       </button>
       {open && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div
-            role="menu"
-            className="absolute right-0 top-full z-20 mt-1 w-44 rounded-lg border border-line bg-panel/95 backdrop-blur py-1 shadow-2xl shadow-black/50"
-          >
-            {GROUPS.map(([title, items]) => (
-              <div key={title}>
-                <p className="px-3 pb-0.5 pt-1.5 text-[10px] uppercase tracking-wider text-muted">{t(title)}</p>
-                {items.map(([tf, name]) => (
-                  <button
-                    key={tf}
-                    role="menuitemradio"
-                    aria-checked={tf === timeframe}
-                    onClick={() => pick(tf)}
-                    className={`flex w-full items-center px-3 py-1 text-sm text-left hover:bg-bg ${tf === timeframe ? 'text-accent' : 'text-white'}`}
-                  >
-                    {t(name)}
-                    <span className="ml-auto text-xs text-muted/60">{tfLabel(tf)}</span>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </>
+        <Menu
+          label={t('Alle Kerzengrößen')}
+          className="absolute right-0 top-full z-20 mt-1"
+          backdrop={{ className: 'fixed inset-0 z-10' }}
+          opener={opener.current}
+          rows={GROUPS.flatMap(([title, items]): MenuRow[] => [
+            { heading: t(title) },
+            ...items.map(([tf, name]) => ({ label: t(name), right: tfLabel(tf), chosen: tf === timeframe, run: () => pick(tf) }))
+          ])}
+          onClose={() => setOpen(false)}
+        />
       )}
     </div>
   )
@@ -305,15 +294,15 @@ function AddToWatchlist({ symbol }: { symbol: string }) {
   const addToFolder = useStore((s) => s.addToFolder)
   const addFolder = useStore((s) => s.addFolder)
   const [open, setOpen] = useState(false)
+  const wrap = useRef<HTMLDivElement>(null)
   const inWatchlist = folders.some((f) => f.symbols.includes(symbol))
 
   const put = (folderId: string) => {
     addToFolder(folderId, symbol)
     setOpen(false)
   }
-  const item = 'flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-bg'
   return (
-    <div className="relative">
+    <div ref={wrap} className="relative">
       <WatchStar
         on={inWatchlist}
         hint
@@ -322,23 +311,19 @@ function AddToWatchlist({ symbol }: { symbol: string }) {
         title={inWatchlist ? t('Aus Watchlist löschen') : t('{symbol} zur Watchlist hinzufügen', { symbol })}
       />
       {open && !inWatchlist && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div role="menu" className="absolute left-0 top-full z-20 mt-1 w-56 rounded-lg border border-line bg-panel/95 backdrop-blur py-1 shadow-2xl shadow-black/50">
-            <p className="px-3 py-1 text-[10px] uppercase tracking-wider text-muted">{t('{symbol} hinzufügen zu', { symbol })}</p>
-            {folders.map((f) => (
-              <button key={f.id} role="menuitem" onClick={() => put(f.id)} className={`${item} text-white`}>
-                <FolderIcon size={14} className="shrink-0 text-muted" />
-                <span className="truncate">{f.name}</span>
-                <span className="ml-auto text-xs text-muted/60">{f.symbols.length}</span>
-              </button>
-            ))}
-            <div className="my-1 h-px bg-line" />
-            <button role="menuitem" onClick={() => put(addFolder(t('Neuer Ordner')))} className={`${item} text-muted`}>
-              <FolderPlus size={14} className="shrink-0" /> {t('Neuer Ordner')}
-            </button>
-          </div>
-        </>
+        <Menu
+          label={t('{symbol} hinzufügen zu', { symbol })}
+          className="absolute left-0 top-full z-20 mt-1"
+          backdrop={{ className: 'fixed inset-0 z-10' }}
+          opener={wrap.current?.querySelector('button')}
+          rows={[
+            { heading: t('{symbol} hinzufügen zu', { symbol }) },
+            ...folders.map((f) => ({ label: f.name, icon: FolderIcon, right: f.symbols.length, run: () => put(f.id) })),
+            '-',
+            { label: t('Neuer Ordner'), icon: FolderPlus, run: () => put(addFolder(t('Neuer Ordner'))) }
+          ]}
+          onClose={() => setOpen(false)}
+        />
       )}
     </div>
   )
