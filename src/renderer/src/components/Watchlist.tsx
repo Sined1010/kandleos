@@ -7,7 +7,6 @@ import {
   ChevronsUpDown,
   FolderPlus,
   LayoutGrid,
-  List,
   Pencil,
   Pin,
   PinOff,
@@ -23,6 +22,8 @@ import { formatChange, formatPrice } from '../lib/format'
 import { insertTarget } from '../lib/watchlist'
 import { MAX_TABS, replayOf, useQuotes, useStore, type Folder } from '../store/useStore'
 import AlarmsModal from './AlarmsModal'
+import { useBarHint } from './BarHint'
+import { IDLE, ON } from './barLook'
 import { useUnseen } from './EventsButton'
 import EventsPanel from './EventsPanel'
 import PracticePanel from './PracticePanel'
@@ -126,6 +127,14 @@ export default function Watchlist() {
   const unseenCount = useUnseen(useStore((s) => s.symbol)).length
   const setView = useStore((s) => s.setWatchlistView)
   const sort = useStore((s) => s.watchlistSort)
+  const sortLabel = sortOptions().find((o) => o.value === sort)?.label
+  const hint = useBarHint()
+  const sortBtn = useRef<HTMLButtonElement>(null)
+  const newFolder = () => {
+    // A new folder shows up among the tiles, so leave an open folder.
+    setOpenId(null)
+    setEditing(addFolder(t('Neuer Ordner')))
+  }
   // Sort menu below its button.
   const [sortMenu, setSortMenu] = useState<{ x: number; y: number } | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
@@ -203,75 +212,71 @@ export default function Watchlist() {
 
   return (
     <aside ref={asideRef} className="flex w-64 shrink-0 flex-col border-l border-line bg-panel">
-      <div className="flex flex-wrap items-center justify-between gap-y-1 border-b border-line px-2 py-2">
+      {hint.tip}
+      {/* One row, as tall as the chart tabs beside it: tabs in normal case and the folder view as one switch leave room
+          for buttons as big as the top bar's, even with a two-digit Events number. min-h, so an overflow still wraps. */}
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-y-1 border-b border-line px-2" {...hint.handlers}>
         <span className="flex items-center gap-0.5">
           {sideTabs.map(([tab, label]) => (
             <button
               key={tab}
               onClick={() => (tab === 'events' ? openEvents() : useEventsUi.setState({ side: tab }))}
               aria-pressed={side === tab}
-              className={`flex items-center gap-1 rounded px-1 py-0.5 text-xs font-semibold uppercase ${side === tab ? 'bg-line text-white' : 'text-muted hover:text-white'}`}
+              className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ${side === tab ? 'bg-line text-white' : 'text-muted hover:text-white'}`}
             >
               {label}
               {tab === 'events' && unseenCount > 0 && (
-                <span className="animate-pulse rounded bg-amber-500 px-1 text-[10px] font-bold normal-case text-black">{unseenCount}</span>
+                <span className="animate-pulse rounded bg-amber-500 px-1 text-[10px] font-bold text-black">{unseenCount}</span>
               )}
             </button>
           ))}
         </span>
         <span className={`ml-auto flex items-center gap-0.5 ${side !== 'watchlist' ? 'hidden' : ''}`}>
-          <span className="mr-0.5 flex overflow-hidden rounded border border-line">
-            {(
-              [
-                ['list', List, t('Listenansicht')],
-                ['folders', LayoutGrid, t('Ordneransicht')]
-              ] as const
-            ).map(([v, Icon, label]) => (
-              <button
-                key={v}
-                onClick={() => setView(v)}
-                aria-pressed={view === v}
-                title={label}
-                aria-label={label}
-                className={`p-0.5 ${view === v ? 'bg-brand text-white' : 'text-muted hover:bg-line hover:text-white'}`}
-              >
-                <Icon size={14} />
-              </button>
-            ))}
-          </span>
           <button
+            onClick={() => setView(view === 'list' ? 'folders' : 'list')}
+            aria-pressed={view === 'folders'}
+            data-hint={t('Ordneransicht')}
+            data-hint-detail={t('Ordner als Kacheln statt als Liste')}
+            aria-description={t('Ordner als Kacheln statt als Liste')}
+            aria-label={t('Ordneransicht')}
+            className={`rounded-lg p-1 ${view === 'folders' ? ON : IDLE}`}
+          >
+            <LayoutGrid size={15} />
+          </button>
+          <button
+            ref={sortBtn}
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect()
               setSortMenu({ x: r.left, y: r.bottom + 4 })
             }}
-            aria-pressed={sort !== 'own'}
-            title={t('Sortieren')}
+            aria-haspopup="menu"
+            aria-expanded={!!sortMenu}
+            data-hint={t('Sortieren')}
+            data-hint-detail={sortLabel}
+            aria-description={sortLabel}
             aria-label={t('Sortieren')}
-            className={`rounded p-0.5 hover:bg-line hover:text-white ${sort !== 'own' ? 'text-white' : 'text-muted'}`}
+            className={`rounded-lg p-1 ${sort !== 'own' ? ON : IDLE}`}
           >
             <ArrowUpDown size={15} />
           </button>
-          {view === 'list' && folders.length > 0 && (
-            // Closes all while any is open, otherwise opens all.
+          {folders.length > 0 && (
+            // Closes all while any is open, otherwise opens all. Only for the list; in the folder view it keeps its
+            // place, so the folder view switch does not move away from under the mouse.
             <button
               onClick={() => useStore.getState().setAllCollapsed(anyOpen)}
-              title={anyOpen ? t('Alle Ordner zuklappen') : t('Alle Ordner aufklappen')}
+              data-hint={anyOpen ? t('Alle Ordner zuklappen') : t('Alle Ordner aufklappen')}
               aria-label={anyOpen ? t('Alle Ordner zuklappen') : t('Alle Ordner aufklappen')}
-              className="rounded p-0.5 text-muted hover:bg-line hover:text-white"
+              className={`rounded-lg p-1 ${IDLE} ${view !== 'list' ? 'invisible' : ''}`}
             >
               {anyOpen ? <ChevronsDownUp size={15} /> : <ChevronsUpDown size={15} />}
             </button>
           )}
           <button
-            onClick={() => {
-              // A new folder shows up among the tiles, so leave an open folder.
-              setOpenId(null)
-              setEditing(addFolder(t('Neuer Ordner')))
-            }}
-            // Icon only: with the sort button the label pushed the buttons onto a second line in the 256 px panel.
-            title={t('Neuer Ordner')}
+            onClick={newFolder}
+            // Icon only: the label pushed the buttons onto a second line in the 256 px panel.
+            data-hint={t('Neuer Ordner')}
             aria-label={t('Neuer Ordner')}
-            className="rounded p-0.5 text-muted hover:bg-line hover:text-white"
+            className={`rounded-lg p-1 ${IDLE}`}
           >
             <FolderPlus size={15} />
           </button>
@@ -316,7 +321,14 @@ export default function Watchlist() {
             drag={drag}
           />
         )}
-        {!folders.length && <p className="p-4 text-xs text-muted">{t('Noch keine Ordner – oben „Ordner“ klicken.')}</p>}
+        {!folders.length && (
+          <p className="p-4 text-xs text-muted">
+            {t('Noch keine Ordner.')}{' '}
+            <button onClick={newFolder} className="text-accent hover:underline focus-visible:underline">
+              {t('Neuer Ordner')}
+            </button>
+          </p>
+        )}
       </div>
       {menu && (
         <RowMenu
@@ -348,7 +360,11 @@ export default function Watchlist() {
             label: `${o.value === sort ? '✓ ' : ''}${o.label}`,
             run: () => useStore.getState().setWatchlistSort(o.value)
           }))}
-          onClose={() => setSortMenu(null)}
+          onClose={() => {
+            setSortMenu(null)
+            // Back to the button that opened the menu, as a menu button should; the keyboard would otherwise start over.
+            sortBtn.current?.focus()
+          }}
         />
       )}
       {alarmFor && <AlarmsModal symbol={alarmFor} onClose={() => setAlarmFor(null)} />}

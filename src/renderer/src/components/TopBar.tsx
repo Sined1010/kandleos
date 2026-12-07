@@ -20,10 +20,10 @@ import { PATTERN_NAME } from '../../../shared/patterns'
 import { usePatternsUi } from '../store/patternsUi'
 
 /** The number beside an active button (alarms set, indicators on). */
-const Count = ({ n }: { n: number }) => <span className="rounded bg-accent/25 px-1 text-[11px] font-semibold leading-4 text-indigo-200">{n}</span>
+const Count = ({ n }: { n: number }) => <span className="rounded bg-blue-400/20 px-1 text-[11px] font-semibold leading-4 text-blue-300">{n}</span>
 /** Thin line between the bar's groups. */
 const Sep = ({ className = '' }: { className?: string }) => <span aria-hidden className={`h-5 w-px shrink-0 bg-line ${className}`} />
-const BTN = 'flex items-center gap-1.5 whitespace-nowrap rounded px-2 py-1'
+const BTN = 'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1'
 
 /**
  * How much the bar shows: everything, compact (no logo name, Crypto/Stock tag or the source's extra text, a shorter
@@ -157,7 +157,7 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
       <FeedBadge onClick={onOpenSettings} />
       <button
         onClick={onOpenSettings}
-        className="rounded p-1.5 text-muted hover:bg-line hover:text-white"
+        className="rounded-lg p-1.5 text-muted hover:bg-line hover:text-white"
         data-hint={t('Einstellungen')}
         aria-label={t('Einstellungen')}
       >

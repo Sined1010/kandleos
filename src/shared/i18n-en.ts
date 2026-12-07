@@ -479,7 +479,8 @@ export const EN: Record<string, string> = {
 
   // Watchlist
   Ordner: 'Folder',
-  'Noch keine Ordner – oben „Ordner“ klicken.': 'No folders yet – click “Folder” above.',
+  'Noch keine Ordner.': 'No folders yet.',
+  'Ordner als Kacheln statt als Liste': 'Folders as tiles instead of a list',
   Ordnername: 'Folder name',
   'Doppelklick zum Umbenennen': 'Double-click to rename',
   'Symbol hinzufügen': 'Add symbol',

@@ -48,7 +48,7 @@ export default function SavedCharts() {
         data-hint={linked ? `${t('Chart-Stände')}: ${linked.name}` : t('Chart-Stände')}
         data-hint-detail={detail}
         aria-description={detail}
-        className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2 py-1 ${linked ? ON : IDLE}`}
+        className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 ${linked ? ON : IDLE}`}
       >
         <Bookmark size={15} className="shrink-0" />
         <span className="max-w-40 truncate in-data-icons:hidden">{linked ? linked.name : t('Chart-Stände')}</span>

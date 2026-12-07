@@ -30,7 +30,7 @@ export default function CompanyInfoButton({ symbol }: { symbol: string }) {
         aria-expanded={open}
         data-hint={t('Infos zum Unternehmen')}
         aria-label={t('Infos zum Unternehmen')}
-        className={`rounded p-1.5 hover:bg-line hover:text-white ${open ? 'text-white' : 'text-muted'}`}
+        className={`rounded-lg p-1.5 hover:bg-line hover:text-white ${open ? 'text-white' : 'text-muted'}`}
       >
         <Building2 size={16} />
       </button>
