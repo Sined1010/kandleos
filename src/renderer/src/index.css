@@ -327,3 +327,4 @@ input[type='number']::-webkit-inner-spin-button {
 .snap-show { display: none; }
 .snapping .snap-show { display: flex; }
 .snapping .snap-hide { visibility: hidden !important; }
+.snapping .snap-gone { display: none !important; }

@@ -21,7 +21,8 @@ export default function FullscreenButton() {
     const onChange = () => setFull(!!document.fullscreenElement)
     const onKey = (e: KeyboardEvent) => {
       // Electron does not always leave fullscreen on Esc by itself.
-      if (e.key === 'Escape' && document.fullscreenElement) document.exitFullscreen()
+      // Not on key repeat: Esc held after closing a menu must not go on to leave full screen.
+      if (e.key === 'Escape' && !e.repeat && document.fullscreenElement) document.exitFullscreen()
       else if (e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && e.code === 'KeyF' && !isTyping(e.target)) {
         e.preventDefault()
         toggleFullscreen()

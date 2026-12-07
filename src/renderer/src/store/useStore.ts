@@ -19,6 +19,7 @@ import { armBox, settlePairs } from '../../../shared/boxAlarm'
 import type { BoxDrawing } from '../lib/positionBox'
 import { cleanPositionPrefs, type PositionPrefs } from '../lib/fx'
 import { lineNow } from '../lib/lineAlarms'
+import { cleanLast, remember, type LastTools } from '../lib/toolGroups'
 import { pushStep, recordStep, runStep, type Dir, type History } from '../lib/undo'
 import { historyKey, replayOf, shownDrawings, withShown, type ReplayTab } from '../lib/replay'
 import { addForecast, patchForecast, revealForecasts, settleAtEnd, type ForecastOutcome, type ReplayForecast } from '../lib/replayForecast'
@@ -282,6 +283,11 @@ interface State extends PositionPrefs {
   instantAlarms: boolean
   /** Drawing magnet (lib/magnet.ts): points near a bar's open/high/low/close snap onto it. Per device. */
   magnet: boolean
+  /** PC drawing bar shows tool names (lib/toolGroups.ts). Per device. */
+  toolbarWide: boolean
+  /** Last used tool per drawing-bar group, shown on the group's button. Per device. */
+  toolLast: LastTools
+  setToolbarWide: (on: boolean) => void
   /** The box's position card folded to its header row. Per device. */
   posCompact: boolean
   setMagnet: (on: boolean) => void
@@ -592,7 +598,7 @@ export const useStore = create<State>()(
       setIndicator: (name, patch) =>
         set((s) => ({ indicators: { ...s.indicators, [name]: { ...s.indicators[name], ...patch } } })),
       setIndicators: (patch) => set((s) => ({ indicators: { ...s.indicators, ...patch } })),
-      setTool: (tool) => set({ tool, selectedId: null }),
+      setTool: (tool) => set((s) => ({ tool, selectedId: null, toolLast: remember(s.toolLast, tool) })),
       select: (selectedId) => set({ selectedId }),
       addDrawing: (d) => set((s) => recorded(s, withShown(s, [...(shownDrawings(s) ?? []), d]))),
       updateDrawing: (d) =>
@@ -788,6 +794,9 @@ export const useStore = create<State>()(
       sync: emptySync(),
       instantAlarms: false,
       magnet: true,
+      toolbarWide: false,
+      toolLast: {},
+      setToolbarWide: (toolbarWide) => set({ toolbarWide }),
       posCompact: false,
       posAccount: null,
       posCurrency: null,
@@ -957,6 +966,7 @@ export const useStore = create<State>()(
           alarms: Array.isArray(p.alarms) ? p.alarms.flatMap((a: unknown) => checkAlarm(a) ?? []) : [],
           pinned: Array.isArray(p.pinned) ? p.pinned.filter((x) => typeof x === 'string') : [],
           sync: { ...emptySync(), ...p.sync },
+          toolLast: cleanLast(p.toolLast),
           ...cleanPositionPrefs(p)
         }
         // Files from before tabs hold a single chart; it becomes the first tab.
@@ -1000,6 +1010,8 @@ export const useStore = create<State>()(
         alarms,
         instantAlarms,
         magnet,
+        toolbarWide,
+        toolLast,
         posCompact,
         posAccount,
         posCurrency,
@@ -1060,6 +1072,8 @@ export const useStore = create<State>()(
         alarms,
         instantAlarms,
         magnet,
+        toolbarWide,
+        toolLast,
         posCompact,
         posAccount,
         posCurrency,

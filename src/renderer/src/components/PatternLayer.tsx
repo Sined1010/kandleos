@@ -195,7 +195,7 @@ export default function PatternLayer({ chart, series, data, symbol, timeframe, t
       else if (usePatternsUi.getState().open) usePatternsUi.setState({ open: null })
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && usePatternsUi.getState().open) usePatternsUi.setState({ open: null })
+      if (e.key === 'Escape' && !e.repeat && usePatternsUi.getState().open) usePatternsUi.setState({ open: null })
     }
     chart.subscribeCrosshairMove(onMove)
     chart.subscribeClick(onClick)

@@ -284,7 +284,8 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
         else if (!stoppedRef.current) stepBack(k === 'y' || e.shiftKey)
         return
       }
-      if (e.key === 'Escape') cancel()
+      // Not on key repeat: Esc held after closing a menu must not go on to cancel the tool.
+      if (e.key === 'Escape' && !e.repeat) cancel()
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId && !refusedBack([selectedId])) deleteWithNote(() => removeDrawing(selectedId), 1)
     }
     window.addEventListener('keydown', onKey)

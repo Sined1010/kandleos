@@ -16,9 +16,10 @@ export default function ReplayChip() {
   const startOrEnd = () => (replayOn ? useStore.getState().endReplay() : useStore.getState().setReplayPick(!replayPick))
   useEffect(() => {
     if (!menu) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    // Captured and stopped, so Esc only closes the menu (not deselect, cancel the tool or leave full screen).
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setMenu(false))
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [menu])
 
   const item = 'flex w-full items-center px-3 py-1 text-left text-sm text-white hover:bg-bg'
@@ -28,7 +29,8 @@ export default function ReplayChip() {
     <span
       onPointerDown={(e) => e.stopPropagation()}
       className={`pointer-events-auto relative inline-flex items-stretch rounded-md font-medium ${
-        active ? 'bg-brand text-white shadow-glow' : 'bg-line text-slate-200'
+        // At rest an indigo ring like the other toggle buttons: the chart line's status beside it is plain text.
+        active ? 'bg-brand text-white shadow-glow' : 'text-indigo-200 ring-1 ring-inset ring-indigo-500'
       }`}
     >
       <button
@@ -47,7 +49,7 @@ export default function ReplayChip() {
         aria-haspopup="menu"
         aria-label={t('Replay-Menü')}
         title={t('Replay-Menü')}
-        className={`inline-flex items-center rounded-r-md pl-0.5 pr-1 ${active ? 'border-l border-white/25' : 'hover:text-white'}`}
+        className={`inline-flex items-center rounded-r-md pl-0.5 pr-1 ${active ? 'border-l border-white/25' : 'border-l border-indigo-500/35 hover:text-white'}`}
       >
         <ChevronDown size={12} />
       </button>

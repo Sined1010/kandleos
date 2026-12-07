@@ -62,22 +62,37 @@ function describe(symbol: string, timeZone: string | undefined) {
         : '') +
       '\n' +
       t('Regelzeiten mit Feiertagen; Sonderhandelstage können abweichen.')
-  return { dot, label, detail, title }
+  return { dot, label, detail, title, phase: status.phase }
 }
 
-/** Open/closed badge for the chart legend; `timeZone` is the exchange zone reported with the candles. */
-export default function MarketBadge({ symbol, timeZone, plain }: { symbol: string; timeZone?: string; plain?: boolean }) {
+/**
+ * Open/closed status; `timeZone` is the exchange zone reported with the candles. `plain`: phone header.
+ * Without it (PC chart line) quiet text after the price, so it does not look like a button. `ext`: phase of the
+ * pre-/after-market price shown beside it; while the market is in that same phase its name is not repeated
+ * (the last after-market price also stays up once the market has closed).
+ */
+export default function MarketBadge({ symbol, timeZone, plain, ext, sep }: { symbol: string; timeZone?: string; plain?: boolean; ext?: Ext['phase']; sep?: boolean }) {
   useTick()
   const d = describe(symbol, timeZone)
   if (!d) return null
+  const label = d.phase !== ext
+  if (!plain)
+    return (
+      <>
+        {/* Only with a price before it; drawn here so it goes away with the badge (unknown trading hours). */}
+        {sep && <span aria-hidden>·</span>}
+        <span title={d.title} className="pointer-events-auto inline-flex items-center gap-1.5">
+          <span className={`h-2 w-2 rounded-full ${d.dot}`} aria-hidden />
+          <span className={label ? 'text-slate-300' : 'sr-only'}>{d.label}</span>
+          {d.detail && <span>{d.detail}</span>}
+        </span>
+      </>
+    )
   return (
-    <span
-      title={d.title}
-      className={`pointer-events-auto inline-flex items-center gap-1.5 font-medium text-slate-200 ${plain ? 'min-w-0' : 'rounded-md bg-line px-1.5 py-0.5'}`}
-    >
+    <span title={d.title} className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 font-medium text-slate-200">
       <span className={`h-2 w-2 rounded-full ${d.dot}`} aria-hidden />
       {d.label}
-      {d.detail && <span className={`font-normal text-muted ${plain ? 'truncate' : ''}`}>· {d.detail}</span>}
+      {d.detail && <span className="truncate font-normal text-muted">· {d.detail}</span>}
     </span>
   )
 }

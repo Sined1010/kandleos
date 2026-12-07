@@ -22,9 +22,10 @@ export default function SnapButton({ symbol, timeframe, replayBar, chart, area }
   const [menu, setMenu] = useState(false)
   useEffect(() => {
     if (!menu) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    // Captured and stopped, so Esc only closes the menu (not deselect, cancel the tool or leave full screen).
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setMenu(false))
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [menu])
 
   const take = async (mode: 'copy' | 'save') => {
