@@ -22,7 +22,7 @@ export default function Logo({ small = false }: { small?: boolean }) {
           <rect x="246" y="283" width="62" height="112" rx="14" fill="#fff" transform="rotate(-45.7 277 339)" />
         </g>
       </svg>
-      <span className={small ? 'text-xs font-semibold tracking-tight text-white' : 'text-[15px] font-semibold tracking-tight text-white max-xl:hidden'}>
+      <span className={small ? 'text-xs font-semibold tracking-tight text-white' : 'text-[15px] font-semibold tracking-tight whitespace-nowrap text-white in-data-compact:hidden'}>
         Kandle<span className="text-brand">OS</span>
       </span>
     </span>

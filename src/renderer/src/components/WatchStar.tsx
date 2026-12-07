@@ -5,17 +5,20 @@ import { useStore } from '../store/useStore'
 
 /**
  * PC and phone: "☆ Watchlist" while the symbol is in no folder; once added, the button shrinks to a filled star.
- * The PC top bar below 1280 px shows only the star (TopBar.tsx).
+ * The PC top bar shows only the star when it is short of room (TopBar.tsx useBarFit).
  * The text's max-width animates to 0 (5em is a little more than the word, so it is never cut), and the name
  * beside it follows.
  */
-export default function WatchStar(p: { on: boolean; onClick(): void; title: string; small?: boolean }) {
+export default function WatchStar(p: { on: boolean; onClick(): void; title: string; small?: boolean; hint?: boolean; expanded?: boolean }) {
   return (
     <button
       onClick={p.onClick}
-      title={p.title}
+      // PC top bar: its own hint (BarHint) instead of the system tooltip.
+      title={p.hint ? undefined : p.title}
+      data-hint={p.hint ? p.title : undefined}
       aria-label={p.title}
       aria-pressed={p.on}
+      aria-expanded={p.expanded}
       className={`flex shrink-0 items-center rounded-lg font-medium text-accent ring-1 transition-[padding,box-shadow,background-color] duration-200 ease-out motion-reduce:transition-none ${
         p.small ? 'h-8 text-xs' : 'h-6 text-xs'
       } ${
@@ -27,7 +30,7 @@ export default function WatchStar(p: { on: boolean; onClick(): void; title: stri
       <span
         className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity,padding] duration-200 ease-out motion-reduce:transition-none ${
           p.on ? 'max-w-0 pl-0 opacity-0' : 'max-w-[5em] pl-1'
-        } ${p.small ? '' : 'max-xl:hidden'}`}
+        } ${p.small ? '' : 'in-data-icons:hidden'}`}
       >
         Watchlist
       </span>

@@ -27,13 +27,15 @@ export default function UpdateBadge() {
       href={RELEASES_URL}
       target="_blank"
       rel="noreferrer"
-      title={t('Neue Version auf GitHub herunterladen')}
+      data-hint={`${t('Update')} ${latest}`}
+      data-hint-detail={t('Neue Version auf GitHub herunterladen')}
+      aria-description={t('Neue Version auf GitHub herunterladen')}
       aria-label={`${t('Update')} ${latest}`}
-      className="flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-0.5 text-xs font-medium text-white shadow-glow hover:brightness-110"
+      className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-brand px-2.5 py-0.5 text-xs font-medium text-white shadow-glow hover:brightness-110"
     >
       <Download size={13} />
-      {/* The top bar shrinks below 1280 px (TopBar.tsx): only the icon then. */}
-      <span className="max-xl:hidden">
+      {/* Top bar short of room (TopBar.tsx useBarFit): only the icon. */}
+      <span className="in-data-icons:hidden">
         {t('Update')} {latest}
       </span>
     </a>

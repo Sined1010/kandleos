@@ -11,7 +11,7 @@ import { formatPrice, wholeCoins } from '../lib/format'
 import { useEventsData } from '../services/events'
 import { useEventsUi } from '../store/eventsUi'
 import { replayOf, useStore } from '../store/useStore'
-import { toggleEvents } from './EventsButton'
+import { switchEvents, toggleEvents } from './EventsButton'
 
 const roleText = (role: string | undefined): string | undefined =>
   role === 'vorstand' ? t('Vorstand') : role === 'aufsichtsrat' ? t('Aufsichtsrat') : role === 'fuehrung' ? t('Führungskraft') : role === 'nahestehend' ? t('nahestehend') : undefined
@@ -39,12 +39,28 @@ function Check({ checked, onChange, label, page, disabled }: { checked: boolean;
   )
 }
 
-/** Phone: switching events off sits in the list head (the PC has the Events button in the chart). */
+/** Phone: switching events off sits in the list head (the PC has the switch at the top of the Events tab). */
 const OffButton = () => (
   <button onClick={toggleEvents} className="min-h-11 rounded-lg bg-line px-3 text-slate-200">
     {t('Events ausschalten')}
   </button>
 )
+/** PC: Events on and off at the top of the tab; off keeps the tab open (the phone has its own buttons, OffButton). */
+function EventsSwitch({ on }: { on: boolean }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      onClick={() => switchEvents(!on)}
+      className="flex items-center gap-2 px-3 pb-1 pt-2.5 text-xs font-medium text-slate-200 hover:text-white"
+    >
+      <span aria-hidden className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${on ? 'bg-brand' : 'bg-line'}`}>
+        <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-[left] ${on ? 'left-3.5' : 'left-0.5'}`} />
+      </span>
+      {t('Events')}
+    </button>
+  )
+}
 export const jumpTo = (id: string): void => useEventsUi.setState({ jump: { id, n: ++jumps } })
 
 /** Coloured label of an entry: buys green, sells red, everything else neutral. */
@@ -249,6 +265,17 @@ export default function EventsPanel({ page, onJump }: { page?: boolean; onJump?(
   const replay = useStore((s) => !page && !!replayOf(s))
 
   if (replay) return <p className="px-3 py-3 text-xs text-muted">{t('Im Replay nicht verfügbar')}</p>
+  if (!on && !page) {
+    return (
+      <div>
+        <EventsSwitch on={false} />
+        <div className="space-y-1 px-3 pb-3 pt-1 text-xs text-muted">
+          <p>{t('Events sind aus.')}</p>
+          <p>{t('Eingeschaltet lädt KandleOS Events zum offenen Wert – Insider-Geschäfte, Meldungen, News oder Börsenflüsse – und zeigt sie im Chart.')}</p>
+        </div>
+      </div>
+    )
+  }
   if (!on) {
     return (
       <div className="space-y-2 px-3 py-3 text-xs text-muted">
@@ -261,6 +288,7 @@ export default function EventsPanel({ page, onJump }: { page?: boolean; onJump?(
   }
   return (
     <div className="text-xs">
+      {!page && <EventsSwitch on />}
       {crypto ? (
         (flows || page) && (
         <div className="space-y-1 border-b border-line px-3 py-2">

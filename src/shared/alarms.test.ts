@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { alarmClock, armedFor, checkAlarm, checkedAfter, dropAlarmsOf, dropAlarmsOfTab, hit, isArmed, mergeTriggered, newAlarm, reachedElsewhere, newLineAlarm, restartLine, type Alarm } from './alarms.ts'
+import { alarmClock, armedCount, armedFor, checkAlarm, checkedAfter, dropAlarmsOf, dropAlarmsOfTab, hit, isArmed, mergeTriggered, newAlarm, reachedElsewhere, newLineAlarm, restartLine, type Alarm } from './alarms.ts'
 import type { Knot } from './lineAlarm.ts'
 
 test('newAlarm picks above or below from where the price is now', () => {
@@ -202,4 +202,21 @@ test('checkAlarm: a box near flag is a boolean when present', () => {
   const line = { key: 't:AAPL', drawing: 'b', part: 'stop' }
   assert.ok(checkAlarm(alarm({ line, box: { entry: 60, wait: true, near: true } })))
   assert.equal(checkAlarm({ ...alarm({ line }), box: { entry: 60, wait: true, near: 'x' } }), null)
+})
+
+test('armedCount counts only waiting alarms of the symbol, box target and stop one each', () => {
+  const box = { entry: 220, wait: false }
+  const list = [
+    alarm({ id: '1' }),
+    alarm({ id: '2', op: 'below', price: 210 }),
+    alarm({ id: '3', triggeredAt: 500 }),
+    alarm({ id: '4', expiredAt: 500 }),
+    alarm({ id: '5', cancelledAt: 500 }),
+    alarm({ id: '6', symbol: 'MSFT' }),
+    alarm({ id: '7', symbol: 'TSLA', box }),
+    alarm({ id: '8', symbol: 'TSLA', op: 'below', box })
+  ]
+  assert.equal(armedCount(list, 'AAPL'), 2)
+  assert.equal(armedCount(list, 'TSLA'), 2)
+  assert.equal(armedCount(list, 'NVDA'), 0)
 })

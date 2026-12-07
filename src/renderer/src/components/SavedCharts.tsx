@@ -2,6 +2,7 @@ import { Bookmark, ChevronDown, ChevronRight, Pencil, Trash2, X } from 'lucide-r
 import { useEffect, useState } from 'react'
 import { locale, t } from '../../../shared/i18n'
 import { tfLabel } from '../../../shared/types'
+import { IDLE, ON } from './barLook'
 import { findByName, groupCharts, isDirty, linkedChart, loadTarget, toolCounts } from '../lib/charts'
 import { drawingsKey, MAX_TABS, useStore, type Drawing, type SavedChart } from '../store/useStore'
 import { TOOLS } from './DrawingToolbar'
@@ -28,6 +29,7 @@ export default function SavedCharts() {
   const [saving, setSaving] = useState(false)
   const linked = tab && linkedChart(tab, charts)
   const dirty = !!linked && isDirty(linked, timeframe, drawings ?? [])
+  const detail = [t('Chart mit Zeichnungen speichern und wieder laden'), dirty && t('Ungespeicherte Änderungen')].filter(Boolean).join('\n')
 
   useEffect(() => {
     if (!open) return
@@ -41,16 +43,19 @@ export default function SavedCharts() {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        // Below 1280 px the linked chart's name is hidden, so the tooltip carries it.
+        // With icons only (top bar short of room) the linked chart's name is hidden, so the hint carries it.
         aria-label={linked ? `${t('Chart-Stände')}: ${linked.name}` : t('Chart-Stände')}
-        title={linked ? `${t('Chart-Stände')}: ${linked.name}` : t('Chart-Stände')}
-        className="flex items-center gap-1.5 rounded px-2 py-1 text-muted hover:bg-line hover:text-white"
+        data-hint={linked ? `${t('Chart-Stände')}: ${linked.name}` : t('Chart-Stände')}
+        data-hint-detail={detail}
+        aria-description={detail}
+        className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2 py-1 ${linked ? ON : IDLE}`}
       >
-        <Bookmark size={15} />
-        <span className="max-w-40 truncate max-xl:hidden">{linked ? linked.name : t('Charts')}</span>
+        <Bookmark size={15} className="shrink-0" />
+        <span className="max-w-40 truncate in-data-icons:hidden">{linked ? linked.name : t('Chart-Stände')}</span>
         {dirty && (
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" title={t('Ungespeicherte Änderungen')} aria-label={t('Ungespeicherte Änderungen')} />
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-label={t('Ungespeicherte Änderungen')} />
         )}
+        <ChevronDown size={12} className="-ml-0.5 shrink-0 opacity-70" />
       </button>
       {open && (
         <>

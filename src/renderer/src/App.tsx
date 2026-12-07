@@ -74,7 +74,7 @@ export default function App() {
   return (
     // Keyed by language: a switch redraws the whole window, so every text, number and chart label follows it.
     <div key={language} className="flex h-full select-none flex-col bg-bg text-sm text-slate-300">
-      <TopBar onOpenSettings={() => (setSettingsFocus(undefined), setSettingsOpen(true))} onOpenAbout={() => setAboutOpen(true)} />
+      <TopBar onOpenSettings={() => (setSettingsFocus(undefined), setSettingsOpen(true))} />
       <div className="flex min-h-0 flex-1">
         {/* The chart with its tabs and drawing tools; this is what the fullscreen mode shows. */}
         <div id={FULLSCREEN_ID} className="flex min-w-0 flex-1 bg-bg">
@@ -96,7 +96,7 @@ export default function App() {
         </div>
         <Watchlist />
       </div>
-      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} focus={settingsFocus} />}
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} focus={settingsFocus} onOpenAbout={() => setAboutOpen(true)} />}
       {/* First start, and once for users from before the stock source choice. */}
       {(!disclaimerAccepted || !stockSource) && <WelcomeModal onOpenAbout={() => setAboutOpen(true)} />}
       {aboutOpen && <AboutModal onClose={() => setAboutOpen(false)} />}

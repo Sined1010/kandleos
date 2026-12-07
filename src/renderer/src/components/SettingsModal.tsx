@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { ChevronRight, Info, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { t } from '../../../shared/i18n'
 import { isNewer } from '../../../shared/version'
@@ -34,8 +34,10 @@ function InstantAlarms() {
 /**
  * linkSection: the phone's "PC" section (src/mobile/PcLink.tsx), passed in so no phone code lands in the PC bundle.
  * keysFromPc: while paired, the stock source and keys come from the PC and are read-only here.
+ * onOpenAbout: PC only, adds the "About KandleOS" row (the phone has it in its ⋮ menu); About opens on top, so an
+ * unsaved stock source stays.
  */
-export default function SettingsModal({ onClose, linkSection, keysFromPc = false, focus }: { onClose: () => void; linkSection?: React.ReactNode; keysFromPc?: boolean; focus?: string }) {
+export default function SettingsModal({ onClose, linkSection, keysFromPc = false, focus, onOpenAbout }: { onClose: () => void; linkSection?: React.ReactNode; keysFromPc?: boolean; focus?: string; onOpenAbout?: () => void }) {
   const finnhubKey = useStore((s) => s.finnhubKey)
   const setFinnhubKey = useStore((s) => s.setFinnhubKey)
   const updateCheck = useStore((s) => s.updateCheck)
@@ -174,6 +176,20 @@ export default function SettingsModal({ onClose, linkSection, keysFromPc = false
 
         {!IS_MOBILE && <PhoneAccess />}
         {!IS_MOBILE && <BackupSection />}
+        {onOpenAbout && (
+          <button
+            type="button"
+            onClick={onOpenAbout}
+            className="mt-5 flex w-full items-center gap-3 rounded-lg bg-bg px-3 py-2.5 text-left ring-1 ring-line hover:ring-accent"
+          >
+            <Info size={18} className="shrink-0 text-muted" />
+            <span className="min-w-0">
+              <span className="block text-white">{t('Über KandleOS')}</span>
+              <span className="block text-xs text-muted">{t('Version, Updates, Haftung, Datenschutz, Lizenzen')}</span>
+            </span>
+            <ChevronRight size={16} className="ml-auto shrink-0 text-muted" />
+          </button>
+        )}
 
         <div className={PAGE?.foot ?? 'mt-5 flex items-center justify-end gap-2'}>
           {/* Shown next to the disabled button, so it is clear what is still missing. */}

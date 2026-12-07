@@ -149,3 +149,6 @@ export function mergeTriggered(local: Alarm[], native: NativeTrigger[]): Alarm[]
     }
   })
 }
+
+/** How many alarms of a symbol are still waiting (the number on the top bar's bell); a box's target and stop count one each. */
+export const armedCount = (alarms: Alarm[], symbol: string): number => alarms.filter((a) => a.symbol === symbol && isArmed(a)).length

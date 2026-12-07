@@ -11,10 +11,15 @@ export default function AboutModal({ onClose }: { onClose: () => void }) {
   // '' before the click, 'busy', 'failed', or the newest version found.
   const [update, setUpdate] = useState('')
 
+  // Capture and stop: Esc closes only this window, not the settings or start window it may sit on.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      onClose()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [onClose])
 
   const h = 'mb-1 mt-4 text-xs font-semibold uppercase tracking-wider text-muted'

@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_INDICATORS } from './indicatorDefaults.ts'
-import { SETUPS, setupOn, setupPatch, setupsOf } from './setups.ts'
+import { SETUPS, indicatorsOn, setupOn, setupPatch, setupsOf } from './setups.ts'
+import type { Indicators } from '../store/useStore.ts'
 
 test('a setup is on only when all members are on, and the patch touches only `on`', () => {
   const ind = DEFAULT_INDICATORS
@@ -18,4 +19,10 @@ test('a setup is on only when all members are on, and the patch touches only `on
   assert.ok(s.members.every((m) => !off[m].on))
   assert.deepEqual(setupsOf('adx').map((x) => x.id), ['breakout'])
   assert.deepEqual(setupsOf('sma'), [])
+})
+
+test('indicatorsOn counts every switched-on entry, candlestick patterns included', () => {
+  const off = Object.fromEntries(Object.entries(DEFAULT_INDICATORS).map(([k, v]) => [k, { ...v, on: false }])) as unknown as Indicators
+  assert.equal(indicatorsOn(off), 0)
+  assert.equal(indicatorsOn({ ...off, sma: { ...off.sma, on: true }, patterns: { on: true } }), 2)
 })

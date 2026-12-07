@@ -30,3 +30,6 @@ export const setupPatch = (ind: Indicators, s: Setup, on: boolean): Partial<Indi
   Object.fromEntries(s.members.map((m) => [m, { ...ind[m], on }]))
 
 export const setupsOf = (name: keyof Indicators) => SETUPS.filter((s) => s.members.includes(name))
+
+/** How many indicators are on, candlestick patterns included (the number on the top bar's Indicators button). */
+export const indicatorsOn = (ind: Indicators): number => Object.values(ind).filter((v) => v.on).length

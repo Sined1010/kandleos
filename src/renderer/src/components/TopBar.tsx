@@ -1,31 +1,106 @@
 import { Activity, Bell, ChevronDown, Folder as FolderIcon, FolderPlus, Info, Search, Settings } from 'lucide-react'
 import WatchStar, { removeFromWatchlist } from './WatchStar'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { armedCount } from '../../../shared/alarms'
 import { locale, msg, t } from '../../../shared/i18n'
 import { isCrypto, tfLabel, type StockSource, type Timeframe } from '../../../shared/types'
 import type { FeedStatus } from '../services/marketData'
 import { useQuotes, useStore, type Indicators } from '../store/useStore'
 import AlarmsModal from './AlarmsModal'
+import { IDLE, ON } from './barLook'
+import { useBarHint } from './BarHint'
 import CompanyInfoButton from './CompanyInfo'
-import EventsButton from './EventsButton'
 import Logo from './Logo'
 import SavedCharts from './SavedCharts'
 import SymbolSearch from './SymbolSearch'
 import UpdateBadge from './UpdateBadge'
-import { SETUPS, setupOn, setupPatch, setupsOf } from '../lib/setups'
+import { fitLevel } from '../lib/barFit'
+import { indicatorsOn, SETUPS, setupOn, setupPatch, setupsOf } from '../lib/setups'
 import { PATTERN_NAME } from '../../../shared/patterns'
 import { usePatternsUi } from '../store/patternsUi'
 
-export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings: () => void; onOpenAbout: () => void }) {
+/** The number beside an active button (alarms set, indicators on). */
+const Count = ({ n }: { n: number }) => <span className="rounded bg-accent/25 px-1 text-[11px] font-semibold leading-4 text-indigo-200">{n}</span>
+/** Thin line between the bar's groups. */
+const Sep = ({ className = '' }: { className?: string }) => <span aria-hidden className={`h-5 w-px shrink-0 bg-line ${className}`} />
+const BTN = 'flex items-center gap-1.5 whitespace-nowrap rounded px-2 py-1'
+
+/**
+ * How much the bar shows: everything, compact (no logo name, Crypto/Stock tag or the source's extra text, a shorter
+ * search) or icons only. Measured instead of tied to the window width, because what fits depends on the update badge,
+ * the source text, a saved chart's name and the language. Sets `data-compact` / `data-icons` on the bar, which its parts
+ * read as `in-data-compact:` / `in-data-icons:`. Labels never wrap or shrink, so the measured widths are exact.
+ */
+function useBarFit() {
+  const ref = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const bar = ref.current!
+    const show = (level: number) => (bar.toggleAttribute('data-compact', level >= 1), bar.toggleAttribute('data-icons', level >= 2))
+    const fit = () => {
+      const width = bar.getBoundingClientRect().width
+      const level = fitLevel((level) => {
+        show(level)
+        bar.style.width = 'max-content'
+        const need = bar.getBoundingClientRect().width
+        bar.style.width = ''
+        return need
+      }, width)
+      show(level)
+    }
+    let frame = 0
+    const later = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(fit)
+    }
+    // The bar's own size (window, zoom) and each part's (late fonts, the star's animation); parts that come and go are
+    // watched anew. Text changes count too, also hidden ones (a shorter source text may let a fuller level fit again);
+    // attributes do not, so the bar's own data-* switches cannot loop.
+    const sizes = new ResizeObserver(later)
+    const watch = () => {
+      sizes.disconnect()
+      sizes.observe(bar)
+      for (const el of bar.children) sizes.observe(el)
+    }
+    const parts = new MutationObserver((changes) => {
+      if (changes.some((c) => c.target === bar)) watch()
+      later()
+    })
+    fit()
+    watch()
+    parts.observe(bar, { childList: true, subtree: true, characterData: true })
+    return () => (cancelAnimationFrame(frame), sizes.disconnect(), parts.disconnect())
+  }, [])
+  return ref
+}
+
+/**
+ * Three groups: the open symbol (search, star, company, alarms) · the chart (candle sizes, indicators, saved charts) ·
+ * the app (update, data source, settings). Events are switched in the Events tab, About sits in the settings.
+ */
+export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
   const symbol = useStore((s) => s.symbol)
   const setSymbol = useStore((s) => s.setSymbol)
+  const alarmCount = useStore((s) => armedCount(s.alarms, s.symbol))
+  const indicatorCount = useStore((s) => indicatorsOn(s.indicators))
   const [menuOpen, setMenuOpen] = useState(false)
   const [alarmsOpen, setAlarmsOpen] = useState(false)
+  const hint = useBarHint()
+  const bar = useBarFit()
+  // A hint of the company button must not outlive it.
+  useEffect(() => hint.close(), [symbol, hint.close])
+  const alarmDetail = t('Kurs-Alarme für {symbol}', { symbol })
+  const indicatorDetail = t('Indikatoren, Setups und Kerzenmuster')
 
   return (
-    // Narrow window or page zoom: below 1280 px the buttons show only their icon, below 1024 px the search shrinks and the
-    // candle sizes move into the dropdown (`max-xl:` / `max-lg:` below and in Logo, WatchStar, SavedCharts).
-    <header className="relative flex h-12 shrink-0 items-center gap-3 border-b border-line bg-panel px-3">
+    <>
+    {/* Beside the bar, not in it (both fixed): the hint coming and going, and the alarm list's live price,
+        need not make the bar measure itself again. */}
+    {hint.tip}
+    {alarmsOpen && <AlarmsModal symbol={symbol} onClose={() => setAlarmsOpen(false)} />}
+    {/* Too narrow (window, zoom, long texts): first compact, then icons only (useBarFit; `in-data-compact:` /
+        `in-data-icons:` here and in Logo, WatchStar, SavedCharts, UpdateBadge); below 1024 px the candle sizes also
+        move into the dropdown (`max-lg:`). */}
+    <header ref={bar} className="relative flex h-12 shrink-0 items-center gap-2 border-b border-line bg-panel px-3" {...hint.handlers}>
       <Logo />
       {/* Hairline in the icon's gradient under the bar. */}
       <div className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-brand opacity-40" />
@@ -36,61 +111,60 @@ export default function TopBar({ onOpenSettings, onOpenAbout }: { onOpenSettings
           value={symbol}
           onPick={setSymbol}
           placeholder={t('Symbol oder Name suchen')}
-          inputClassName="w-44 max-lg:w-24 bg-transparent font-medium uppercase text-white outline-none placeholder:normal-case placeholder:font-normal placeholder:text-muted/60"
+          inputClassName="w-36 in-data-compact:w-24 bg-transparent font-medium uppercase text-white outline-none placeholder:normal-case placeholder:font-normal placeholder:text-muted/60"
         />
-        <span className="rounded bg-line px-1.5 text-[10px] uppercase text-muted max-lg:hidden">{isCrypto(symbol) ? t('Krypto') : t('Aktie')}</span>
+        <span className="rounded bg-line px-1.5 text-[10px] uppercase text-muted in-data-compact:hidden">{isCrypto(symbol) ? t('Krypto') : t('Aktie')}</span>
       </div>
 
       <AddToWatchlist symbol={symbol} />
       {!isCrypto(symbol) && <CompanyInfoButton symbol={symbol} />}
+      {/* Alarms of the open symbol (also in the watchlist's right-click menu); the number counts those still waiting. */}
+      <button
+        onClick={() => setAlarmsOpen(true)}
+        data-hint={t('Alarme')}
+        data-hint-detail={alarmDetail}
+        aria-description={alarmDetail}
+        aria-label={alarmCount ? `${t('Alarme')} (${alarmCount})` : t('Alarme')}
+        className={`${BTN} ${alarmCount ? ON : IDLE}`}
+      >
+        <Bell size={15} />
+        {alarmCount > 0 && <Count n={alarmCount} />}
+      </button>
+      <Sep />
 
       <TimeframePicker />
-
       <div className="relative">
         <button
           onClick={() => setMenuOpen((o) => !o)}
           aria-expanded={menuOpen}
-          aria-label={t('Indikatoren')}
-          title={t('Indikatoren')}
-          className="flex items-center gap-1.5 rounded px-2 py-1 text-muted hover:bg-line hover:text-white"
+          aria-label={indicatorCount ? `${t('Indikatoren')} (${indicatorCount})` : t('Indikatoren')}
+          data-hint={t('Indikatoren')}
+          data-hint-detail={indicatorDetail}
+          aria-description={indicatorDetail}
+          className={`${BTN} ${indicatorCount ? ON : IDLE}`}
         >
-          <Activity size={15} /> <span className="max-xl:hidden">{t('Indikatoren')}</span>
+          <Activity size={15} />
+          <span className="in-data-icons:hidden">{t('Indikatoren')}</span>
+          {indicatorCount > 0 && <Count n={indicatorCount} />}
+          <ChevronDown size={12} className="-ml-0.5 opacity-70" />
         </button>
         {menuOpen && <IndicatorMenu onClose={() => setMenuOpen(false)} />}
       </div>
-      {/* Price alarms for the open symbol (also in the watchlist's right-click menu). */}
-      <button
-        onClick={() => setAlarmsOpen(true)}
-        title={t('Kurs-Alarme für {symbol}', { symbol })}
-        aria-label={t('Alarme')}
-        className="flex items-center gap-1.5 rounded px-2 py-1 text-muted hover:bg-line hover:text-white"
-      >
-        <Bell size={15} /> <span className="max-xl:hidden">{t('Alarme')}</span>
-      </button>
-      {alarmsOpen && <AlarmsModal symbol={symbol} onClose={() => setAlarmsOpen(false)} />}
-      {/* Replay sits in the chart legend (ReplayChip); Events took its place here. */}
-      <EventsButton />
       <SavedCharts />
 
+      <Sep className="ml-auto" />
       <UpdateBadge />
       <FeedBadge onClick={onOpenSettings} />
       <button
         onClick={onOpenSettings}
         className="rounded p-1.5 text-muted hover:bg-line hover:text-white"
-        title={t('Einstellungen')}
+        data-hint={t('Einstellungen')}
         aria-label={t('Einstellungen')}
       >
         <Settings size={16} />
       </button>
-      <button
-        onClick={onOpenAbout}
-        className="rounded p-1.5 text-muted hover:bg-line hover:text-white"
-        title={t('Über KandleOS, Haftung, Datenschutz, Lizenzen')}
-        aria-label={t('Über KandleOS')}
-      >
-        <Info size={16} />
-      </button>
     </header>
+    </>
   )
 }
 
@@ -126,7 +200,7 @@ function TimeframePicker() {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`${t('Alle Kerzengrößen')}: ${tfLabel(timeframe)}`}
-        title={t('Alle Kerzengrößen')}
+        data-hint={t('Alle Kerzengrößen')}
         className={`${btn(other)} flex items-center gap-0.5 ${other ? '' : 'max-lg:bg-brand max-lg:text-white max-lg:shadow-glow'}`}
       >
         {/* Narrow: the buttons are hidden, so the dropdown names the size in use. */}
@@ -165,10 +239,10 @@ function TimeframePicker() {
 }
 
 /** The badge always names the stock source (red with the reason when Alpaca sends nothing); with a Finnhub key its connection follows. */
-const SOURCE: Record<StockSource, [dot: string, label: string, hint: string]> = {
-  alpaca: ['bg-up', msg('Alpaca'), msg('Aktienkurse über Alpaca: Echtzeit von der Börse IEX, alle 5 s. Klicken für die Einstellungen.')],
-  yahoo: ['bg-muted', msg('Yahoo · verzögert'), msg('Aktienkurse alle 15 s über Yahoo Finance (nur für private Zwecke). Klicken für die Einstellungen.')],
-  none: ['bg-muted', msg('Nur Krypto'), msg('Keine Datenquelle für Aktien gewählt. Klicken für die Einstellungen.')]
+const SOURCE: Record<StockSource, [dot: string, label: string, extra: string | null, hint: string]> = {
+  alpaca: ['bg-up', msg('Alpaca'), null, msg('Aktienkurse über Alpaca: Echtzeit von der Börse IEX, alle 5 s. Klicken für die Einstellungen.')],
+  yahoo: ['bg-muted', msg('Yahoo'), msg('verzögert'), msg('Aktienkurse alle 15 s über Yahoo Finance (nur für private Zwecke). Klicken für die Einstellungen.')],
+  none: ['bg-muted', msg('Nur Krypto'), null, msg('Keine Datenquelle für Aktien gewählt. Klicken für die Einstellungen.')]
 }
 
 // dot: null keeps the source's colour; suffix after the source's name.
@@ -186,7 +260,7 @@ function FeedBadge({ onClick }: { onClick: () => void }) {
   // Alpaca rejecting the key, Yahoo refusing every symbol, or offline (stocks.ts stockQuotes).
   const stockError = useQuotes((s) => (source === 'none' ? null : s.stockError))
   const yahooExtra = useStore((s) => s.yahooExtra)
-  const [okDot, label, hint] = SOURCE[source]
+  const [okDot, label, extra, hint] = SOURCE[source]
   const finnhub = feed.state === 'off' ? null : FEED[feed.state]
   const dot = stockError ? 'bg-down' : (finnhub?.[0] ?? okDot)
   const details = [
@@ -202,18 +276,25 @@ function FeedBadge({ onClick }: { onClick: () => void }) {
         : t('Noch keine Trades empfangen (Börse evtl. geschlossen).'))
   ]
   return (
+    // A pill with a frame, so it reads as a button (it opens the settings).
     <button
       onClick={onClick}
-      title={details.filter(Boolean).join('\n')}
-      className="ml-auto flex min-w-0 items-center gap-1.5 rounded px-2 py-1 text-xs text-muted hover:bg-line hover:text-white"
+      data-hint={t('Datenquelle: {name}', { name: t(label) })}
+      aria-label={t('Datenquelle: {name}', { name: t(label) })}
+      data-hint-detail={details.filter(Boolean).join('\n')}
+      aria-description={details.filter(Boolean).join('\n')}
+      className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-bg px-2.5 py-0.5 text-xs text-slate-300 ring-1 ring-line hover:text-white hover:ring-accent"
     >
       <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden />
-      {/* Narrow: only the dot, the details are in the tooltip; a long text gives way instead of pushing the bar wider. */}
-      <span className="min-w-0 truncate max-xl:hidden">
+      {/* The name always stays; narrow, the rest gives way (it is in the hint); a long error text is cut. */}
+      <span>
         {t(label)}
-        {finnhub?.[1]()}
-        {stockError && <span className="ml-1 text-down">({stockError})</span>}
+        <span className="in-data-compact:hidden">
+          {extra && ` · ${t(extra)}`}
+          {finnhub?.[1]()}
+        </span>
       </span>
+      {stockError && <span className="max-w-48 truncate text-down in-data-compact:hidden">({stockError})</span>}
     </button>
   )
 }
@@ -235,6 +316,8 @@ function AddToWatchlist({ symbol }: { symbol: string }) {
     <div className="relative">
       <WatchStar
         on={inWatchlist}
+        hint
+        expanded={inWatchlist ? undefined : open}
         onClick={() => (inWatchlist ? void removeFromWatchlist(symbol) : setOpen((o) => !o))}
         title={inWatchlist ? t('Aus Watchlist löschen') : t('{symbol} zur Watchlist hinzufügen', { symbol })}
       />

@@ -28,7 +28,7 @@ export default function CompanyInfoButton({ symbol }: { symbol: string }) {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        title={t('Infos zum Unternehmen')}
+        data-hint={t('Infos zum Unternehmen')}
         aria-label={t('Infos zum Unternehmen')}
         className={`rounded p-1.5 hover:bg-line hover:text-white ${open ? 'text-white' : 'text-muted'}`}
       >

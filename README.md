@@ -60,7 +60,7 @@ https://github.com/user-attachments/assets/08937b61-0954-4af9-a7fc-89ec120ba1f5
   The market analyst gets the daily Chronos-2 forecast with its track record, and the report compares the agents' decision with it
 - **Insider deals in the chart:** buys and sells by board members (BaFin for German stocks, Finnhub for US stocks) as markers
   at their candle and as a list in the Events tab, with clusters, the delay until publication and a short context per deal.
-  US stocks also list 8-K filings and company news. Off by default; the Events button switches them on
+  US stocks also list 8-K filings and company news. Off by default; the switch at the top of the Events tab turns them on
 - **Exchange flows for BTC and ETH:** how many coins moved onto and off exchanges each day (estimates by Coin Metrics),
   as bars below the chart with the exchanges' holdings as an optional line, and the unusual days (largest in 90 days) in the
   Events tab. Coins moving onto an exchange are not sales; the numbers arrive a day later
