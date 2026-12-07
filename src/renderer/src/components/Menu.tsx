@@ -11,7 +11,7 @@ export type MenuEntry = {
   danger?: boolean
   /** Short info, count or mark at the right edge. */
   right?: ReactNode
-  /** One of several (give it on every entry of the list): blue when true. */
+  /** One of several (give it on every entry of the list): calm purple when true. */
   chosen?: boolean
   /** On/off with a box; the menu stays open after a click. */
   on?: boolean
@@ -26,7 +26,7 @@ const ITEM = 'flex w-full items-center gap-2.5 whitespace-nowrap px-3 py-1.5 tex
 // The grey row is the focused one, and only while the menu is "live" (data-kbd: an arrow key, or the mouse over an
 // entry, which moves the focus there). So a menu opened by mouse shows no grey row, and there are never two.
 const NORMAL = 'text-white in-data-kbd:focus:bg-line'
-const CHOSEN = 'bg-blue-400/12 text-blue-300 in-data-kbd:focus:bg-blue-400/20'
+const CHOSEN = 'bg-accent/14 text-accent-soft in-data-kbd:focus:bg-accent/22'
 const DANGER = 'text-down in-data-kbd:focus:bg-down/10'
 const MARGIN = 8
 
@@ -37,7 +37,7 @@ window.addEventListener('pointerdown', () => (lastInput = 'pointer'), true)
 window.addEventListener('keydown', (e) => !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key) && (lastInput = 'key'), true)
 
 /**
- * The app's menu (PC): heading, entries, lines; the chosen entry blue (state), danger red. Keys: arrows, Home/End,
+ * The app's menu (PC): heading, entries, lines; the chosen entry calm purple (state), danger red. Keys: arrows, Home/End,
  * Esc and Tab close. They are captured and stopped, which keeps them from bubble listeners (drawing overlay, full
  * screen); the chart's own capture listener (ChartArea) runs earlier and stays out only by its role="menu" check.
  * Position and z-index come from the caller; the menu moves itself into the window.
@@ -150,7 +150,7 @@ export function Menu(props: {
           const i = ++n
           const off = !r.run
           const look = off ? 'cursor-default text-muted' : r.chosen ? CHOSEN : r.danger ? DANGER : NORMAL
-          const iconLook = off ? 'text-muted opacity-60' : r.chosen ? 'text-blue-400' : r.danger ? 'text-down' : 'text-muted'
+          const iconLook = off ? 'text-muted opacity-60' : r.chosen ? 'text-accent-icon' : r.danger ? 'text-down' : 'text-muted'
           const Icon = r.icon
           return (
             <button
@@ -178,7 +178,7 @@ export function Menu(props: {
               {r.on !== undefined && (
                 <span
                   className={`flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded border-[1.5px] ${
-                    r.on ? 'border-blue-400 bg-blue-400/15 text-blue-400' : 'border-[#4b5270]'
+                    r.on ? `border-accent bg-accent text-white ${off ? 'opacity-50' : ''}` : 'border-[#4b5270]'
                   }`}
                 >
                   {r.on && <Check size={11} strokeWidth={3} />}

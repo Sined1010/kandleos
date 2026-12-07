@@ -78,7 +78,7 @@ export function SavedChartsPanel({ onDone, onSaveAs }: { onDone: () => void; onS
   const saveChart = useStore((s) => s.saveChart)
   const linked = tab && linkedChart(tab, charts)
   // Finger-sized rows on the phone, compact in the desktop popover.
-  const item = `flex w-full items-center justify-between gap-2 rounded px-2 text-left hover:bg-bg ${IS_MOBILE ? 'min-h-12 text-base active:bg-line' : 'py-1.5'}`
+  const item = `flex w-full items-center justify-between gap-2 rounded px-2 text-left hover:bg-line ${IS_MOBILE ? 'min-h-12 text-base active:bg-line' : 'py-1.5'}`
   return (
     <>
             {linked && (
@@ -196,7 +196,7 @@ function ChartList({ onDone }: { onDone: () => void }) {
                     key={c.id}
                     onMouseEnter={(e) => showDetails(c, e.currentTarget)}
                     onMouseLeave={() => setHover(null)}
-                    className={`group/row flex items-center gap-1 rounded pl-4 pr-1 hover:bg-bg ${c.id === linked?.id ? 'bg-accent/10' : ''}`}
+                    className={`group/row flex items-center gap-1 rounded pl-4 pr-1 ${c.id === linked?.id ? 'bg-accent/10 hover:bg-accent/20' : 'hover:bg-line'}`}
                   >
                     {renaming === c.id ? (
                       <input

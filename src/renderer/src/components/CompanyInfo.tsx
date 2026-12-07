@@ -45,10 +45,11 @@ export default function CompanyInfoButton({ symbol }: { symbol: string }) {
 }
 
 const POPOVER =
-  'absolute left-0 top-full z-20 mt-1 w-96 rounded-lg border border-line bg-panel/95 p-3 text-xs text-slate-300 shadow-2xl shadow-black/50 backdrop-blur'
+  'absolute left-0 top-full z-20 mt-1 w-96 max-h-[calc(100dvh-60px)] overflow-y-auto rounded-lg border border-line bg-panel/95 py-1 text-[13px] text-slate-300 shadow-2xl shadow-black/50 backdrop-blur'
 
-/** The info panel itself; also opened from the watchlist's context menu. `page`: a full page on the phone, not a popover. */
-export function InfoPanel({ symbol, page = false }: { symbol: string; page?: boolean }) {
+/** The info panel itself; also opened from the watchlist's context menu. `page`: a full page on the phone, not a popover.
+ *  `maxHeight`: room below the popover when the caller places it (watchlist); it scrolls past that. */
+export function InfoPanel({ symbol, page = false, maxHeight }: { symbol: string; page?: boolean; maxHeight?: number }) {
   const key = useStore((s) => s.finnhubKey)
   const [info, setInfo] = useState<CompanyInfo | null>(null)
   const [error, setError] = useState('')
@@ -89,18 +90,30 @@ export function InfoPanel({ symbol, page = false }: { symbol: string; page?: boo
       ]
     : []
 
+  // The popover wears the menus' frame (heading, rows at px-3, a line); the phone page keeps its own layout.
+  const row = page ? '' : 'px-3 py-1.5'
+  // `hidden`: only for the title, which the dialog's label already reads out.
+  const heading = (text: string, hidden = false) =>
+    page ? (
+      <p className="mb-1 mt-3 text-[10px] uppercase tracking-wider text-muted">{text}</p>
+    ) : (
+      <p aria-hidden={hidden || undefined} className="truncate px-3 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+        {text}
+      </p>
+    )
   return (
-    <div role="dialog" aria-label={t('Infos zum Unternehmen')} className={page ? 'text-slate-300' : POPOVER}>
+    <div role="dialog" aria-label={t('Infos zum Unternehmen')} className={page ? 'text-slate-300' : POPOVER} style={page ? undefined : { maxHeight }}>
+      {!page && heading(t('Infos zum Unternehmen'), true)}
       {error ? (
-        <p className="text-down">{error}</p>
+        <p className={`text-down ${row}`}>{error}</p>
       ) : !info ? (
-        <p className="text-muted">{t('Lade Infos …')}</p>
+        <p className={`text-muted ${row}`}>{t('Lade Infos …')}</p>
       ) : (
         <>
-          <p className="text-sm font-semibold text-white">
+          <p className={`text-sm font-semibold text-white ${row}`}>
             {info.name ?? symbol} <span className="font-normal text-muted">{symbol}</span>
           </p>
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          <dl className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 ${page ? 'mt-2' : 'px-3 pb-1'}`}>
             {rows
               .filter(([, v]) => v)
               .map(([label, v]) => (
@@ -122,12 +135,13 @@ export function InfoPanel({ symbol, page = false }: { symbol: string; page?: boo
           </dl>
           {info.description && (
             <>
-              <p className="mb-1 mt-3 text-[10px] uppercase tracking-wider text-muted">{t('Beschreibung (auf Englisch)')}</p>
+              {!page && <div role="separator" className="my-1 h-px bg-line" />}
+              {heading(t('Beschreibung (auf Englisch)'))}
               {/* The page scrolls as a whole; an inner scroll box would hide the rest (no scrollbars on phones). */}
-              <p className={`leading-relaxed ${page ? '' : 'max-h-40 overflow-y-auto'}`}>{info.description}</p>
+              <p className={`leading-relaxed ${page ? '' : 'max-h-40 overflow-y-auto px-3'}`}>{info.description}</p>
             </>
           )}
-          <p className="mt-3 text-[10px] text-muted">
+          <p className={page ? 'mt-3 text-[10px] text-muted' : 'px-3 pb-1.5 pt-2 text-[11px] text-muted'}>
             {t('Quelle: {source}', { source: info.source })}
             {info.source === 'Yahoo Finance' && ` · ${t('nur für private Zwecke')}`}
             {info.idSource && ` · ISIN: ${info.idSource}`}

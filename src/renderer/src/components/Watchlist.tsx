@@ -233,6 +233,8 @@ export default function Watchlist() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [menu, info])
+  // Info panel: as high as room for ~600 px allows; whatever is left below it is its height limit (it scrolls past that).
+  const infoTop = info ? Math.max(8, Math.min(info.y, window.innerHeight - 600)) : 0
 
   return (
     <aside ref={asideRef} className="flex w-64 shrink-0 flex-col border-l border-line bg-panel">
@@ -398,12 +400,11 @@ export default function Watchlist() {
       {info && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setInfo(null)} />
-          {/* Opens left of the watchlist (it sits at the window's right edge) so the list stays readable. */}
-          <div
-            className="fixed z-50"
-            style={{ left: Math.max(8, info.left - 392), top: Math.max(8, Math.min(info.y, window.innerHeight - 480)) }}
-          >
-            <InfoPanel symbol={info.symbol} />
+          {/* Opens left of the watchlist (it sits at the window's right edge) so the list stays readable. 600: room for the
+              panel (~535 px for Apple, more with a WKN or a long source line). */}
+          <div className="fixed z-50" style={{ left: Math.max(8, info.left - 392), top: infoTop }}>
+            {/* 4 px below the wrapper (mt-1), 8 px margin at the window's bottom. */}
+            <InfoPanel symbol={info.symbol} maxHeight={window.innerHeight - infoTop - 12} />
           </div>
         </>
       )}

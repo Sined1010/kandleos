@@ -21,7 +21,7 @@ import { PATTERN_NAME } from '../../../shared/patterns'
 import { usePatternsUi } from '../store/patternsUi'
 
 /** The number beside an active button (alarms set, indicators on). */
-const Count = ({ n }: { n: number }) => <span className="rounded bg-blue-400/20 px-1 text-[11px] font-semibold leading-4 text-blue-300">{n}</span>
+const Count = ({ n }: { n: number }) => <span className="rounded bg-accent/22 px-1 text-[11px] font-semibold leading-4 text-accent-soft">{n}</span>
 /** Thin line between the bar's groups. */
 const Sep = ({ className = '' }: { className?: string }) => <span aria-hidden className={`h-5 w-px shrink-0 bg-line ${className}`} />
 const BTN = 'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1'
@@ -397,7 +397,7 @@ export function IndicatorMenu({ onClose }: { onClose: () => void }) {
     const cfg = indicators[name] as unknown as Record<string, number | boolean>
     const of = setupsOf(name).filter((s) => setupOn(indicators, s))
     return (
-      <div key={name} className="flex items-center gap-2 rounded px-1 py-1.5 hover:bg-bg">
+      <div key={name} className="flex items-center gap-2 rounded px-1 py-1.5 hover:bg-line">
         <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
           <input
             type="checkbox"
@@ -440,7 +440,7 @@ export function IndicatorMenu({ onClose }: { onClose: () => void }) {
         <div className={HEAD}>{t('Indikatoren')}</div>
         <div className={SUBHEAD}>{t('Setups')}</div>
         {SETUPS.map((s) => (
-          <div key={s.id} className="rounded px-1 py-1.5 hover:bg-bg">
+          <div key={s.id} className="rounded px-1 py-1.5 hover:bg-line">
             <div className="flex items-center gap-2">
               <label className="flex flex-1 cursor-pointer items-center gap-2">
                 <input
@@ -474,7 +474,7 @@ export function IndicatorMenu({ onClose }: { onClose: () => void }) {
         {names.filter((n) => ROWS[n].below).map(row)}
         <div className="my-2 border-t border-line" />
         <div className={HEAD}>{t('Kerzenmuster')}</div>
-        <div className="rounded px-1 py-1.5 hover:bg-bg">
+        <div className="rounded px-1 py-1.5 hover:bg-line">
           <div className="flex items-center gap-2">
             <label className="flex flex-1 cursor-pointer items-center gap-2">
               <input

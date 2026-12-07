@@ -13,6 +13,9 @@
   --color-up: #14b8a6;
   --color-down: #f43f5e;
   --color-accent: #7c7ff7;
+  /* "On"/"chosen" in calm purple (menus, bar buttons): text and icon; the strong gradient stays for actions. */
+  --color-accent-soft: #c3c4fc;
+  --color-accent-icon: #8b8ef9;
   --color-brand-from: #6366f1;
   --color-brand-to: #06b6d4;
   --color-pattern: #cbd5e1;

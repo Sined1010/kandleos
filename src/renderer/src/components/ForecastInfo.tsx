@@ -453,7 +453,7 @@ export function ForecastSettings({ symbol, onClose, onOpenAnalysis, onSetup }: {
   const run = useStore((s) => s.forecastRun)
   const setRun = useStore((s) => s.setForecastRun)
   const check = (key: keyof ForecastView, label: string, hint?: string) => (
-    <label key={key} className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-bg">
+    <label key={key} className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-line">
       <input
         type="checkbox"
         checked={view[key] as boolean}
@@ -570,7 +570,7 @@ export function ForecastSettings({ symbol, onClose, onOpenAnalysis, onSetup }: {
               <p className="px-1 pb-1 pt-1 text-[11px] leading-snug text-muted">
                 {t('Treffsicherheit früherer Prognosen (die jüngste grau im Chart): mehr ist aussagekräftiger, rechnet aber länger')}
               </p>
-              <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-bg">
+              <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-line">
                 <input
                   type="checkbox"
                   checked={run.calibrate}
@@ -586,7 +586,7 @@ export function ForecastSettings({ symbol, onClose, onOpenAnalysis, onSetup }: {
                   </span>
                 </span>
               </label>
-              <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-bg">
+              <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-line">
                 <input
                   type="checkbox"
                   checked={run.autoUpdate}
@@ -598,7 +598,7 @@ export function ForecastSettings({ symbol, onClose, onOpenAnalysis, onSetup }: {
                   <span className="block text-[11px] text-muted">{t('Neu berechnen, sobald eine neue Kerze beginnt')}</span>
                 </span>
               </label>
-              <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-bg">
+              <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-line">
                 <input
                   type="checkbox"
                   checked={run.archive}
