@@ -5,7 +5,7 @@ import { decisionOf, modelsFor, providerById, serverUrlFor, RATINGS, STAGES, sta
 import { compareWithChronos, readWeighting, type ChronosSkip, type ChronosSnapshot } from '../../../shared/chronosLink'
 import { dailyForecast } from '../services/dailyForecast'
 import { locale, msg, t } from '../../../shared/i18n'
-import { formatPrice, ipcError } from '../lib/format'
+import { fixed, formatPrice, ipcError } from '../lib/format'
 import { usePcStatus } from '../lib/pcStatus'
 import { IS_MOBILE, PANEL_CLOSE, SIDE_PANEL } from '../lib/platform'
 import { renderMarkdown } from '../lib/markdown'
@@ -486,7 +486,7 @@ export default function AgentsPanel({ open, setupOpen, symbol, price, onClose, o
                       <span className={target >= price ? 'text-up' : 'text-down'}>
                         {' '}
                         ({target >= price ? '+' : ''}
-                        {((target / price - 1) * 100).toFixed(1)} %)
+                        {fixed((target / price - 1) * 100, 1)} %)
                       </span>
                     ) : null}
                   </p>

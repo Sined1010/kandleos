@@ -1,5 +1,6 @@
 import { CrosshairMode, MismatchDirection, type IChartApi, type ISeriesApi, type MouseEventParams, type SeriesType, type Time } from 'lightweight-charts'
 import { useEffect, useRef, useState } from 'react'
+import { decimal } from '../renderer/src/lib/format'
 import { byScreen, coveredTicks, spread } from './tagSpread'
 
 /**
@@ -26,12 +27,14 @@ export function noteTicks(series: ISeriesApi<SeriesType>, prices: number[]): voi
 export function trackTicks(series: ISeriesApi<SeriesType>): void {
   const fmt = series.priceFormatter()
   const minMove = (series.options().priceFormat as { minMove?: number }).minMove ?? 0.01
+  // The library writes a decimal point; German gets a comma.
+  const show = (p: number) => decimal(fmt.format(p))
   series.applyOptions({
     priceFormat: {
       type: 'custom',
       minMove,
-      formatter: (p: number) => fmt.format(p),
-      tickmarksFormatter: (ps: number[]) => (noteTicks(series, ps), ps.map((p) => fmt.format(p)))
+      formatter: show,
+      tickmarksFormatter: (ps: number[]) => (noteTicks(series, ps), ps.map(show))
     }
   })
 }

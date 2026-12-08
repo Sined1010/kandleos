@@ -1,5 +1,6 @@
 import { MismatchDirection, type IChartApi, type ISeriesApi, type MouseEventParams, type SeriesType, type Time } from 'lightweight-charts'
 import { useEffect, useState } from 'react'
+import { fixed } from '../lib/format'
 
 export interface LegendGroup {
   pane: number
@@ -60,7 +61,7 @@ export default function IndicatorLegend({ chart, groups, fmt, main }: Props) {
         const color = raw && /^#[0-9a-f]{8}$/i.test(raw) ? raw.slice(0, 7) : raw
         return (
           <span key={i} className="whitespace-nowrap tabular-nums" style={{ color }}>
-            {g.format ? g.format(p.value, i) : g.osc ? p.value.toFixed(1) : fmt(p.value)}
+            {g.format ? g.format(p.value, i) : g.osc ? fixed(p.value, 1) : fmt(p.value)}
           </span>
         )
       })}

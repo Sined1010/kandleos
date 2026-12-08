@@ -6,8 +6,14 @@ export const wholeCoins = (v: number): string => Math.round(Math.abs(v)).toLocal
 export const formatPrice = (p: number): string =>
   p.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: p < 1 ? 6 : p < 10 ? 4 : 2 })
 
+/** A number text with a decimal point (toFixed, the chart library) in the UI language: "1,23" in German. No thousands separator. */
+export const decimal = (s: string): string => (locale() === 'de-DE' ? s.replace('.', ',') : s)
+
+/** toFixed in the UI language: fixed(1.5, 2) is "1,50" in German, "1.50" in English. */
+export const fixed = (v: number, digits: number): string => decimal(v.toFixed(digits))
+
 /** "+1.23%" style change, as in the watchlist. */
-export const formatChange = (pct: number): string => `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`
+export const formatChange = (pct: number): string => `${pct >= 0 ? '+' : ''}${fixed(pct, 2)}%`
 
 /** Error text from the main process without Electron's "Error invoking remote method 'x': Error: " prefix. */
 export const ipcError = (e: unknown): string => (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')

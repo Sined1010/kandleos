@@ -2,6 +2,7 @@
 // alarmed line lies now. PC and phone; runs without the window.
 import type { Alarm } from '../../../shared/alarms.ts'
 import { t } from '../../../shared/i18n.ts'
+import { decimal } from './format.ts'
 import { LINE_HORIZON, lineGeom, lineKnots, lineParts, linePrice, shapeKey, type Knot } from '../../../shared/lineAlarm.ts'
 import type { Timeframe } from '../../../shared/types.ts'
 import type { Drawing } from '../store/useStore.ts'
@@ -52,7 +53,7 @@ export function knotsFor(a: Alarm, drawings: Record<string, Drawing[]>, now: num
 }
 
 const side = (part: string) => (part === 'top' ? t('oben') : part === 'mid' ? t('Mitte') : t('unten'))
-const pct = (part: string) => `${+(Number(part) * 100).toFixed(1)} %`
+const pct = (part: string) => `${decimal(`${+(Number(part) * 100).toFixed(1)}`)} %`
 
 /** Which line it is, for the alarm list and the notification: "Trend line", "Channel top", "Fib 61.8 %". */
 export function lineLabel(a: Alarm, drawings: Record<string, Drawing[]>): string {

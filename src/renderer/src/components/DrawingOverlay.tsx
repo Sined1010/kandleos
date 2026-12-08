@@ -5,7 +5,7 @@ import { barZone, futureTimes } from '../../../shared/calendar'
 import { CLICKS } from '../../../shared/drawings'
 import { locale, msg, t } from '../../../shared/i18n'
 import { FIB_LEVELS, LINE_HORIZON, lineParts, linePrice } from '../../../shared/lineAlarm'
-import { formatPrice } from '../lib/format'
+import { decimal, fixed, formatPrice } from '../lib/format'
 import { clockAt, lineTable } from '../lib/lineAlarms'
 import { logicalToTime, timeToLogical } from '../../../shared/candles'
 import { TF_MONTHS, TF_SECONDS, type Candle } from '../../../shared/types'
@@ -651,9 +651,9 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     const w = Math.abs(xr - xl)
     const zone = (y: number) => ({ x: left, y: Math.min(y, ye), width: w, height: Math.abs(y - ye) })
     const sign = (v: number) => (v >= 0 ? '+' : '−')
-    const pct = (v: number) => `${sign(v)}${Math.abs(v).toFixed(2)} %`
+    const pct = (v: number) => `${sign(v)}${fixed(Math.abs(v), 2)} %`
     const amt = (v: number) => `${sign(v)}${fmt(Math.abs(v))}`
-    const ratio = `${Number.isFinite(n.ratio) ? n.ratio.toFixed(1) : '∞'} : 1`
+    const ratio = `${Number.isFinite(n.ratio) ? fixed(n.ratio, 1) : '∞'} : 1`
     const full = !preview && (selected || (!IS_MOBILE && hoverBox === d.id))
     // Inside the zone, next to its line: below the line for the upper zone, above it for the lower one.
     const inside = (y: number) => (y < ye ? y + 14 : y - 6)
@@ -1052,7 +1052,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
                 <line x1={left} x2={right} y1={y} y2={y} stroke={color} strokeWidth={selected ? 2 : 1} />
                 {hit() && <line x1={left} x2={right} y1={y} y2={y} {...hit()} />}
                 <text x={right + 4} y={y + 3} fill={color} fontSize={10}>
-                  {lvl} ({fmt(price)})
+                  {decimal(String(lvl))} ({fmt(price)})
                 </text>
               </g>
             )
@@ -1185,7 +1185,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
                 <line x1={left} x2={right} y1={l.y} y2={l.y} stroke={l.color} strokeWidth={selected ? 2 : 1} />
                 {hit() && <line x1={left} x2={right} y1={l.y} y2={l.y} {...hit()} />}
                 <text x={left + 4} y={l.y - 3} fill={l.color} fontSize={10}>
-                  {l.lvl} ({fmt(l.price)})
+                  {decimal(String(l.lvl))} ({fmt(l.price)})
                 </text>
               </g>
             )
@@ -1447,7 +1447,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
               ? t('Stop')
               : part === 'entry'
                 ? t('Einstieg')
-                : `${+(Number(part) * 100).toFixed(1)}`
+                : decimal(`${+(Number(part) * 100).toFixed(1)}`)
 
   const textEdit = drawings.find((d): d is Extract<Drawing, { type: 'text' }> => d.id === editing && d.type === 'text')
   const editAt = textEdit && [toX(textEdit.points[0].time), toY(textEdit.points[0].price)]

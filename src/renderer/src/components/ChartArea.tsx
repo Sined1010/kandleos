@@ -44,7 +44,7 @@ import {
 } from '../../../shared/types'
 import { BandSeries, ShadeSeries } from '../lib/bandSeries'
 import { VolumeProfileView } from '../lib/volumeProfileView'
-import { ipcError, wholeCoins } from '../lib/format'
+import { decimal, fixed, ipcError, wholeCoins } from '../lib/format'
 import { THEME } from '../lib/theme'
 import { adx, atr, bollinger, ema, lastBarRunning, macd, rsi, sma, squeeze, stochastic, supertrend, vwap } from '../lib/indicators'
 import { RANGES, rangeStartIndex, type RangeId } from '../lib/ranges'
@@ -449,7 +449,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         if (fresh && dataRef.current.length) dropForecast()
         const last = bars[bars.length - 1].close
         const precision = last < 1 ? 6 : last < 10 ? 4 : 2
-        const format = (p: number) => p.toFixed(precision)
+        const format = (p: number) => fixed(p, precision)
         // The volume margin below the candles would otherwise label the axis with negative prices.
         const negative = bars.some((b) => b.low < 0)
         api.candles.applyOptions({
@@ -978,7 +978,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       groups.push({ pane, label, color, series, osc })
     const { sma: s, ema: e, ema3, bb, vwap: vw, supertrend: st, rsi: r, macd: m, stoch, atr: at, adx: ad, squeeze: sqz } = indicators
     // The squeeze draws in its own effect (shaded bars, dots); the legend only names it.
-    if (sqz.on) legend(0, `Squeeze ${sqz.period} ${sqz.mult} ${sqz.kcMult}`, '#a5b4fc', [])
+    if (sqz.on) legend(0, `Squeeze ${sqz.period} ${decimal(String(sqz.mult))} ${decimal(String(sqz.kcMult))}`, '#a5b4fc', [])
     // The profile spreads each bar's volume over its range (no tick data); the legend says so.
     if (indicators.vp.on) legend(0, `Volume Profile ${indicators.vp.rows} · ${t('Schätzung aus Kerzen')}`, '#22d3ee', [])
     // Indicators with several lines are computed once per data change, not once per line.
@@ -998,7 +998,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
     }
     if (bb.on) {
       const calc = once((c) => bollinger(c, bb.period, bb.mult))
-      legend(0, `BB ${bb.period} ${bb.mult}`, '#9c6ade', [
+      legend(0, `BB ${bb.period} ${decimal(String(bb.mult))}`, '#9c6ade', [
         line('#9c6ade', (c, d) => calc(c, d).upper),
         line('#9c6ade88', (c, d) => calc(c, d).mid),
         line('#9c6ade', (c, d) => calc(c, d).lower)
@@ -1024,7 +1024,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         color: (_, i) =>
           i + 1 < r.rising.length && r.rising[i + 1] !== r.rising[i] ? 'transparent' : r.rising[i] ? UP : DOWN
       })
-      legend(0, `Supertrend ${st.period} ${st.mult}`, UP, [series])
+      legend(0, `Supertrend ${st.period} ${decimal(String(st.mult))}`, UP, [series])
     }
     let pane = 1
     if (r.on) {
