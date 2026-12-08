@@ -221,14 +221,17 @@ export function journalCsv(trades: JournalTrade[], lang: 'de' | 'en', head: stri
   const n = (x: number) => { const s = x.toFixed(8).replace(/\.?0+$/, ''); return lang === 'de' ? s.replace('.', ',') : s }
   const iso = (ms: number) => new Date(ms).toISOString()
   const cell = (v: string) => (v.includes(sep) || /["\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v)
+  // A text cell a spreadsheet would read as a formula gets a leading ': lines main refused once reached the window's
+  // journal (audit run-2, 08.12.), so the CSV does not rest on that check alone. Numbers keep their minus.
+  const txt = (v: string) => (/^[=+\-@\t\r]/.test(v) ? "'" + v : v)
   const rows = trades.map((t) => {
     const o = t.open, c = o.ctx
     const q = t.exits.reduce((s, e) => s + e.qty, 0)
     const last = t.exits.at(-1)
     return [
-      iso(t.bookedAt), o.symbol, o.tf, o.type, iso(o.time * 1000), n(o.price), n(o.qty), n(o.stop), n(o.target),
-      last ? iso(last.time * 1000) : '', q > 0 ? n(t.exits.reduce((s, e) => s + e.price * e.qty, 0) / q) : '', t.aborted ? 'aborted' : (t.end ?? ''),
-      n(t.result), o.currency, t.aborted ? '' : n(t.r), (c?.patterns ?? []).join(' / '), c?.fc ?? '', c?.trend ?? '', t.after?.would ?? '',
+      iso(t.bookedAt), txt(o.symbol), txt(o.tf), txt(o.type), iso(o.time * 1000), n(o.price), n(o.qty), n(o.stop), n(o.target),
+      last ? iso(last.time * 1000) : '', q > 0 ? n(t.exits.reduce((s, e) => s + e.price * e.qty, 0) / q) : '', t.aborted ? 'aborted' : txt(t.end ?? ''),
+      n(t.result), txt(o.currency), t.aborted ? '' : n(t.r), txt((c?.patterns ?? []).join(' / ')), txt(c?.fc ?? ''), txt(c?.trend ?? ''), txt(t.after?.would ?? ''),
     ]
   })
   return '﻿' + [head, ...rows].map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n'

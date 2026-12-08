@@ -26,6 +26,8 @@ test('stores of every version so far pass, with fields missing that merge fills 
     sync: { stamps: {}, seen: {}, bases: {} }
   }
   assert.equal(storeShapeOk(v8, 8), true)
+  for (const more of [{ stockSource: null }, { stockSource: 'yahoo' }, { updateLatest: null }, { updateLatest: '1.1.0' }, { eventsSeen: {} }, { eventsSeen: { AAPL: ['e1'] } }])
+    assert.equal(storeShapeOk({ ...v8, ...more }, 8), true, JSON.stringify(more))
 })
 
 test('a field the app would trip over at start is refused (it would show only an error, every start)', () => {
@@ -42,7 +44,19 @@ test('a field the app would trip over at start is refused (it would show only an
     { names: [] },
     // ChartTabs shows a name as text; an object there throws on every render (foreign backup, 08.12. audit)
     { names: { AAPL: {} } },
-    { sync: 'x' }
+    { sync: 'x' },
+    // Read outside the per-tab error boundary, so each one left the whole window on an error note (audit run-2, 08.12.)
+    { tabs: [{ id: 't', symbol: 'A', timeframe: {} }] },
+    { tabs: [{ id: 5, symbol: 'A', timeframe: '1h' }] },
+    { folders: [{ id: 'f', name: {}, symbols: [] }] },
+    { charts: [{ id: 'c', name: {}, drawings: [] }] },
+    { charts: [{ id: 'c', name: 'x', drawings: {} }] },
+    { sync: { seen: null } },
+    { sync: { bases: 5 } },
+    { stockSource: 'x' },
+    { updateLatest: 1 },
+    { eventsSeen: null },
+    { eventsSeen: { AAPL: [1] } }
   ])
     assert.equal(storeShapeOk(state, 8), false, JSON.stringify(state))
   assert.equal(storeShapeOk([], 8), false)

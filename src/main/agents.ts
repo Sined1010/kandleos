@@ -380,7 +380,10 @@ async function runChecked(req: AgentsRequest, onEvent: (e: AgentsEvent) => void,
   const { ticker, assetType } = agentsTicker(req.symbol)
   // The analysis date is today in local time; TradingAgents fetches data up to it.
   const date = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
-  const workDir = join(base(), 'work')
+  // TradingAgents keeps a memory in here and feeds old decisions into later runs: local and cloud runs get separate
+  // folders, so text from an Ollama/LM Studio run never goes to a built-in cloud provider later (audit run-2, 08.12.).
+  // The memory of the shared folder used before stays unread.
+  const workDir = join(base(), 'work', keyEnv ? 'cloud' : 'local')
   await mkdir(workDir, { recursive: true })
   const env: NodeJS.ProcessEnv = { ...process.env }
   // LangSmith tracing switched on for the user's own projects would upload every prompt and the market data.

@@ -286,6 +286,15 @@ test('csv marks an aborted trade and leaves its R empty', () => {
   assert.equal(c[12], '10')
   assert.equal(c[14], '')
 })
+test('csv text cells cannot start a spreadsheet formula; numbers keep their minus', () => {
+  // Lines main refused could reach the window's journal (audit run-2, 08.12.): the CSV does not rely on that check alone.
+  const t = journalTrades([op(1, { id: 'F', symbol: '=HYPERLINK("x")', currency: '+1', ctx: { round: 1, patterns: ['@p' as never], fc: 'up', trend: 'down' } }), ex(2, { id: 'F', price: 50, qty: 1 })], none)
+  const c = journalCsv(t, 'en', H).split('\r\n')[1].split(',')
+  assert.equal(c[1], `"'=HYPERLINK(""x"")"`)
+  assert.equal(c[13], "'+1")
+  assert.equal(c[15], "'@p")
+  assert.ok(c[12].startsWith('-'), c[12])
+})
 test('csv starts with BOM', () => assert.equal(journalCsv([], 'de', ['x']), '﻿x\r\n'))
 test('csv averages exit prices', () => {
   const t = journalTrades([op(1, { id: 'D', qty: 3 }), ex(2, { id: 'D', qty: 1, price: 100 }), ex(3, { id: 'D', qty: 2, price: 130 })], none)

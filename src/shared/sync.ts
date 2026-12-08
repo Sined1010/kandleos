@@ -443,7 +443,7 @@ export interface SyncReply {
   baseId: string
 }
 
-const unitsOk = (v: unknown): v is Units =>
+export const unitsOk = (v: unknown): v is Units =>
   isObj(v) && Object.keys(v).length <= MAX_UNITS && Object.entries(v).every(([k, x]) => UNIT_KEY.test(k) && str(x) && x.length <= MAX_VALUE)
 const stampsOk = (v: unknown): v is Stamps =>
   isObj(v) && Object.keys(v).length <= MAX_UNITS && Object.values(v).every((x) => typeof x === 'number' && Number.isFinite(x))

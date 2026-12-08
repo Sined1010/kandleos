@@ -25,6 +25,7 @@ import { historyKey, replayOf, shownDrawings, withShown, type ReplayTab } from '
 import { addForecast, patchForecast, revealForecasts, settleAtEnd, type ForecastOutcome, type ReplayForecast } from '../lib/replayForecast'
 import { cleanIndicators, emptySync, MAX_TABS, type SyncState } from '../../../shared/sync'
 import { STORE_VERSION, storeShapeOk } from '../../../shared/storeShape'
+import { PERSISTED, persistedOnly } from './persisted'
 import type { FeedStatus } from '../services/marketData'
 import { DEFAULT_INDICATORS } from '../lib/indicatorDefaults'
 
@@ -966,7 +967,10 @@ export const useStore = create<State>()(
       merge: (persisted, current) => {
         // A first start has no file. A field of the wrong kind would break the app at every start: refuse the file instead.
         if (!storeShapeOk(persisted ?? {}, STORE_VERSION)) throw new Error('store-shape')
-        const p = (persisted ?? {}) as Partial<State>
+        // Saved fields only: memory-only state from a (foreign) file would book trades or break every start. The
+        // Finnhub key of a pre-v3 file stays for this session (migrate moved it to the key file).
+        const old = (persisted ?? {}) as Partial<State>
+        const p = { ...persistedOnly(old), ...(typeof old.finnhubKey === 'string' && { finnhubKey: old.finnhubKey }) } as Partial<State>
         const { backtest, ...view } = (p.forecastView ?? {}) as Partial<ForecastView> & { backtest?: boolean }
         const s = {
           ...current,
@@ -1004,107 +1008,8 @@ export const useStore = create<State>()(
           window.api.notify(t('Gespeicherte Daten gesperrt'), t('Ein anderes Programm hält die Datei fest. Änderungen werden in dieser Sitzung nicht gespeichert; bitte KandleOS neu starten.'))
         else window.api.notify(t('Gespeicherte Daten waren beschädigt'), t('Änderungen werden in dieser Sitzung nicht gespeichert.'))
       },
-      partialize: ({
-        symbol,
-        timeframe,
-        tabs,
-        activeTab,
-        range,
-        extendedHours,
-        forecastView,
-        forecastRun,
-        agentsConfig,
-        language,
-        folders,
-        pinned,
-        watchlistView,
-        watchlistSort,
-        names,
-        indicators,
-        drawings,
-        charts,
-        alarms,
-        instantAlarms,
-        magnet,
-        toolbarWide,
-        toolbarAuto,
-        toolLast,
-        posCompact,
-        posAccount,
-        posCurrency,
-        posRiskPct,
-        posFee,
-        posSpread,
-        posFractional,
-        fxRates,
-        fxManual,
-        sync,
-        stockSource,
-        yahooExtra,
-        disclaimerAccepted,
-        tabHintSeen,
-        eventFilters,
-        flowBars,
-        flowSupply,
-        eventsOn,
-        eventsSeen,
-        alarmsSeen,
-        replayHoldAi,
-        replayHoldPatterns,
-        updateCheck,
-        updateLatest,
-        updateCheckedAt
-      }) => ({
-        updateCheck,
-        updateLatest,
-        updateCheckedAt,
-        stockSource,
-        yahooExtra,
-        language,
-        agentsConfig,
-        range,
-        extendedHours,
-        forecastView,
-        forecastRun,
-        disclaimerAccepted,
-        tabHintSeen,
-        eventFilters,
-        flowBars,
-        flowSupply,
-        eventsOn,
-        eventsSeen,
-        alarmsSeen,
-        replayHoldAi,
-        replayHoldPatterns,
-        names,
-        symbol,
-        timeframe,
-        tabs,
-        activeTab,
-        folders,
-        pinned,
-        watchlistView,
-        watchlistSort,
-        indicators,
-        drawings,
-        charts,
-        alarms,
-        instantAlarms,
-        magnet,
-        toolbarWide,
-        toolbarAuto,
-        toolLast,
-        posCompact,
-        posAccount,
-        posCurrency,
-        posRiskPct,
-        posFee,
-        posSpread,
-        posFractional,
-        fxRates,
-        fxManual,
-        sync
-      })
+      // One list for writing and reading (merge): a field saved but not read back would be lost at the next start.
+      partialize: (s) => Object.fromEntries(PERSISTED.map((k) => [k, s[k]])) as Pick<State, (typeof PERSISTED)[number]>
     }
   )
 )

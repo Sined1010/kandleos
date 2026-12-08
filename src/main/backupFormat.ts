@@ -6,6 +6,7 @@ import { keyEnvFor } from '../shared/agents.ts'
 import { t } from '../shared/i18n.ts'
 import { checkAnalyses } from '../shared/savedAnalysis.ts'
 import { STORE_VERSION, storeShapeOk } from '../shared/storeShape.ts'
+import { unitsOf, unitsOk, type SyncSlice } from '../shared/sync.ts'
 import { ALPACA_KEY_RE, FINNHUB_KEY_RE, isObj, MIN_PASSWORD } from '../shared/types.ts'
 
 export const MAX_BACKUP_BYTES = 50 * 1024 * 1024
@@ -112,6 +113,21 @@ export function checkKeys(v: unknown): BackupKeys {
 
 const SEALED_FIELDS = ['salt', 'iv', 'tag', 'data'] as const
 
+/**
+ * Watchlist and tabs the phone sync can carry. The phone refuses a whole sync answer over one unit it cannot read,
+ * so a folder symbol with a space or a name key with ':' would stop every PC → phone sync (audit run-2, 08.12.).
+ * Drawings, charts and alarms are left out: the app made those, and a big chart must not block restoring a backup.
+ */
+function syncable(s: Record<string, unknown>): boolean {
+  const list = (k: string): unknown[] => (Array.isArray(s[k]) ? (s[k] as unknown[]) : [])
+  try {
+    const slice = { folders: list('folders'), pinned: list('pinned'), names: isObj(s.names) ? s.names : {}, tabs: list('tabs'), drawings: {}, charts: [], indicators: {}, alarms: [] }
+    return unitsOk(unitsOf(slice as unknown as SyncSlice))
+  } catch {
+    return false
+  }
+}
+
 /** Parses and checks a backup file. Invalid analyses are dropped; anything else invalid rejects the file. */
 export function parseBackup(text: string): Backup {
   let v: unknown
@@ -125,7 +141,7 @@ export function parseBackup(text: string): Backup {
   if (isObj(store) && typeof store.version === 'number' && store.version > STORE_VERSION)
     throw new Error(t('Die Sicherung stammt von einer neueren KandleOS-Version.'))
   // A store the app would trip over at every start never gets in.
-  if (store !== null && !(isObj(store) && storeShapeOk(store.state, store.version))) return fail()
+  if (store !== null && !(isObj(store) && storeShapeOk(store.state, store.version) && syncable(store.state as Record<string, unknown>))) return fail()
   if (!Array.isArray(v.analyses) || v.analyses.length > 10_000) return fail()
   const keys = v.keys
   if (keys !== null) {

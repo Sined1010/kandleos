@@ -51,6 +51,15 @@ test('a backup store the app would trip over, or from a newer version, is refuse
   assert.throws(() => parseBackup(backup({ store: { state: {}, version: 9 } })), /newer|neueren/)
 })
 
+test('a backup store the phone sync could not carry is refused (every sync would fail; audit run-2, 08.12.)', () => {
+  const f = (symbols: string[], id = 'f') => ({ folders: [{ id, name: 'x', symbols, collapsed: false }] })
+  for (const state of [f(['A B']), f(['A'.repeat(41)]), f(['AAPL'], 'a:b'), { names: { 'a:b': 'x' } }, { names: { AAPL: 'x'.repeat(300_001) } }])
+    assert.throws(() => parseBackup(backup({ store: { state, version: 8 } })), JSON.stringify(state).slice(0, 80))
+  assert.ok(parseBackup(backup({ store: { state: { ...f(['AAPL', 'BTCUSDT']), names: { AAPL: 'Apple' } }, version: 8 } })).store)
+  // Before v4 drawings were kept per symbol, a key the sync does not use: such a backup still comes in.
+  assert.ok(parseBackup(backup({ store: { state: { symbol: 'AAPL', drawings: { AAPL: [{ id: 'd', type: 'hline' }] } }, version: 3 } })).store)
+})
+
 test('a backup store cannot bring a Finnhub key past the password', () => {
   const parsed = parseBackup(backup({ store: { state: { folders: [], finnhubKey: 'evil123' }, version: 2 } }))
   assert.deepEqual(parsed.store, { state: { folders: [] }, version: 2 })

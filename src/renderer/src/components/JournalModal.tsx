@@ -153,8 +153,9 @@ function Curve({ stats }: { stats: Stats }) {
   const codes = Object.keys(stats.money)
   const one = codes.length === 1 ? codes[0] : null
   const vals = [0, ...stats.curve.map((c) => (one ? c.sum[one] : c.r))]
-  const lo = Math.min(...vals)
-  const span = Math.max(...vals) - lo || 1
+  // No spread: one argument per trade overflows the engine's limit with a very large (imported) history.
+  const lo = vals.reduce((a, b) => Math.min(a, b))
+  const span = vals.reduce((a, b) => Math.max(a, b)) - lo || 1
   const W = 400, H = 140
   const y = (v: number) => H - 6 - ((v - lo) / span) * (H - 12)
   const points = vals.map((v, i) => `${(i / (vals.length - 1)) * W},${y(v)}`).join(' ')
