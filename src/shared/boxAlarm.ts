@@ -2,7 +2,7 @@
 // reaches first decides the trade and switches the other off (the stop when both fall in the same bar). With the price
 // outside stop–target when armed (a breakout, or an entry far from the price) the pair waits until a bar touches the
 // entry. The same rules run in AlarmCheck.java for the Android background check.
-import { isArmed, type Alarm } from './alarms.ts'
+import { isArmed, nextRound, type Alarm } from './alarms.ts'
 import type { BoxDrawing } from '../renderer/src/lib/positionBox.ts'
 
 type Bar = { time: number; high: number; low: number }
@@ -33,7 +33,7 @@ export function armBox(a: Alarm, d: BoxDrawing, current: number | undefined, now
     ...rest,
     op: boxOp(d.type, part),
     price,
-    createdAt: now,
+    createdAt: nextRound(a, now),
     box: { entry, wait, ...(reached && { entryAt: now }), ...(near && { near: true }) }
   }
 }

@@ -27,6 +27,8 @@ export default function AlarmList({
   onOpen?: () => void
 }) {
   const alarms = useStore((s) => s.alarms)
+  // The list shows every firing: opening it, and each one arriving while it is open, ticks off the bell's badge.
+  useEffect(() => useStore.getState().markAlarmsSeen(), [alarms])
   const drawings = useStore((s) => s.drawings)
   const names = useStore((s) => s.names)
   const stockSource = useStore((s) => s.stockSource)

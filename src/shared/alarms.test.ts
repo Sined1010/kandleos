@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { alarmClock, armedCount, armedFor, checkAlarm, checkedAfter, dropAlarmsOf, dropAlarmsOfTab, hit, isArmed, mergeTriggered, newAlarm, reachedElsewhere, newLineAlarm, restartLine, type Alarm } from './alarms.ts'
+import { alarmClock, armedCount, armedFor, checkAlarm, checkedAfter, dropAlarmsOf, dropAlarmsOfTab, hit, isArmed, mergeTriggered, newAlarm, nextRound, seenFired, seenOnLoad, unseenFired, reachedElsewhere, newLineAlarm, restartLine, type Alarm } from './alarms.ts'
 import type { Knot } from './lineAlarm.ts'
 
 test('newAlarm picks above or below from where the price is now', () => {
@@ -219,4 +219,51 @@ test('armedCount counts only waiting alarms of the symbol, box target and stop o
   assert.equal(armedCount(list, 'AAPL'), 2)
   assert.equal(armedCount(list, 'TSLA'), 2)
   assert.equal(armedCount(list, 'NVDA'), 0)
+})
+
+const fa = alarm({ id: 'a', symbol: 'AAPL', triggeredAt: 500, triggeredPrice: 231 })
+const fb = alarm({ id: 'b', symbol: 'BTCUSDT', triggeredAt: 600, triggeredPrice: 50000 })
+const armedC = alarm({ id: 'c' })
+
+test('unseenFired counts triggered alarms of all symbols not yet seen', () => {
+  assert.equal(unseenFired([fa, fb, armedC], []), 2)
+  assert.equal(unseenFired([fa, fb, armedC], seenFired([fa])), 1)
+})
+
+test('a re-armed alarm counts again when it fires anew', () => {
+  const seen = seenFired([fa])
+  // Re-arming starts a new round (rearmAlarm, restartLine, armBox set createdAt).
+  assert.equal(unseenFired([{ ...fa, createdAt: 800, triggeredAt: 900 }], seen), 1)
+})
+
+test('a trigger that arrives later by sync still counts', () => {
+  const seen = seenFired([alarm({ id: 'a' })])
+  // Bar time, older than any moment the list was opened: no clock decides.
+  assert.equal(unseenFired([{ ...fa, triggeredAt: 400 }], seen), 1)
+})
+
+test('seenFired drops deleted alarms', () => {
+  assert.deepEqual(seenFired([fb]), ['b@100'])
+  assert.ok(!seenFired([fb]).some((k) => k.startsWith('a@')))
+})
+
+test('old store files count no alarm as new', () => {
+  assert.deepEqual(seenOnLoad(undefined, [fa, armedC]), ['a@100'])
+  assert.deepEqual(seenOnLoad(['a@100', 7, null], [fa]), ['a@100'])
+  assert.deepEqual(seenOnLoad([], [fa]), [])
+})
+
+test('a firing seen on one device stays seen when sync moves its time earlier', () => {
+  // Live price time on the PC, then the phone's 5-minute bar wins the merge (earliest triggeredAt).
+  const live = { ...fa, triggeredAt: 647 }
+  const seen = seenFired([live])
+  assert.equal(unseenFired([{ ...live, triggeredAt: 645 }], seen), 0)
+})
+
+test('nextRound starts after the old round even when the price clock stands still', () => {
+  assert.equal(nextRound(alarm({ createdAt: 100 }), 500), 500)
+  // Fired at bar 600 of the round from 500; re-armed while the quote still says 500.
+  assert.equal(nextRound(alarm({ createdAt: 500, triggeredAt: 600 }), 500), 601)
+  assert.equal(nextRound(alarm({ createdAt: 500, cancelledAt: 550 }), 500), 551)
+  assert.equal(nextRound(alarm({ createdAt: 500, triggeredAt: 600 }), 900), 900)
 })

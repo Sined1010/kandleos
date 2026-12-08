@@ -37,6 +37,13 @@ export interface Alarm {
 export const isArmed = (a: Alarm): boolean => a.triggeredAt === undefined && a.expiredAt === undefined && a.cancelledAt === undefined
 
 /** Whether a symbol has an alarm still waiting (the bell in the watchlist). */
+/**
+ * When a round armed at `now` starts. An alarm that ended (fired, switched off, ran out) gets a round after the old one
+ * and after its end, even when the price clock stands still (a stale quote): the same `createdAt` would be the same round
+ * to the sync and to the badge, and the bar that fired it could fire it again.
+ */
+export const nextRound = (a: Alarm, now: number): number =>
+  isArmed(a) ? now : Math.max(now, a.createdAt + 1, Math.max(a.triggeredAt ?? 0, a.cancelledAt ?? 0, a.expiredAt ?? 0) + 1)
 export const armedFor = (alarms: Alarm[], symbol: string): boolean => alarms.some((a) => a.symbol === symbol && isArmed(a))
 
 /**
@@ -152,3 +159,18 @@ export function mergeTriggered(local: Alarm[], native: NativeTrigger[]): Alarm[]
 
 /** How many alarms of a symbol are still waiting (the number on the top bar's bell); a box's target and stop count one each. */
 export const armedCount = (alarms: Alarm[], symbol: string): number => alarms.filter((a) => a.symbol === symbol && isArmed(a)).length
+
+/**
+ * One firing of an alarm: its id and arming round (`createdAt`; re-arming, a moved line or a new box sets a new one, and
+ * a round fires once). Not `triggeredAt`: sync keeps the earliest of both devices' (live price time vs. 5-minute bar), so
+ * it can move after the firing was seen; and no clock, as a firing seen on the other device arrives later by sync.
+ */
+export const firedKey = (a: Alarm): string => `${a.id}@${a.createdAt}`
+/** Every current firing, all symbols: what opening the alarm list marks as seen (deleted alarms drop out). */
+export const seenFired = (alarms: Alarm[]): string[] => alarms.filter((a) => a.triggeredAt !== undefined).map(firedKey)
+/** Firings not yet seen on this device (the bell's badge). */
+export const unseenFired = (alarms: Alarm[], seen: readonly string[]): number =>
+  alarms.filter((a) => a.triggeredAt !== undefined && !seen.includes(firedKey(a))).length
+/** The stored list; a file from before it has none, and then every firing so far counts as seen. */
+export const seenOnLoad = (v: unknown, alarms: Alarm[]): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : seenFired(alarms)

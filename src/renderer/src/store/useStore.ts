@@ -13,7 +13,7 @@ import { rangeById, type RangeId } from '../lib/ranges'
 import { moveSymbolTo, type WatchSort } from '../lib/watchlist'
 import { LMSTUDIO_URL, OLLAMA_URL, type AnalystId, type ProviderId } from '../../../shared/agents'
 import { t, type Lang } from '../../../shared/i18n'
-import { alarmClock, checkAlarm, dropAlarmsOf, dropAlarmsOfTab, isArmed, mergeTriggered, newLineAlarm, restartLine, type Alarm, type NativeTrigger } from '../../../shared/alarms'
+import { alarmClock, checkAlarm, dropAlarmsOf, dropAlarmsOfTab, isArmed, mergeTriggered, newLineAlarm, nextRound, restartLine, seenFired, seenOnLoad, type Alarm, type NativeTrigger } from '../../../shared/alarms'
 import { endAhead, lineMoved, lineParts } from '../../../shared/lineAlarm'
 import { armBox, settlePairs } from '../../../shared/boxAlarm'
 import type { BoxDrawing } from '../lib/positionBox'
@@ -209,6 +209,10 @@ interface State extends PositionPrefs {
   /** Ids of the important events seen per symbol (shared/events.ts unseen). */
   eventsSeen: Record<string, string[]>
   markEventsSeen: (symbol: string, ids: string[]) => void
+  /** Alarm firings seen on this device (shared/alarms.ts firedKey); not synced, each device ticks off its own. */
+  alarmsSeen: string[]
+  /** Opening the alarm list (AlarmList) marks every current firing seen. */
+  markAlarmsSeen: () => void
   /** Ask GitHub once a day for a newer release; off unless the user turns it on. */
   updateCheck: boolean
   /** Newest release found by the last check (automatic or clicked), and when the automatic one last succeeded. */
@@ -533,6 +537,13 @@ export const useStore = create<State>()(
       setEventsOn: (eventsOn) => set({ eventsOn }),
       eventsSeen: {},
       markEventsSeen: (symbol, ids) => set((s) => ({ eventsSeen: { ...s.eventsSeen, [symbol]: ids } })),
+      alarmsSeen: [],
+      markAlarmsSeen: () =>
+        set((s) => {
+          const next = seenFired(s.alarms)
+          // Unchanged: the same state object, so nothing re-renders and nothing is written.
+          return next.length === s.alarmsSeen.length && next.every((k, i) => k === s.alarmsSeen[i]) ? s : { alarmsSeen: next }
+        }),
       updateCheck: false,
       updateLatest: null,
       updateCheckedAt: 0,
@@ -889,12 +900,13 @@ export const useStore = create<State>()(
               if (x.id !== id) return x
               const { triggeredAt: _t, triggeredPrice: _p, expiredAt: _e, cancelledAt: _x, ...armed } = x
               // createdAt goes along with the sync (checkedUntil does not), so the other device starts there too.
-              const again = { ...armed, createdAt: now, checkedUntil: now }
+              const round = nextRound(x, now)
+              const again = { ...armed, createdAt: round, checkedUntil: round }
               if (!x.line) return again
               // A line has moved on since: the direction follows from where the price is against the line now.
               const at = lineNow(again, s.drawings, now)
               const price = useQuotes.getState().quotes[x.symbol]?.price
-              return at === null || price === undefined ? again : restartLine(again, now, price, at)
+              return at === null || price === undefined ? again : restartLine(again, round, price, at)
             })
           }
         }),
@@ -973,7 +985,7 @@ export const useStore = create<State>()(
         const tabs = p.tabs?.length
           ? p.tabs.slice(0, MAX_TABS)
           : [{ ...firstTab, symbol: s.symbol, timeframe: s.timeframe, range: s.range }]
-        return { ...s, tabs, ...showTab(tabs.find((t) => t.id === p.activeTab) ?? tabs[0]) }
+        return { ...s, alarmsSeen: seenOnLoad(p.alarmsSeen, s.alarms), tabs, ...showTab(tabs.find((t) => t.id === p.activeTab) ?? tabs[0]) }
       },
       storage,
       // A file the app cannot take in (merge or migration threw): keep it as it is instead of saving defaults over it.
@@ -1031,6 +1043,7 @@ export const useStore = create<State>()(
         flowSupply,
         eventsOn,
         eventsSeen,
+        alarmsSeen,
         replayHoldAi,
         replayHoldPatterns,
         updateCheck,
@@ -1055,6 +1068,7 @@ export const useStore = create<State>()(
         flowSupply,
         eventsOn,
         eventsSeen,
+        alarmsSeen,
         replayHoldAi,
         replayHoldPatterns,
         names,

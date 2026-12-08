@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { armBox, boxOp, pairWinner, partnerOf, scanBox, settlePairs } from './boxAlarm.ts'
-import type { Alarm } from './alarms.ts'
+import { seenFired, unseenFired, type Alarm } from './alarms.ts'
 import type { BoxDrawing } from '../renderer/src/lib/positionBox.ts'
 
 const box = (type: 'long' | 'short', entry: number, target: number, stop: number): BoxDrawing => ({
@@ -204,4 +204,18 @@ test('scanBox: an entry seen by a live price inside a bar does not open the bars
 test('settlePairs: a partner hit from before this side was armed does not switch it off', () => {
   const out = settlePairs([base('target', { createdAt: 500 }), base('stop', { triggeredAt: 300, triggeredPrice: 51 })])
   assert.equal(out[0].cancelledAt, undefined)
+})
+
+test('a box armed again after its firing was seen counts as new when it fires again', () => {
+  const fired = { ...base('target'), triggeredAt: 400, triggeredPrice: 56 }
+  const seen = seenFired([fired])
+  const again = armBox(fired, box('long', 53, 56, 51), 53.04, 500)
+  assert.equal(unseenFired([{ ...again, triggeredAt: 600, triggeredPrice: 56 }], seen), 1)
+})
+
+test('a box armed again on a stale price starts a new round after its firing', () => {
+  const fired = { ...base('target'), createdAt: 500, triggeredAt: 600, triggeredPrice: 56 }
+  const again = armBox(fired, box('long', 53, 56, 51), 53.04, 500)
+  assert.ok(again.createdAt > 600)
+  assert.equal(unseenFired([{ ...again, triggeredAt: 700, triggeredPrice: 56 }], seenFired([fired])), 1)
 })

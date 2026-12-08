@@ -8,6 +8,8 @@ import type { FeedStatus } from '../services/marketData'
 import { useQuotes, useStore, type Indicators } from '../store/useStore'
 import AlarmsModal from './AlarmsModal'
 import { IDLE, ON } from './barLook'
+import FiredBadge, { useFiredCount } from './FiredBadge'
+import { alarmLabel } from '../lib/alarmBadge'
 import { hideHint } from './BarHint'
 import CompanyInfoButton from './CompanyInfo'
 import Logo from './Logo'
@@ -20,8 +22,6 @@ import { indicatorsOn, SETUPS, setupOn, setupPatch, setupsOf } from '../lib/setu
 import { PATTERN_NAME } from '../../../shared/patterns'
 import { usePatternsUi } from '../store/patternsUi'
 
-/** The number beside an active button (alarms set, indicators on). */
-const Count = ({ n }: { n: number }) => <span className="rounded bg-accent/22 px-1 text-[11px] font-semibold leading-4 text-accent-soft">{n}</span>
 /** Thin line between the bar's groups. */
 const Sep = ({ className = '' }: { className?: string }) => <span aria-hidden className={`h-5 w-px shrink-0 bg-line ${className}`} />
 const BTN = 'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1'
@@ -82,13 +82,14 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
   const symbol = useStore((s) => s.symbol)
   const setSymbol = useStore((s) => s.setSymbol)
   const alarmCount = useStore((s) => armedCount(s.alarms, s.symbol))
+  const fired = useFiredCount()
   const indicatorCount = useStore((s) => indicatorsOn(s.indicators))
   const [menuOpen, setMenuOpen] = useState(false)
   const [alarmsOpen, setAlarmsOpen] = useState(false)
   const bar = useBarFit()
   // A hint of the company button must not outlive it.
   useEffect(() => hideHint(), [symbol])
-  const alarmDetail = t('Kurs-Alarme für {symbol}', { symbol })
+  const alarmDetail = [t('Kurs-Alarme für {symbol}', { symbol }), ...(alarmCount || fired ? [alarmLabel(alarmCount, fired)] : [])].join('\n')
   const indicatorDetail = t('Indikatoren, Setups und Kerzenmuster')
 
   return (
@@ -116,17 +117,18 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
 
       <AddToWatchlist symbol={symbol} />
       {!isCrypto(symbol) && <CompanyInfoButton symbol={symbol} />}
-      {/* Alarms of the open symbol (also in the watchlist's right-click menu); the number counts those still waiting. */}
+      {/* Alarms of the open symbol (also in the watchlist's right-click menu): on while some wait; the badge counts
+          firings not yet seen (no number for the waiting ones, it would read as fired). */}
       <button
         onClick={() => setAlarmsOpen(true)}
         data-hint={t('Alarme')}
         data-hint-detail={alarmDetail}
         aria-description={alarmDetail}
-        aria-label={alarmCount ? `${t('Alarme')} (${alarmCount})` : t('Alarme')}
-        className={`${BTN} ${alarmCount ? ON : IDLE}`}
+        aria-label={alarmLabel(alarmCount, fired)}
+        className={`${BTN} relative ${alarmCount ? ON : IDLE}`}
       >
         <Bell size={15} />
-        {alarmCount > 0 && <Count n={alarmCount} />}
+        <FiredBadge n={fired} />
       </button>
       <Sep />
 
@@ -144,7 +146,6 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
         >
           <Activity size={15} />
           <span className="in-data-icons:hidden">{t('Indikatoren')}</span>
-          {indicatorCount > 0 && <Count n={indicatorCount} />}
           <ChevronDown size={12} className="-ml-0.5 opacity-70" />
         </button>
         {menuOpen && <IndicatorMenu onClose={() => setMenuOpen(false)} />}

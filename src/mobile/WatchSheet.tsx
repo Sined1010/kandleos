@@ -16,6 +16,7 @@ import {
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { t } from '../shared/i18n'
 import { isCrypto } from '../shared/types'
+import { ON } from '../renderer/src/components/barLook'
 import { InfoPanel } from '../renderer/src/components/CompanyInfo'
 import { ExtIcon, extTitle, MarketDot } from '../renderer/src/components/MarketBadge'
 import SymbolSearch from '../renderer/src/components/SymbolSearch'
@@ -319,7 +320,7 @@ function HeadButton(p: { onClick(): void; label: string; on?: boolean; children:
   return (
     <button type="button" onClick={p.onClick} aria-label={p.label} aria-pressed={p.on} className="flex h-11 w-11 items-center justify-center">
       <span
-        className={`flex h-9 w-9 items-center justify-center rounded-[10px] ring-1 ${p.on ? 'bg-accent/15 text-white ring-accent' : 'text-muted ring-line'}`}
+        className={`flex h-9 w-9 items-center justify-center rounded-[10px] ring-1 ring-line ${p.on ? ON : 'text-muted'}`}
       >
         {p.children}
       </span>

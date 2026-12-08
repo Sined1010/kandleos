@@ -1,5 +1,6 @@
 import { Bell, Check, ChevronDown, Maximize, Minimize, MoreVertical, Pencil, SlidersHorizontal } from 'lucide-react'
 import { useState, type MouseEvent } from 'react'
+import { armedCount } from '../shared/alarms'
 import { t } from '../shared/i18n'
 import { tfLabel } from '../shared/types'
 import MarketBadge, { ExtIcon, extTitle } from '../renderer/src/components/MarketBadge'
@@ -9,6 +10,10 @@ import { usePcStatus } from '../renderer/src/lib/pcStatus'
 import { metaFor, useChartMeta } from '../renderer/src/store/chartMeta'
 import { useQuotes, useStore } from '../renderer/src/store/useStore'
 import { useUnseen } from '../renderer/src/components/EventsButton'
+import { ON } from '../renderer/src/components/barLook'
+import FiredBadge, { useFiredCount } from '../renderer/src/components/FiredBadge'
+import { alarmLabel } from '../renderer/src/lib/alarmBadge'
+import { indicatorsOn } from '../renderer/src/lib/setups'
 import ActionMenu, { type ActionItem } from './ActionMenu'
 import AskDialog, { type Ask } from './AskDialog'
 import WatchStar, { removeFromWatchlist } from '../renderer/src/components/WatchStar'
@@ -19,7 +24,9 @@ import { useBack } from './useBack'
 
 /** Below the clicked element: where a popup under a header button starts. */
 const below = (e: MouseEvent<HTMLElement>) => e.currentTarget.getBoundingClientRect().bottom + 6
-const cell = 'flex h-10 min-w-0 items-center justify-center gap-1 rounded-[10px] bg-bg text-muted ring-1 ring-line active:bg-line active:text-white'
+const cell = 'relative flex h-10 min-w-0 items-center justify-center gap-1 rounded-[10px] ring-1 ring-line active:bg-line active:text-white'
+/** A cell's look: on (indicators on, alarms set) like the PC bar, else quiet. Never both, they would fight. */
+const look = (on: boolean) => `${cell} ${on ? ON : 'bg-bg text-muted'}`
 
 /**
  * The phone's header: tab button, name with star, market state and PC, price with currency, ⋮; below it six equal
@@ -37,6 +44,9 @@ export default function MobileHeader(p: { drawing: boolean; onDraw(): void; onMe
   const source = useStore((s) => s.stockSource) ?? 'none'
   const stockError = useQuotes((s) => (source === 'none' ? null : s.stockError))
   const unseen = useUnseen(symbol).length
+  const armed = useStore((s) => armedCount(s.alarms, s.symbol))
+  const fired = useFiredCount()
+  const indicatorCount = useStore((s) => indicatorsOn(s.indicators))
   const [grid, setGrid] = useState<number | null>(null)
   const [indicators, setIndicators] = useState<number | null>(null)
   const [menu, setMenu] = useState<{ title: string; items: ActionItem[] } | null>(null)
@@ -129,7 +139,7 @@ export default function MobileHeader(p: { drawing: boolean; onDraw(): void; onMe
           onClick={p.onDraw}
           aria-label={p.drawing ? t('Zeichnen beenden') : t('Zeichnen')}
           aria-pressed={p.drawing}
-          className={`${cell} ${p.drawing ? 'bg-brand text-white' : ''}`}
+          className={`${cell} ${p.drawing ? 'bg-brand text-white' : 'bg-bg text-muted'}`}
         >
           {p.drawing ? <Check size={18} /> : <Pencil size={18} />}
         </button>
@@ -139,16 +149,18 @@ export default function MobileHeader(p: { drawing: boolean; onDraw(): void; onMe
             const top = below(e)
             setIndicators((o) => (o === null ? top : null))
           }}
-          aria-label={t('Indikatoren')}
+          aria-label={indicatorCount ? `${t('Indikatoren')} (${indicatorCount})` : t('Indikatoren')}
           aria-expanded={indicators !== null}
-          className={cell}
+          className={look(indicatorCount > 0)}
         >
           <SlidersHorizontal size={18} />
         </button>
-        <button onClick={p.onAlarm} aria-label={t('Kurs-Alarme')} className={cell}>
+        {/* On while alarms of this symbol wait (no number: it would read as fired); the badge counts firings not yet seen. */}
+        <button onClick={p.onAlarm} aria-label={alarmLabel(armed, fired)} className={look(armed > 0)}>
           <Bell size={18} />
+          <FiredBadge n={fired} />
         </button>
-        <button onClick={p.onFull} aria-label={t('Vollbild')} className={cell}>
+        <button onClick={p.onFull} aria-label={t('Vollbild')} className={look(false)}>
           <Maximize size={18} />
         </button>
         {/* ChartArea renders the forecast button in here (it owns the forecast's state). */}
