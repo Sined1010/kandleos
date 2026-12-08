@@ -202,6 +202,10 @@ export default function DrawingToolbar() {
   // "auto": the bar lies over the chart, opened (names beside the icons) while the mouse rests on it.
   const [opened, setOpened] = useState(false)
   const expanded = auto && opened
+  /** "auto": a row (tool or action) is the icon's 32 px closed and widens with the bar, so its look spans the row. */
+  const grow = `transition-[width,background-color,color,box-shadow] duration-200 ease-out motion-reduce:transition-none ${expanded ? 'w-[155px]' : 'w-8'}`
+  /** "auto": a name beside its icon, revealed as the bar opens. */
+  const fade = `transition-opacity duration-200 ease-out motion-reduce:transition-none ${expanded ? 'opacity-100' : 'opacity-0'}`
   const openRef = useRef(expanded)
   openRef.current = expanded
   const slide = useRef(0)
@@ -356,7 +360,7 @@ export default function DrawingToolbar() {
           aria-description={detail || undefined}
           aria-pressed={on}
           {...hint(`${t(NAME[id])}${label ? ` · ${t(label)}` : ''}`, [detail, more].filter(Boolean).join('\n') || undefined)}
-          className={`relative flex h-8 items-center rounded-lg transition ${wide ? `w-full gap-2.5 pl-2 text-left text-[12.5px] ${group ? 'pr-5' : 'pr-1'}` : 'w-8 justify-center'} ${look}`}
+          className={`relative flex h-8 items-center rounded-lg transition ${wide ? `w-full gap-2.5 pl-2 text-left text-[12.5px] ${group ? 'pr-5' : 'pr-1'}` : 'w-8 justify-center'} ${auto ? '' : look}`}
         >
           <Icon size={wide ? 16 : 17} className="shrink-0" />
           {wide && (
@@ -392,18 +396,19 @@ export default function DrawingToolbar() {
           {buttons}
         </div>
       )
-    // "auto": the icon button as in the narrow bar, the name beside it at its final width, revealed as the bar opens.
+    // "auto": the icon button as in the narrow bar, the name beside it at its final width, revealed as the bar opens;
+    // the row carries the look, so hover and the chosen tool cover the whole row as in the bar with names.
     return (
-      <div key={i} data-slot={group ?? ''} className="flex shrink-0 items-center gap-2" onContextMenu={menu}>
+      <div key={i} data-slot={group ?? ''} className={`flex shrink-0 items-center gap-2 rounded-lg ${grow} ${look}`} onContextMenu={menu}>
         <div className="relative shrink-0">{buttons}</div>
-        {/* Names fade in with the slide; group rows leave room for the arrow (6 + 32 + 8 + 90 + 8 + 20 = 164 of 168 px). */}
+        {/* Group rows leave room for the arrow (32 + 8 + 87 + 8 + 20 = 155 px, the bar with names' row). */}
         <span
           aria-hidden
           onClick={() => setTool(id)}
-          className={`flex ${group ? 'w-[90px]' : 'w-[118px]'} shrink-0 flex-col text-[12.5px] leading-tight transition-opacity duration-200 ease-out motion-reduce:transition-none ${expanded ? 'opacity-100' : 'opacity-0'} ${on ? 'text-white' : 'text-slate-300 hover:text-white'}`}
+          className={`flex ${group ? 'w-[87px]' : 'w-[115px]'} shrink-0 flex-col text-[12.5px] leading-tight ${fade} ${on ? 'text-white' : 'text-slate-300'}`}
         >
           <span className="truncate">{t(BAR_NAME[id] ?? NAME[id])}</span>
-          {label && <span className="truncate text-[10px] text-muted">{t(label)}</span>}
+          {label && <span className={`truncate text-[10px] ${on ? 'text-indigo-100' : 'text-muted'}`}>{t(label)}</span>}
         </span>
         {/* Until the bar has slid shut, so the corner triangles never show in the wide bar. */}
         {group && lifted && (
@@ -422,7 +427,7 @@ export default function DrawingToolbar() {
             aria-label={t('Weitere Werkzeuge: {group}', { group: t(label!) })}
             aria-haspopup="menu"
             aria-expanded={list?.group === group}
-            className={`flex h-8 w-5 shrink-0 items-center justify-center rounded-md ${list?.group === group ? 'text-white' : 'text-muted hover:text-white'}`}
+            className={`flex h-8 w-5 shrink-0 items-center justify-center rounded-md ${on || list?.group === group ? 'text-white' : 'text-muted hover:text-white'}`}
           >
             <ChevronRight size={14} />
           </button>
@@ -431,8 +436,11 @@ export default function DrawingToolbar() {
     )
   }
 
-  const act = `flex ${wide ? 'h-8 w-7' : 'h-8 w-8'} shrink-0 items-center justify-center rounded-lg transition`
+  // "auto": an action is a row like the tools', its icon where the narrow bar has it (first child: ON tints it).
+  const act = auto ? `flex h-8 shrink-0 items-center gap-2 rounded-lg text-left text-[12.5px] ${grow}` : `flex ${wide ? 'h-8 w-7' : 'h-8 w-8'} shrink-0 items-center justify-center rounded-lg transition`
   const size = wide ? 16 : 17
+  const iconAt = auto ? 'mx-[7.5px] shrink-0' : undefined
+  const actName = (name: string) => auto && <span aria-hidden className={`w-[115px] shrink-0 truncate text-slate-300 ${fade}`}>{name}</span>
   const open = list && GROUPS.find((g) => g.id === list.group)!
   const ModeIcon = MODES.find(([m]) => m === mode)![1]
   const modeName = t(MODES.find(([m]) => m === mode)![2])
@@ -456,12 +464,14 @@ export default function DrawingToolbar() {
           : `${act} text-muted hover:bg-line hover:text-white`
       }
     >
-      <ModeIcon size={size} className={wide ? 'shrink-0 text-muted' : undefined} />
+      <ModeIcon size={size} className={wide ? 'shrink-0 text-muted' : iconAt} />
       {wide && t('Zeichenwerkzeuge')}
+      {actName(t('Zeichenwerkzeuge'))}
     </button>
   )
   // In "auto" the separators keep the narrow bar's place (centred in its 44 px) while the bar is left-aligned.
-  const line = `my-0.5 h-px shrink-0 bg-line ${wide ? 'mx-1' : auto ? 'ml-1 w-6' : 'w-6'}`
+  // 37 px inside the closed bar − 4 − 9 = 24 px; open it spans the bar as with names.
+  const line = `my-0.5 h-px shrink-0 bg-line ${wide ? 'mx-1' : auto ? 'ml-1 mr-[9px]' : 'w-6'}`
   const bar = (
     // Fits a 600 px window. With less room (app zoom) only the tools scroll; the actions below stay in view.
     // "auto": over the chart while open (lifted), widened by `width` only: a transform would move the fixed lists.
@@ -493,7 +503,8 @@ export default function DrawingToolbar() {
           aria-pressed={magnet}
           className={`${act} ${magnet ? ON : IDLE}`}
         >
-          <Magnet size={size} />
+          <Magnet size={size} className={iconAt} />
+          {actName(t('Magnet'))}
         </button>
         <button
           onClick={() => stepBack()}
@@ -502,7 +513,8 @@ export default function DrawingToolbar() {
           aria-label={t('Rückgängig')}
           className={`${act} text-muted enabled:hover:bg-line enabled:hover:text-white disabled:opacity-30`}
         >
-          <Undo2 size={size} />
+          <Undo2 size={size} className={iconAt} />
+          {actName(t('Rückgängig'))}
         </button>
         <button
           onClick={() => stepBack(true)}
@@ -511,7 +523,8 @@ export default function DrawingToolbar() {
           aria-label={t('Wiederholen')}
           className={`${act} text-muted enabled:hover:bg-line enabled:hover:text-white disabled:opacity-30`}
         >
-          <Redo2 size={size} />
+          <Redo2 size={size} className={iconAt} />
+          {actName(t('Wiederholen'))}
         </button>
         {/* Always in place, greyed out without a selection, so the buttons below never move. */}
         <button
@@ -521,7 +534,8 @@ export default function DrawingToolbar() {
           aria-label={t('Ausgewählte Zeichnung löschen')}
           className={`${act} text-down enabled:hover:bg-line disabled:text-muted disabled:opacity-30`}
         >
-          <X size={size} />
+          <X size={size} className={iconAt} />
+          {actName(t('Auswahl löschen'))}
         </button>
         <button
           onClick={async () => count && !refusedBack((shownDrawings(useStore.getState()) ?? []).map((d) => d.id)) && (await ask(t('Alle {count} Zeichnungen für {symbol} löschen?', { count, symbol }), t('Löschen'), { danger: true })) && deleteWithNote(clearDrawings, count)}
@@ -530,7 +544,8 @@ export default function DrawingToolbar() {
           aria-label={t('Alle Zeichnungen löschen')}
           className={`${act} text-muted enabled:hover:bg-line enabled:hover:text-down disabled:opacity-30`}
         >
-          <Trash2 size={size} />
+          <Trash2 size={size} className={iconAt} />
+          {actName(t('Alle löschen'))}
         </button>
         {!wide && modeButton}
       </div>

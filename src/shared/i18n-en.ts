@@ -287,6 +287,8 @@ export const EN: Record<string, string> = {
   'Alle {count} Zeichnungen für {symbol} löschen?': 'Delete all {count} drawings for {symbol}?',
   'Alle Zeichnungen für {symbol} löschen': 'Delete all drawings for {symbol}',
   'Alle Zeichnungen löschen': 'Delete all drawings',
+  'Auswahl löschen': 'Delete selection',
+  'Alle löschen': 'Delete all',
   '{n} Kerzen': '{n} candles',
   'Vollbild (Umschalt+F)': 'Full screen (Shift+F)',
   'Vollbild beenden (Esc)': 'Exit full screen (Esc)',
