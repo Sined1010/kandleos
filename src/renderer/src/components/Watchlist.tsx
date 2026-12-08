@@ -547,7 +547,8 @@ function FolderSection(props: SectionProps) {
         endDrag()
       }}
       // Another folder lights up as a whole; within the own folder only the insertion line shows.
-      className={dropTarget && dragged?.from !== f.id ? 'bg-accent/10 ring-1 ring-inset ring-accent' : ''}
+      // Dashed, so a drop target does not look like the chosen row or tile (solid purple).
+      className={dropTarget && dragged?.from !== f.id ? 'bg-accent/10 outline-1 -outline-offset-1 outline-dashed outline-accent' : ''}
     >
       {headMenu && (
         <Menu
@@ -568,7 +569,7 @@ function FolderSection(props: SectionProps) {
         />
       )}
       <div
-        className={`group/head flex items-center gap-1 px-2 ${onBack ? 'mb-1 border-b border-line py-1.5' : 'pb-1 pt-3'} ${headMenu ? 'bg-line' : 'hover:bg-line'}`}
+        className={`group/head flex items-center gap-1 pl-2 ${onBack ? 'pr-4' : 'pr-3'} ${onBack ? 'mb-1 border-b border-line py-1.5' : 'pb-1 pt-3'} ${headMenu ? 'bg-line' : 'hover:bg-line'}`}
         onContextMenu={(e) => {
           e.preventDefault()
           if (!editing) setHeadMenu({ x: e.clientX, y: e.clientY })
@@ -589,7 +590,8 @@ function FolderSection(props: SectionProps) {
             data-hint={t('Zurück zu den Ordnern')}
             aria-label={t('Zurück zu den Ordnern')}
             className={`rounded border px-1 py-0.5 ${
-              springing ? 'border-accent bg-accent/20 text-white' : 'border-line text-muted hover:bg-line hover:text-white'
+              // border-line would vanish on the grey header (hover, open menu).
+              springing ? 'border-accent bg-accent/20 text-white' : 'border-muted/30 text-muted hover:bg-line hover:text-white'
             }`}
           >
             <ArrowLeft size={14} />
@@ -622,24 +624,33 @@ function FolderSection(props: SectionProps) {
             {f.name} <span className="font-normal text-muted/50">{f.symbols.length}</span>
           </span>
         )}
-        <AvgText avg={avg} className="shrink-0 pl-1 text-[11px]" />
-        {!editing && (
-          // Opacity, not hidden: the keyboard still reaches it. Stays while its menu is open.
-          <button
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect()
-              setHeadMenu({ x: r.left, y: r.bottom + 4 })
-            }}
-            aria-label={t('Aktionen für {symbol}', { symbol: f.name })}
-            aria-haspopup="menu"
-            aria-expanded={!!headMenu}
-            className={`shrink-0 rounded px-1 text-muted hover:text-white focus-visible:text-white ${
-              headMenu ? '' : 'opacity-0 focus-visible:opacity-100 group-hover/head:opacity-100'
+        {/* Ø and "⋯" share one spot like a row's change and "⋯" (RowEnd), so Ø lines up with the rows' pills. */}
+        <span className="group/end grid shrink-0 items-center">
+          <AvgText
+            avg={avg}
+            className={`col-start-1 row-start-1 justify-self-end pl-1 text-[11px] ${
+              editing ? '' : headMenu ? 'opacity-0' : 'group-hover/head:opacity-0 group-has-[button:focus-visible]/end:opacity-0'
             }`}
-          >
-            <Ellipsis size={15} />
-          </button>
-        )}
+          />
+          {!editing && (
+            // Opacity, not hidden: the keyboard still reaches it. Stays while its menu is open. relative: the faded Ø
+            // (opacity < 1) is painted above unpositioned siblings and would catch the click.
+            <button
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                setHeadMenu({ x: r.left, y: r.bottom + 4 })
+              }}
+              aria-label={t('Aktionen für {symbol}', { symbol: f.name })}
+              aria-haspopup="menu"
+              aria-expanded={!!headMenu}
+              className={`relative col-start-1 row-start-1 justify-self-end rounded px-1 text-muted hover:text-white focus-visible:text-white ${
+                headMenu ? '' : 'opacity-0 focus-visible:opacity-100 group-hover/head:opacity-100'
+              }`}
+            >
+              <Ellipsis size={15} />
+            </button>
+          )}
+        </span>
       </div>
 
       {adding && (
@@ -656,7 +667,7 @@ function FolderSection(props: SectionProps) {
       )}
 
       {shown && !f.symbols.length && !adding && (
-        <div className="px-7 pb-2 pt-0.5 text-xs text-muted/60">
+        <div className="px-7 pb-2 pt-0.5 text-xs text-muted">
           <button
             onClick={startAdding}
             className="-ml-1 inline-flex items-center gap-1 rounded-md bg-accent/10 px-1.5 py-0.5 text-accent-soft hover:bg-accent/20"
@@ -1029,8 +1040,11 @@ function FolderGrid({ folders, editing, onOpen, onEdit, onEditDone, onAdd, focus
             drag.current = null
             setOver(null)
           }}
-          className={`group/tile relative flex cursor-pointer flex-col items-center gap-1 rounded-md px-1 pb-1.5 pt-2.5 outline-none focus-visible:ring-1 focus-visible:ring-accent ${
-            over === f.id ? 'bg-accent/10 ring-1 ring-accent' : menu?.folder.id === f.id ? 'bg-line' : 'hover:bg-line'
+          className={`group/tile relative flex cursor-pointer flex-col items-center gap-1 rounded-md px-1 pb-1.5 pt-2.5 focus-visible:ring-1 focus-visible:ring-accent ${
+            // outline-none would switch the drop target's dashed outline off, so only the other states carry it.
+            over === f.id
+              ? 'bg-accent/10 outline-1 -outline-offset-1 outline-dashed outline-accent'
+              : `outline-none ${menu?.folder.id === f.id ? 'bg-line' : 'hover:bg-line'}`
           }`}
         >
           <span className="relative block h-9 w-12">

@@ -12,6 +12,8 @@
   --color-muted: #8b91ad;
   --color-up: #14b8a6;
   --color-down: #f43f5e;
+  /* Red for small numbers on tinted or grey backgrounds (change pills, Ø): the candle red falls below 4.5:1 there. */
+  --color-down-soft: #fb7185;
   --color-accent: #7c7ff7;
   /* "On"/"chosen" in calm purple (menus, bar buttons): text and icon; the strong gradient stays for actions. */
   --color-accent-soft: #c3c4fc;

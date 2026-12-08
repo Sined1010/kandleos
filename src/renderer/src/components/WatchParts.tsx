@@ -16,7 +16,7 @@ const known = (c?: number): c is number => c !== undefined && Number.isFinite(c)
 
 /** The day change as a coloured pill; "—" without a quote. */
 export function ChangePill({ change, className = '' }: { change?: number; className?: string }) {
-  const color = !known(change) ? 'text-muted' : change >= 0 ? 'bg-up/15 text-up' : 'bg-down/15 text-down'
+  const color = !known(change) ? 'text-muted' : change >= 0 ? 'bg-up/15 text-up' : 'bg-down/15 text-down-soft'
   return (
     <span className={`rounded-md text-center font-semibold tabular-nums ${color} ${className}`}>{known(change) ? formatChange(change) : '—'}</span>
   )
@@ -40,7 +40,7 @@ export const round2 = (x?: number): number | undefined => (x === undefined ? und
 /** "Ø +1.23%" in the direction's colour; nothing without quotes. */
 export function AvgText({ avg, className = '' }: { avg?: number; className?: string }) {
   if (avg === undefined) return null
-  return <span className={`whitespace-nowrap font-semibold tabular-nums ${avg >= 0 ? 'text-up' : 'text-down'} ${className}`}>Ø {formatChange(avg)}</span>
+  return <span className={`whitespace-nowrap font-semibold tabular-nums ${avg >= 0 ? 'text-up' : 'text-down-soft'} ${className}`}>Ø {formatChange(avg)}</span>
 }
 
 /** A folder's average change with its own subscription, for places that do not subscribe to the folder's quotes. */

@@ -1393,8 +1393,8 @@ export const EN: Record<string, string> = {
 
   // Bar replay (PC)
   Replay: 'Replay',
-  'Replay: an einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen':
-    'Replay: jump to a point in the past and let the candles play on one by one',
+  'An einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen':
+    'Jump to a point in the past and let the candles play on one by one',
   'Kerze im Chart anklicken oder Datum wählen': 'Click a candle in the chart or pick a date',
   Startzeitpunkt: 'Starting point',
   Starten: 'Start',

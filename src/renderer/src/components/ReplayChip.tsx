@@ -31,9 +31,9 @@ export default function ReplayChip() {
         onClick={startOrEnd}
         aria-pressed={active}
         aria-label={t('Replay')}
-        data-hint=""
-        data-hint-detail={t('Replay: an einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen')}
-        aria-description={t('Replay: an einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen')}
+        data-hint={t('Replay')}
+        data-hint-detail={t('An einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen')}
+        aria-description={t('An einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen')}
         className={`inline-flex items-center gap-1 rounded-l-md py-0.5 pl-1.5 pr-1 ${active ? '' : 'hover:text-white'}`}
       >
         <Rewind size={12} />
