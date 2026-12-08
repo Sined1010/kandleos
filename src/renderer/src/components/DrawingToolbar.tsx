@@ -399,12 +399,18 @@ export default function DrawingToolbar() {
     // "auto": the icon button as in the narrow bar, the name beside it at its final width, revealed as the bar opens;
     // the row carries the look, so hover and the chosen tool cover the whole row as in the bar with names.
     return (
-      <div key={i} data-slot={group ?? ''} className={`flex shrink-0 items-center gap-2 rounded-lg ${grow} ${look}`} onContextMenu={menu}>
+      <div
+        key={i}
+        data-slot={group ?? ''}
+        // The whole lit row picks the tool (name, gaps), as the one button of the bar with names; its buttons act themselves.
+        onClick={(e) => !(e.target as Element).closest('button') && setTool(id)}
+        className={`flex shrink-0 items-center gap-2 rounded-lg ${grow} ${look}`}
+        onContextMenu={menu}
+      >
         <div className="relative shrink-0">{buttons}</div>
         {/* Group rows leave room for the arrow (32 + 8 + 87 + 8 + 20 = 155 px, the bar with names' row). */}
         <span
           aria-hidden
-          onClick={() => setTool(id)}
           className={`flex ${group ? 'w-[87px]' : 'w-[115px]'} shrink-0 flex-col text-[12.5px] leading-tight ${fade} ${on ? 'text-white' : 'text-slate-300'}`}
         >
           <span className="truncate">{t(BAR_NAME[id] ?? NAME[id])}</span>
