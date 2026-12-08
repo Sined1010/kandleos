@@ -18,5 +18,7 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- Android 12+ splash (also the compat library's): night blue instead of the system's light or dark default. -->
+        <item name="windowSplashScreenBackground">#0a0c16</item>
     </style>
 </resources>
