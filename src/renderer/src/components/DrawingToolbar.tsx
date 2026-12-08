@@ -41,7 +41,7 @@ import { ask } from '../../../mobile/MessageBox'
 import { hideNotice, notice } from '../../../mobile/Notice'
 import { IS_MOBILE } from '../lib/platform'
 import { lockedBack } from '../lib/practice'
-import { BAR, barMode, GROUPS, groupOf, hintDetail, shownTool, type BarMode, type GroupId, type Slot } from '../lib/toolGroups'
+import { BAR, barMode, GROUPS, groupOf, hintDetail, nearAny, shownTool, type BarMode, type GroupId, type Slot } from '../lib/toolGroups'
 import { isTop } from '../lib/undo'
 import { historyKey, replayOf, shownDrawings, useStore, type Tool } from '../store/useStore'
 
@@ -109,6 +109,11 @@ const NARROW = 44
 const WIDE = 168
 const OPEN_MS = 300
 const CLOSE_MS = 150
+/** How long "auto" slides open or shut (width, shadow and names together). */
+const SLIDE_MS = 200
+/** Rest on a group's arrow in "auto" before its list opens; away from arrow and list that long closes it again. */
+const PEEK_MS = 150
+const UNPEEK_MS = 200
 const clicks = (id: Exclude<Tool, 'cursor'>): string => (CLICKS[id] === 1 ? t('1 Klick') : t('{n} Klicks', { n: CLICKS[id] }))
 
 /** Stepped back in replay, a change to a box with a practice trade is refused with a note (lib/practice.ts lockedBack). */
@@ -181,7 +186,14 @@ export default function DrawingToolbar() {
   const navRef = useRef<HTMLElement>(null)
   /** The button the list was opened from; focus goes back to it when the list closes. */
   const opener = useRef<HTMLElement | null>(null)
-  const [list, setList] = useState<{ group: GroupId; top: number } | null>(null)
+  /** byHover: opened by resting on its arrow ("auto"); it closes again once the mouse is away from arrow and list. */
+  const [list, setList] = useState<{ group: GroupId; top: number; byHover: boolean } | null>(null)
+  const peek = useRef(0)
+  const unpeek = useRef(0)
+  /** The arrow a list was opened from by hovering. */
+  const peekArrow = useRef<HTMLElement | null>(null)
+  /** The arrow under the mouse when a list closed: it opens nothing by resting until the mouse has left it once. */
+  const held = useRef<Element | null>(null)
   const [tip, setTip] = useState<Tip | null>(null)
   const timer = useRef(0)
   /** The mode menu's top, while it is open. */
@@ -204,7 +216,7 @@ export default function DrawingToolbar() {
   useLayoutEffect(() => {
     clearTimeout(lower.current)
     if (expanded) setLifted(true)
-    else lower.current = window.setTimeout(() => setLifted(false), CLOSE_MS + 50)
+    else lower.current = window.setTimeout(() => setLifted(false), SLIDE_MS + 50)
   }, [expanded])
   /** A menu or window of another part is open: the bar does not open over it. */
   const othersOpen = () => [...document.querySelectorAll('[role=menu], [role=dialog]')].some((el) => !navRef.current?.contains(el))
@@ -221,7 +233,14 @@ export default function DrawingToolbar() {
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [list, modeAt])
-  useEffect(() => () => (clearTimeout(timer.current), clearTimeout(slide.current), clearTimeout(lower.current)), [])
+  useEffect(() => () => (clearTimeout(timer.current), clearTimeout(slide.current), clearTimeout(lower.current), clearTimeout(peek.current), clearTimeout(unpeek.current)), [])
+  useEffect(() => {
+    if (list) return
+    clearTimeout(unpeek.current)
+    unpeek.current = 0
+    const p = pointer.current
+    held.current = (p && document.elementFromPoint(p.x, p.y)?.closest('[aria-haspopup=menu]')) || null
+  }, [list])
   const openSoon = () => {
     clearTimeout(slide.current)
     // Another menu or window open: try again while the mouse stays (leaving clears the timer).
@@ -254,11 +273,17 @@ export default function DrawingToolbar() {
         onPointerLeave: () => {
           // With a list open this can only be the mouse leaving the window: remembered for when the list closes.
           pointer.current = null
+          if (list?.byHover) setList(null)
           if (busy) return
           clearTimeout(slide.current)
           if (opened) closeSoon()
         },
-        onPointerMove: (e: React.PointerEvent) => void (e.pointerType === 'mouse' && (pointer.current = { x: e.clientX, y: e.clientY }))
+        onPointerMove: (e: React.PointerEvent) => {
+          if (e.pointerType !== 'mouse') return
+          pointer.current = { x: e.clientX, y: e.clientY }
+          // Backdrop and list lie inside the bar, so their moves arrive here too.
+          if (list?.byHover) watchPeek(e)
+        }
       }
     : {}
 
@@ -281,13 +306,24 @@ export default function DrawingToolbar() {
     onPointerLeave: () => (clearTimeout(timer.current), setTip(null)),
     onPointerDown: () => (clearTimeout(timer.current), setTip(null))
   })
-  const openList = (group: GroupId, el: HTMLElement) => {
+  const openList = (group: GroupId, el: HTMLElement, byHover = false) => {
+    // A pending hover open or close belongs to the list before; this one is opened anew.
+    clearTimeout(peek.current)
+    clearTimeout(unpeek.current)
+    unpeek.current = 0
     clearTimeout(timer.current)
     clearTimeout(slide.current)
     setTip(null)
     const box = el.closest<HTMLElement>('[data-slot]')!
     opener.current = box.querySelector('button')
-    setList({ group, top: box.getBoundingClientRect().top })
+    peekArrow.current = byHover ? el : null
+    setList({ group, top: box.getBoundingClientRect().top, byHover })
+  }
+  /** A list opened by hovering closes once the mouse stays away from arrow and list. */
+  const watchPeek = (e: React.PointerEvent) => {
+    const rects = [navRef.current?.querySelector('[role=menu]'), peekArrow.current].flatMap((el) => (el ? [el.getBoundingClientRect()] : []))
+    if (nearAny({ x: e.clientX, y: e.clientY }, rects, 8)) return void (clearTimeout(unpeek.current), (unpeek.current = 0))
+    if (!unpeek.current) unpeek.current = window.setTimeout(() => ((unpeek.current = 0), setList((l) => (l?.byHover ? null : l))), UNPEEK_MS)
   }
   /** Right-click on the backdrop of an open list: straight to the list of the group under the pointer, if any. */
   const reopenAt = (x: number, y: number) => {
@@ -331,7 +367,7 @@ export default function DrawingToolbar() {
           )}
           {trade && dot}
         </button>
-        {group && (
+        {group && !(auto && lifted) && (
           <button
             // While the list is open the backdrop covers this button, so a click here only ever opens it.
             onClick={(e) => openList(group, e.currentTarget)}
@@ -360,14 +396,37 @@ export default function DrawingToolbar() {
     return (
       <div key={i} data-slot={group ?? ''} className="flex shrink-0 items-center gap-2" onContextMenu={menu}>
         <div className="relative shrink-0">{buttons}</div>
+        {/* Names fade in with the slide; group rows leave room for the arrow (6 + 32 + 8 + 90 + 8 + 20 = 164 of 168 px). */}
         <span
           aria-hidden
           onClick={() => setTool(id)}
-          className={`flex w-[118px] shrink-0 flex-col text-[12.5px] leading-tight ${on ? 'text-white' : 'text-slate-300 hover:text-white'}`}
+          className={`flex ${group ? 'w-[90px]' : 'w-[118px]'} shrink-0 flex-col text-[12.5px] leading-tight transition-opacity duration-200 ease-out motion-reduce:transition-none ${expanded ? 'opacity-100' : 'opacity-0'} ${on ? 'text-white' : 'text-slate-300 hover:text-white'}`}
         >
           <span className="truncate">{t(BAR_NAME[id] ?? NAME[id])}</span>
           {label && <span className="truncate text-[10px] text-muted">{t(label)}</span>}
         </span>
+        {/* Until the bar has slid shut, so the corner triangles never show in the wide bar. */}
+        {group && lifted && (
+          <button
+            // Resting on it opens the list (mouse only, no button held); a click opens it at once.
+            onClick={(e) => (clearTimeout(peek.current), openList(group, e.currentTarget))}
+            onPointerEnter={(e) => {
+              if (e.pointerType !== 'mouse' || e.buttons || held.current === e.currentTarget) return
+              const el = e.currentTarget
+              clearTimeout(peek.current)
+              // Not once the bar closed meanwhile (the arrow is gone then).
+              peek.current = window.setTimeout(() => openRef.current && el.isConnected && openList(group, el, true), PEEK_MS)
+            }}
+            onPointerLeave={(e) => (clearTimeout(peek.current), held.current === e.currentTarget && (held.current = null))}
+            onPointerDown={() => clearTimeout(peek.current)}
+            aria-label={t('Weitere Werkzeuge: {group}', { group: t(label!) })}
+            aria-haspopup="menu"
+            aria-expanded={list?.group === group}
+            className={`flex h-8 w-5 shrink-0 items-center justify-center rounded-md ${list?.group === group ? 'text-white' : 'text-muted hover:text-white'}`}
+          >
+            <ChevronRight size={14} />
+          </button>
+        )}
       </div>
     )
   }
@@ -413,7 +472,7 @@ export default function DrawingToolbar() {
         wide
           ? 'w-[168px] items-stretch px-1.5'
           : auto
-            ? `absolute inset-y-0 left-0 items-stretch overflow-hidden pl-1.5 transition-[width] duration-150 motion-reduce:transition-none ${lifted ? 'z-[45]' : ''} ${expanded ? 'w-[168px] shadow-xl shadow-black/40' : 'w-11'}`
+            ? `absolute inset-y-0 left-0 items-stretch overflow-hidden pl-1.5 shadow-black/40 transition-[width,box-shadow] duration-200 ease-out motion-reduce:transition-none ${lifted ? 'z-[45]' : ''} ${expanded ? 'w-[168px] shadow-xl' : 'w-11 shadow-none'}`
             : 'w-11 items-center'
       }`}
     >
@@ -508,6 +567,7 @@ export default function DrawingToolbar() {
           style={{ top: list.top, left: barRight() + 8 }}
           opener={opener.current}
           backdrop={{ className: 'fixed inset-0 z-40', onContextMenu: (e) => reopenAt(e.clientX, e.clientY) }}
+          pointer={list.byHover}
           rows={[
             { heading: t(open.label) },
             ...open.tools.map((id) => ({
@@ -524,7 +584,13 @@ export default function DrawingToolbar() {
               run: () => setTool(id)
             }))
           ]}
-          onClose={() => setList(null)}
+          // A click on the arrow of a list it opened by hovering lands on the backdrop: it keeps the list, now as if clicked.
+          onClose={(why) => {
+            const arrow = peekArrow.current?.getBoundingClientRect()
+            const p = pointer.current
+            if (why === 'outside' && list.byHover && arrow && p && nearAny(p, [arrow], 0)) setList({ ...list, byHover: false })
+            else setList(null)
+          }}
         />
       )}
       {tip && !list && (

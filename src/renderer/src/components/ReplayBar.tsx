@@ -1,4 +1,4 @@
-import { ChevronUp, CircleQuestionMark, Pause, Play, Settings, SkipForward, X } from 'lucide-react'
+import { ChevronUp, CircleQuestionMark, Pause, Play, Settings, SkipForward, TrendingDown, TrendingUp, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { locale, msg, t } from '../../../shared/i18n'
 import { ledger } from '../../../shared/practice'
@@ -17,6 +17,11 @@ import { resultColor, signedPct } from './PracticeCard'
 const SPEEDS = [1, 3, 10] as const
 const AHEAD = { loading: msg('Lade weitere Kerzen …'), end: msg('Gegenwart erreicht'), error: msg('Weitere Kerzen konnten nicht geladen werden') }
 const btn = 'rounded px-1.5 py-0.5 text-muted enabled:hover:bg-line enabled:hover:text-white disabled:opacity-40'
+/** The box tools are how one trades in replay; here as well as in the drawing bar's "Trade" group. */
+const TRADE = [
+  ['long', TrendingUp, msg('Long'), msg('Long-Position')],
+  ['short', TrendingDown, msg('Short'), msg('Short-Position')]
+] as const
 
 /** The bar at the bottom of the chart; shows the replay time itself. */
 export default function ReplayBar(p: {
@@ -38,6 +43,7 @@ export default function ReplayBar(p: {
   onHelp: () => void
 }): React.JSX.Element {
   const time = useStore((s) => replayOf(s)?.time)
+  const tool = useStore((s) => s.tool)
   const tf = useStore((s) => s.timeframe)
   const zone = useStore((s) => replayOf(s)?.timeZone)
   const [date, setDate] = useState('')
@@ -68,7 +74,8 @@ export default function ReplayBar(p: {
   return (
     <div
       onPointerDown={(e) => e.stopPropagation()}
-      className="flex items-center gap-1.5 rounded-lg bg-panel/90 px-2 py-1.5 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur"
+      // Wraps to a second line rather than reach past the chart (narrow window, long texts).
+      className="flex flex-wrap items-center justify-center gap-1.5 rounded-lg bg-panel/90 px-2 py-1.5 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur"
     >
       {p.mode === 'pick' ? (
         <form onSubmit={start} className="flex items-center gap-1.5">
@@ -87,6 +94,21 @@ export default function ReplayBar(p: {
         </form>
       ) : (
         <>
+          {TRADE.map(([id, Icon, name, full]) => (
+            <button
+              key={id}
+              onClick={() => useStore.getState().setTool(id)}
+              aria-pressed={tool === id}
+              aria-label={t(full)}
+              data-hint={`${t(full)} · ${t('Im Replay: setzt einen Übungs-Trade')}`}
+              className={`flex items-center gap-1 rounded px-1.5 py-0.5 ${tool === id ? 'bg-brand text-white' : 'text-muted hover:bg-line hover:text-white'}`}
+            >
+              <Icon size={14} />
+              {/* Words only from 1200 px: in the narrowest window (1000 px, side tab open) the bar must still fit the chart. */}
+              <span className="hidden min-[1200px]:inline">{t(name)}</span>
+            </button>
+          ))}
+          <span aria-hidden className="h-4 border-l border-line" />
           <button onClick={p.onPlay} disabled={p.ahead === 'end'} data-hint={p.playing ? t('Anhalten') : t('Abspielen')} aria-label={p.playing ? t('Anhalten') : t('Abspielen')} className={btn}>
             {p.playing ? <Pause size={14} /> : <Play size={14} />}
           </button>

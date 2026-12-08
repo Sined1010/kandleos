@@ -1884,7 +1884,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
         )}
         {!IS_MOBILE && (replayOn || replayPick) && (
           // With its settings menu open above the notice (z-[65], App), which would cover the menu.
-          <div className="snap-hide absolute left-1/2 z-30 w-max -translate-x-1/2 has-[[role=menu]]:z-[66]" style={{ bottom: (api?.chart.timeScale().height() ?? 28) + 8 }}>
+          <div className="snap-hide absolute left-1/2 z-30 w-max max-w-[calc(100%-16px)] -translate-x-1/2 has-[[role=menu]]:z-[66]" style={{ bottom: (api?.chart.timeScale().height() ?? 28) + 8 }}>
             <ReplayBar
               mode={replayOn ? 'on' : 'pick'}
               playing={playing}

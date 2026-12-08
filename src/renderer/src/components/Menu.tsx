@@ -53,6 +53,8 @@ export function Menu(props: {
   /** false: the caller closes on outside clicks itself. */
   backdrop?: false | { className: string; onContextMenu?: (e: MouseEvent) => void }
   footer?: ReactNode
+  /** Opened by the mouse resting somewhere (no click or key): never starts in keyboard mode, whatever was pressed last. */
+  pointer?: boolean
 }) {
   const { label, rows, onClose, className, style, opener, backdrop = { className: 'fixed inset-0 z-40' }, footer } = props
   const entries = rows.filter((r): r is MenuEntry => typeof r === 'object' && 'label' in r)
@@ -70,7 +72,7 @@ export function Menu(props: {
 
   useLayoutEffect(() => {
     before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    setNav({ at: startIndex(disabled, entries.findIndex((e) => e.chosen)), kbd: lastInput === 'key' })
+    setNav({ at: startIndex(disabled, entries.findIndex((e) => e.chosen)), kbd: !props.pointer && lastInput === 'key' })
     // Into the window: a menu at the mouse or beside a button may reach past an edge (small window, app zoom).
     const el = box.current
     if (!el) return

@@ -64,3 +64,7 @@ export function remember(last: LastTools, tool: Tool): LastTools {
   const g = groupOf(tool)
   return !g || last[g] === tool ? last : { ...last, [g]: tool }
 }
+
+/** Whether a point lies in one of the boxes, each grown by `pad` on all sides (a list opened by hovering its arrow). */
+export const nearAny = (p: { x: number; y: number }, rects: { left: number; top: number; right: number; bottom: number }[], pad: number): boolean =>
+  rects.some((r) => p.x >= r.left - pad && p.x <= r.right + pad && p.y >= r.top - pad && p.y <= r.bottom + pad)

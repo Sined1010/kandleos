@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BAR, barMode, cleanLast, GROUPS, groupOf, hintDetail, remember, shownTool } from './toolGroups.ts'
+import { BAR, barMode, cleanLast, GROUPS, groupOf, hintDetail, nearAny, remember, shownTool } from './toolGroups.ts'
 import { CLICKS } from '../../../shared/drawings.ts'
 import type { Tool } from '../store/useStore.ts'
 
@@ -57,4 +57,13 @@ test('barMode: names win over auto, both off is closed', () => {
   assert.equal(barMode(false, true), 'auto')
   assert.equal(barMode(true, false), 'open')
   assert.equal(barMode(true, true), 'open')
+})
+
+test('nearAny: inside, within the pad, outside', () => {
+  const r = { left: 10, top: 10, right: 30, bottom: 20 }
+  assert.equal(nearAny({ x: 20, y: 15 }, [r], 0), true)
+  assert.equal(nearAny({ x: 36, y: 15 }, [r], 8), true)
+  assert.equal(nearAny({ x: 39, y: 15 }, [r], 8), false)
+  assert.equal(nearAny({ x: 20, y: 15 }, [], 8), false)
+  assert.equal(nearAny({ x: 0, y: 0 }, [{ left: 50, top: 50, right: 60, bottom: 60 }, r], 10), true)
 })
