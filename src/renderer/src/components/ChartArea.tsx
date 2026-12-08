@@ -29,7 +29,7 @@ import { locale, msg, t } from '../../../shared/i18n'
 import { phaseAt } from '../../../shared/market'
 import { barsKey, regularBars, regularTail, RESULT_TAIL, settledAt, type PatternResult } from '../../../shared/patterns'
 import { entryContext } from '../lib/entryContext'
-import { setSnapChart } from '../lib/chartSnap'
+import { setSnapChart, snapAiNote } from '../lib/chartSnap'
 import {
   FORECAST_MIN_BARS,
   forecastSteps,
@@ -1427,6 +1427,11 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
 
   // Price target, entry and stop of the TradingAgents analysis as labelled lines on the price axis.
   const levels = replayOn ? [] : agentLevelList(agentLevels)
+  // The picture footer's AI line. shortcut: replay pills checked against the last bar, not each bar (marks at most too much).
+  const aiNote = snapAiNote(
+    !!fc.result || !!fcDone?.some((o) => o.tf === timeframe && data.length > 0 && o.time <= data[data.length - 1].time),
+    levels.some(([price]) => price !== null)
+  )
   useEffect(() => {
     if (!api || !agentLevels || replayOn) return
     // Lines only: their tags and titles are drawn rounded by PriceTags.
@@ -1931,8 +1936,11 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
       <div className="mobile-ranges relative flex h-8 shrink-0 items-center border-t border-line bg-panel px-2">
         {/* The picture's footer (lib/chartSnap.ts fills in the text): over the bar, only while a picture is taken; it's cut like the picture when the side panel is open. */}
         <div className="snap-show absolute inset-y-0 left-0 z-10 items-center gap-2 bg-panel px-3 text-xs text-muted" style={{ right: sideOpen ? AGENTS_WIDTH : 0 }}>
-          <span data-snap="name" className="min-w-0 truncate text-sm font-semibold text-slate-100" />
-          <span data-snap="detail" className="shrink-0" />
+          {/* Narrow (phone): the name gives way first, so candle size and date stay. */}
+          <span data-snap="name" className="min-w-0 shrink-[8] truncate text-sm font-semibold text-slate-100" />
+          <span data-snap="detail" className="min-w-0 truncate" />
+          {/* Never cut. Replay pills grade AI forecasts, so they count as forecast. */}
+          {aiNote && <span className="shrink-0 text-amber-300">{aiNote}</span>}
           <span className="ml-auto shrink-0">
             <Logo small />
           </span>

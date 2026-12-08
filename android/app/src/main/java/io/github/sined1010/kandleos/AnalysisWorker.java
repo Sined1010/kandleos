@@ -97,20 +97,9 @@ public class AnalysisWorker extends Worker {
                     line.length() > 120 ? line.substring(0, 120) + " …" : line, Notifier.ANALYSES);
             return;
         }
-        Notifier.show(c, NOTIFICATION_ID, c.getString(R.string.analysis_done, symbol, rating(c, last.optString("rating"))),
+        // No verdict in the push: "Buy" on the lock screen reads like an order (the app shows it with its caveat).
+        Notifier.show(c, NOTIFICATION_ID, c.getString(R.string.analysis_done, symbol),
                 c.getString(R.string.analysis_body), Notifier.ANALYSES);
-    }
-
-    private static String rating(Context c, String r) {
-        switch (r) {
-            case "Buy": return c.getString(R.string.rating_buy);
-            case "Overweight": return c.getString(R.string.rating_overweight);
-            case "Hold": return c.getString(R.string.rating_hold);
-            case "Underweight": return c.getString(R.string.rating_underweight);
-            case "Sell": return c.getString(R.string.rating_sell);
-            // TradingAgents writes REVIEW (or anything else) when it found no clear verdict; as in the app.
-            default: return c.getString(R.string.rating_none);
-        }
     }
 
     /** The PC's answer to agents.job for the run begun at `started`, or null (not paired, PC off, not ours). */

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { IChartApi } from 'lightweight-charts'
-import { setSnapChart, snapFooter, snapName, withSnapping } from './chartSnap.ts'
+import { setSnapChart, snapAiNote, snapFooter, snapName, withSnapping } from './chartSnap.ts'
 import { setLang } from '../../../shared/i18n.ts'
 
 const now = new Date(2026, 11, 6, 14, 32)
@@ -21,6 +21,17 @@ test('snapFooter: the value apart (shown big), then candle size and when', () =>
   assert.deepEqual(snapFooter('BTCUSDT', '1D', now), { name: 'BTCUSDT', detail: '1D · 06.12.2026, 14:32' })
   setLang('en')
   assert.deepEqual(snapFooter('BTCUSDT', '1D', now), { name: 'BTCUSDT', detail: '1D · Dec 6, 2026, 2:32 PM' })
+  setLang('de')
+})
+
+test('snapAiNote: names what the AI drew, nothing when it drew nothing', () => {
+  setLang('de')
+  assert.equal(snapAiNote(false, false), '')
+  assert.equal(snapAiNote(true, false), 'KI-Prognose')
+  assert.equal(snapAiNote(false, true), 'KI-Analyse')
+  assert.equal(snapAiNote(true, true), 'KI-Prognose · KI-Analyse')
+  setLang('en')
+  assert.equal(snapAiNote(true, true), 'AI forecast · AI analysis')
   setLang('de')
 })
 

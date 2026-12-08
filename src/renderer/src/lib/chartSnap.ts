@@ -27,6 +27,10 @@ export function snapFooter(symbol: string, tf: Timeframe, now: Date, replayBar?:
   return { name: label, detail: `${head} · ${t('Replay, Stand {date}', { date: when })}` }
 }
 
+/** The footer's AI line: a shared picture must not pass an AI forecast or AI price lines off as plain chart (EU AI Act Art. 50); short, the phone's footer is narrow. */
+export const snapAiNote = (forecast: boolean, levels: boolean): string =>
+  [forecast && t('KI-Prognose'), levels && t('KI-Analyse')].filter(Boolean).join(' · ')
+
 // The chart on screen (ChartArea sets it), for callers without one at hand: the phone's share menu.
 let snapChart: IChartApi | null = null
 export const setSnapChart = (chart: IChartApi | null): void => void (snapChart = chart)

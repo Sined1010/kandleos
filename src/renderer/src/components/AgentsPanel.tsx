@@ -470,7 +470,10 @@ export default function AgentsPanel({ open, setupOpen, symbol, price, onClose, o
                 ))}
               </select>
             </div>
-            <div className="flex items-center gap-3 px-3 pt-3">
+            <p className="px-3 pt-3 text-[11px] text-muted">
+              {t('KI-Einschätzung · {model} über {provider}', { model: shown.deepModel, provider: t(providerById(shown.provider).label) })}
+            </p>
+            <div className="flex items-center gap-3 px-3 pt-1.5">
               {decision.rating ? (
                 <span className={`rounded-lg px-3 py-1.5 text-sm font-bold ${RATING[decision.rating][1]}`}>
                   {t(RATING[decision.rating][0])}
@@ -494,6 +497,9 @@ export default function AgentsPanel({ open, setupOpen, symbol, price, onClose, o
                 {decision.horizon && <p className="text-muted">{t('Horizont: {horizon}', { horizon: decision.horizon })}</p>}
               </div>
             </div>
+            <p className="px-3 pt-1.5 text-[11px] leading-snug text-muted">
+              {t('KI-erzeugt, kann falsch sein. Keine Anlageberatung und keine auf dich zugeschnittene Empfehlung.')}
+            </p>
             {(decision.action || decision.entry || decision.stopLoss || decision.sizing) && (
               <dl className="mx-3 mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded-lg bg-bg p-2 ring-1 ring-line">
                 {decision.action && (
@@ -532,9 +538,7 @@ export default function AgentsPanel({ open, setupOpen, symbol, price, onClose, o
               {t('{calls} Modellaufrufe · {tokens} Tokens', {
                 calls: shown.stats.calls,
                 tokens: thousands(shown.stats.tokensIn + shown.stats.tokensOut)
-              })}{' '}
-              ·{' '}
-              {shown.deepModel}
+              })}
             </p>
 
             <p className={head}>{t('Berichte')}</p>

@@ -75,7 +75,7 @@ export default function AnalysisTab({ symbol, onOpenAnalysis, onSetup, onClose }
   const lastLine = (
     <p className="text-[11px] leading-snug text-muted">
       {last
-        ? t('Letzte Analyse zu {symbol}: {date} · {rating}', {
+        ? t('Letzte Analyse zu {symbol}: {date} · KI-Einschätzung {rating}', {
             symbol,
             date: new Date(last.createdAt).toLocaleDateString(locale()),
             rating: ratingLabel(last.rating)
