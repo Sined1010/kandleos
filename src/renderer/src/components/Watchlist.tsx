@@ -609,9 +609,12 @@ function FolderSection(props: SectionProps) {
         {editing ? (
           <FolderNameInput folder={f} onDone={onEditDone} className="flex-1" />
         ) : onBack ? (
-          <span className="min-w-0 flex-1 truncate text-xs text-muted" {...hintAttrs(folderHint(f.name, 'bar'))}>
-            {t('Ordner')} › <span className="font-semibold text-white">{f.name}</span>{' '}
-            <span className="text-muted/50">{f.symbols.length}</span>
+          // Only the name is cut short: the count stays visible beside it.
+          <span className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted" {...hintAttrs(folderHint(f.name, 'bar'))}>
+            <span className="min-w-0 truncate">
+              {t('Ordner')} › <span className="font-semibold text-white">{f.name}</span>
+            </span>
+            <span className="shrink-0">{f.symbols.length}</span>
           </span>
         ) : (
           // Double-click renames; its two clicks toggle twice, so the folder stays as it was.
@@ -619,9 +622,10 @@ function FolderSection(props: SectionProps) {
             onClick={() => toggle(f.id)}
             onDoubleClick={onEdit}
             {...hintAttrs(folderHint(f.name, 'list'))}
-            className="min-w-0 flex-1 cursor-pointer truncate text-[11px] font-semibold uppercase tracking-wider text-muted"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-muted"
           >
-            {f.name} <span className="font-normal text-muted/50">{f.symbols.length}</span>
+            <span className="min-w-0 truncate">{f.name}</span>
+            <span className="shrink-0 font-normal">{f.symbols.length}</span>
           </span>
         )}
         {/* Ø and "⋯" share one spot like a row's change and "⋯" (RowEnd), so Ø lines up with the rows' pills. */}
@@ -836,7 +840,7 @@ function RowChange({ symbol, q: live, tiles }: { symbol: string; q?: Quote; tile
     <span className="block text-right tabular-nums">
       <ChangePill change={q?.changePct} className={tiles ? 'inline-block px-1.5 py-px text-[11px]' : 'block py-0.5 text-[11px]'} />
       {q?.ext && (
-        <span className={`block text-[10px] ${q.ext.changePct >= 0 ? 'text-up/80' : 'text-down/80'}`}>{formatChange(q.ext.changePct)}</span>
+        <span className={`block text-[10px] ${q.ext.changePct >= 0 ? 'text-up/80' : 'text-down-soft'}`}>{formatChange(q.ext.changePct)}</span>
       )}
     </span>
   )
@@ -905,7 +909,7 @@ function PinnedSection({ tiles, onMenu, menuAt }: { tiles: boolean; onMenu: (row
       <div className="flex items-center gap-1.5 px-2 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted">
         <Pin size={12} className="text-accent" />
         <span>
-          {t('Angeheftet')} <span className="font-normal text-muted/50">{order.length}</span>
+          {t('Angeheftet')} <span className="font-normal">{order.length}</span>
         </span>
       </div>
       <div className={tiles ? 'grid grid-cols-2 gap-1.5 px-2 pb-2' : ''}>

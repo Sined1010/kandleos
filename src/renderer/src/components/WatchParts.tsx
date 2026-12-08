@@ -57,7 +57,7 @@ export function UpDownCount({ symbols, className = '' }: { symbols: string[]; cl
   return (
     <span className={`flex shrink-0 items-center gap-2 font-semibold tabular-nums ${className}`}>
       <span className="text-up">{up} ↑</span>
-      <span className="text-down">{down} ↓</span>
+      <span className="text-down-soft">{down} ↓</span>
     </span>
   )
 }

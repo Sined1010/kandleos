@@ -488,8 +488,10 @@ export function ForecastSettings({ symbol, onClose, onOpenAnalysis, onSetup }: {
         role="dialog"
         aria-label={t('Prognose-Anzeige')}
         onPointerDown={(e) => e.stopPropagation()}
-        // On the phone the watchlist sheet covers the bottom of the screen; the menu must end above it.
-        className={`absolute right-0 top-full ${IS_MOBILE ? 'z-40' : 'z-30'} mt-2 ${IS_MOBILE ? 'max-h-[calc(100dvh-20rem)]' : 'max-h-[calc(100vh-9rem)]'} flex w-64 flex-col rounded-xl border border-line bg-panel/95 text-xs shadow-2xl shadow-black/50 backdrop-blur`}
+        // On the phone the watchlist sheet covers the bottom of the screen; the menu must end above it. On the PC it ends
+        // 16 px above the time-range footer (menu top 128 px + footer 32 px + 16 px).
+        // shortcut: fixed to today's top bar and footer heights, measure the chart box if those change.
+        className={`absolute right-0 top-full ${IS_MOBILE ? 'z-40' : 'z-30'} mt-2 ${IS_MOBILE ? 'max-h-[calc(100dvh-20rem)]' : 'max-h-[calc(100vh-11rem)]'} flex w-64 flex-col rounded-xl border border-line bg-panel/95 text-xs shadow-2xl shadow-black/50 backdrop-blur`}
       >
         {/* Points up at the button that opened the menu: the slider button on the PC, the KI button on the phone. */}
         <div className={`absolute -top-1.5 ${IS_MOBILE ? 'right-[19px]' : 'right-3'} h-3 w-3 rotate-45 border-l border-t border-indigo-300/60 bg-panel`} />
