@@ -55,6 +55,21 @@ function parseLine(text: string): Line | null {
   return typeof v.dropped === 'string' ? { dropped: v.dropped } : null
 }
 
+// Sums of shares (each 0–1) may round a hair above their count.
+const atMost = (x: number, n: number): boolean => x <= n + 1e-6
+/**
+ * Counts that real settling (addToSummary) can produce: at least one settled forecast, never more hits than forecasts.
+ * A summary from a foreign backup is shown to the analysis as the user's own track record (audit 08.12., F4); whether
+ * its numbers are true cannot be told from the file, only whether they fit together.
+ */
+const counted = (r: SummaryRow): boolean =>
+  r.settled >= 1 &&
+  atMost(r.independent, r.settled) &&
+  atMost(r.sum.dir, r.settled) &&
+  (['raw', 'shown'] as const).every((k) => (['in50', 'in80', 'in90'] as const).every((b) => atMost(r.sum[k][b], r.settled))) &&
+  r.chance.every((g) => atMost(g.said, g.cases) && atMost(g.rose, g.cases)) &&
+  atMost(r.chance.reduce((n, g) => n + g.cases, 0), r.settled)
+
 const parseSummary = (v: unknown): Record<string, SummaryRow> | null => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null
   const rows = Object.values(v as Record<string, SummaryRow>)
@@ -71,7 +86,8 @@ const parseSummary = (v: unknown): Record<string, SummaryRow> | null => {
       ['raw', 'shown'].every((k) => ['in50', 'in80', 'in90'].every((b) => num((r.sum as never)[k]?.[b]))) &&
       Array.isArray(r.chance) &&
       r.chance.length === 3 &&
-      r.chance.every((g) => num(g?.cases) && num(g?.said) && num(g?.rose))
+      r.chance.every((g) => num(g?.cases) && num(g?.said) && num(g?.rose)) &&
+      counted(r)
   )
   return ok ? (v as Record<string, SummaryRow>) : null
 }

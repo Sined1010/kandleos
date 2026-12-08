@@ -116,12 +116,18 @@ const SEALED_FIELDS = ['salt', 'iv', 'tag', 'data'] as const
 /**
  * Watchlist and tabs the phone sync can carry. The phone refuses a whole sync answer over one unit it cannot read,
  * so a folder symbol with a space or a name key with ':' would stop every PC → phone sync (audit run-2, 08.12.).
- * Drawings, charts and alarms are left out: the app made those, and a big chart must not block restoring a backup.
+ * Drawings and alarms count in full (the app keeps each small, at most 64 points); a drawing on a tab that does not
+ * exist is hidden and could never be deleted. Charts count only with their ids, so a big chart cannot block restoring
+ * a backup (it shows in the chart list and can be deleted there). The steps of migrate (useStore.ts) that make units
+ * are followed: a v1 watchlist becomes folders, v3 drawings get a tab.
  */
-function syncable(s: Record<string, unknown>): boolean {
+function syncable(s: Record<string, unknown>, version: number): boolean {
   const list = (k: string): unknown[] => (Array.isArray(s[k]) ? (s[k] as unknown[]) : [])
+  const drawings = isObj(s.drawings) ? (version < 4 ? Object.fromEntries(Object.entries(s.drawings).map(([key, l]) => [`t:${key}`, l])) : s.drawings) : {}
+  const folders = version < 2 && Array.isArray(s.watchlist) ? [...list('folders'), { id: 'w', symbols: s.watchlist }] : list('folders')
+  const charts = list('charts').filter(isObj).map((c) => ({ id: c.id }))
   try {
-    const slice = { folders: list('folders'), pinned: list('pinned'), names: isObj(s.names) ? s.names : {}, tabs: list('tabs'), drawings: {}, charts: [], indicators: {}, alarms: [] }
+    const slice = { folders, pinned: list('pinned'), names: isObj(s.names) ? s.names : {}, tabs: list('tabs'), drawings, charts, indicators: {}, alarms: list('alarms').filter(isObj) }
     return unitsOk(unitsOf(slice as unknown as SyncSlice))
   } catch {
     return false
@@ -141,7 +147,7 @@ export function parseBackup(text: string): Backup {
   if (isObj(store) && typeof store.version === 'number' && store.version > STORE_VERSION)
     throw new Error(t('Die Sicherung stammt von einer neueren KandleOS-Version.'))
   // A store the app would trip over at every start never gets in.
-  if (store !== null && !(isObj(store) && storeShapeOk(store.state, store.version) && syncable(store.state as Record<string, unknown>))) return fail()
+  if (store !== null && !(isObj(store) && storeShapeOk(store.state, store.version) && syncable(store.state as Record<string, unknown>, store.version as number))) return fail()
   if (!Array.isArray(v.analyses) || v.analyses.length > 10_000) return fail()
   const keys = v.keys
   if (keys !== null) {
@@ -162,6 +168,11 @@ export function parseBackup(text: string): Backup {
         if (typeof rest[key] === 'string' && !LOCAL_URL.test(rest[key] as string)) delete rest[key]
       state.agentsConfig = rest
     }
+    // The phone refuses every sync answer with a stamp that is not a finite number (1e999 parses as Infinity), and a
+    // stamp from the future would win every later clash. A dropped stamp is set anew at the next sync.
+    const now = Date.now()
+    if (isObj(state.sync) && isObj(state.sync.stamps))
+      state.sync = { ...state.sync, stamps: Object.fromEntries(Object.entries(state.sync.stamps).filter(([, x]) => typeof x === 'number' && Number.isFinite(x) && x <= now)) }
     cleanStore = { state, version: cleanStore.version }
   }
   return {

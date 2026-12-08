@@ -116,3 +116,35 @@ test('export, clear and import bring the archive back', async () => {
   await a.importData({ archive: saved.archive, summary: { x: 1 } })
   assert.equal(Object.values(await a.summary())[0].settled, 1)
 })
+
+test('an imported summary whose counts contradict each other is recomputed (audit 08.12., F4)', async () => {
+  const a = createArchive(await dir())
+  await a.add(entry(0))
+  await a.settle('e0', settlementOf(entry(0)))
+  const saved = await a.exportData()
+  const [key, row] = Object.entries(saved.summary)[0]
+  const fake = (over: (r: typeof row) => void) => {
+    const r = structuredClone(row)
+    over(r)
+    return { [key]: r }
+  }
+  // More hits than settled forecasts, nothing settled, more rises than cases: none of it can come from real settling.
+  for (const summary of [
+    fake((r) => (r.sum.shown.in80 = r.settled + 5)),
+    fake((r) => (r.sum.raw.in90 = r.settled + 1)),
+    fake((r) => (r.sum.dir = r.settled + 1)),
+    fake((r) => (r.independent = r.settled + 1)),
+    fake((r) => ((r.settled = 0), (r.independent = 0), (r.sum = { err: 0, naive: 0, dir: 0, raw: { in50: 0, in80: 0, in90: 0 }, shown: { in50: 0, in80: 0, in90: 0 } }), (r.chance = r.chance.map(() => ({ cases: 0, said: 0, rose: 0 }))))),
+    fake((r) => (r.chance[0] = { cases: 1, said: 0.2, rose: 2 })),
+    fake((r) => (r.chance[2] = { cases: 1, said: 3, rose: 1 })),
+    // The real forecast sits in the middle group: these keep the case total right, only the group itself is off.
+    fake((r) => (r.chance[1] = { ...r.chance[1], rose: r.chance[1].cases + 1 })),
+    fake((r) => (r.chance[1] = { ...r.chance[1], said: r.chance[1].cases + 1 }))
+  ]) {
+    await a.importData({ archive: saved.archive, summary })
+    assert.deepEqual(await a.summary(), saved.summary, JSON.stringify(summary).slice(0, 120))
+  }
+  // A real summary is taken as it is.
+  await a.importData({ archive: saved.archive, summary: saved.summary })
+  assert.deepEqual(await a.summary(), saved.summary)
+})

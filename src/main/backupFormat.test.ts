@@ -60,6 +60,39 @@ test('a backup store the phone sync could not carry is refused (every sync would
   assert.ok(parseBackup(backup({ store: { state: { symbol: 'AAPL', drawings: { AAPL: [{ id: 'd', type: 'hline' }] } }, version: 3 } })).store)
 })
 
+test('drawings, charts, alarms and an old flat watchlist must fit the phone sync too (audit 08.12., F1/F2)', () => {
+  const alarm = (id: string) => ({ id, symbol: 'AAPL', kind: 'price', price: 1, above: true, active: true, createdAt: 1 })
+  for (const store of [
+    { state: { drawings: { 'zz:A B': [{ id: 'd', type: 'hline' }] } }, version: 8 },
+    // A drawing on a tab that does not exist is hidden, so it could never be deleted by hand: too big a one is refused.
+    { state: { drawings: { 'zz:AAPL': [{ id: 'd', type: 'hline', price: 1, junk: 'x'.repeat(300_001) }] } }, version: 8 },
+    { state: { alarms: [{ ...alarm('a1'), junk: 'x'.repeat(300_001) }] }, version: 8 },
+    { state: { drawings: { 't:AAPL': [{ id: 'd 1', type: 'hline' }] } }, version: 8 },
+    { state: { charts: [{ id: 'c 1', name: 'x', drawings: [] }] }, version: 8 },
+    { state: { alarms: [alarm('a 1')] }, version: 8 },
+    { state: { drawings: { 'A B': [{ id: 'd', type: 'hline' }] } }, version: 3 },
+    // v1 kept a flat watchlist; migrate turns it into folders after this check.
+    { state: { watchlist: ['A B'] }, version: 1 }
+  ])
+    assert.throws(() => parseBackup(backup({ store })), JSON.stringify(store).slice(0, 80))
+  const ok = {
+    drawings: { 't:AAPL': [{ id: 'd', type: 'trend', p1: { time: 1, price: 1 }, p2: { time: 2, price: 2 } }] },
+    // A big chart still comes in: it shows in the chart list and can be deleted there.
+    charts: [{ id: 'c1', name: 'x', drawings: Array(20_000).fill({ id: 'd', type: 'hline', price: 1 }) }],
+    alarms: [alarm('a1')]
+  }
+  assert.ok(parseBackup(backup({ store: { state: ok, version: 8 } })).store)
+  assert.ok(parseBackup(backup({ store: { state: { watchlist: ['AAPL', 'BTCUSDT'] }, version: 1 } })).store)
+})
+
+test('sync stamps from a backup are kept only when they are finite numbers from the past (audit 08.12., F3)', () => {
+  const sync = { stamps: { 'folder:f': 5, 'folder:g': 'x', 'folder:h': null, 'folder:i': Date.now() + 86_400_000, indicators: 7 }, seen: { 'folder:f': '{}' }, bases: {} }
+  const text = backup({ store: { state: { sync }, version: 8 } }).replace('"indicators":7', '"indicators":1e999')
+  const out = parseBackup(text).store?.state.sync as { stamps: Record<string, unknown>; seen: unknown }
+  assert.deepEqual(out.stamps, { 'folder:f': 5 })
+  assert.deepEqual(out.seen, sync.seen)
+})
+
 test('a backup store cannot bring a Finnhub key past the password', () => {
   const parsed = parseBackup(backup({ store: { state: { folders: [], finnhubKey: 'evil123' }, version: 2 } }))
   assert.deepEqual(parsed.store, { state: { folders: [] }, version: 2 })
