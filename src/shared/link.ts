@@ -57,6 +57,8 @@ export function fromB64url(s: string): Uint8Array<ArrayBuffer> | null {
 }
 
 const utf8 = new TextEncoder()
+// What the PC puts in a code (an IP, or the VPN host checked the same way in main/link.ts); no path, fragment or port.
+const HOST_RE = /^[A-Za-z0-9.:-]{1,253}$/
 
 export function encodePairing(p: PairingCode): string {
   return PREFIX + toB64url(utf8.encode(JSON.stringify(p)))
@@ -76,7 +78,7 @@ export function decodePairing(s: string): PairingCode | null {
     p?.v === 1 &&
     typeof p.pc === 'string' && p.pc.length > 0 &&
     typeof p.name === 'string' &&
-    Array.isArray(p.addrs) && p.addrs.length > 0 && p.addrs.every((a) => typeof a === 'string') &&
+    Array.isArray(p.addrs) && p.addrs.length > 0 && p.addrs.every((a) => typeof a === 'string' && HOST_RE.test(a)) &&
     Number.isInteger(p.port) && p.port > 0 && p.port < 65536 &&
     fromB64url(p.key)?.length === 32 &&
     Number.isFinite(p.exp)

@@ -100,7 +100,8 @@ runs without the sandbox and shows a warning.
 To update: close KandleOS, then choose **KandleOS aktualisieren** in the app menu or run
 `bash ~/.local/share/kandleos-app/install.sh --update`. It downloads the latest tar.gz from the GitHub releases,
 checks it against `SHA256SUMS.txt` and installs it; your data stays. This works from version 0.9.0 on;
-older installations update once by hand as above.
+older installations update once by hand as above. From 1.1.0 on it first checks the signature of `SHA256SUMS.txt`
+(needs `ssh-keygen` from OpenSSH 8.1 or newer, package `openssh-client`) and stops if it is missing or wrong.
 
 To uninstall: `bash ~/.local/share/kandleos-app/install.sh --uninstall` (your data in `~/.config/kandleos` is kept).
 

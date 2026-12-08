@@ -17,6 +17,9 @@ test('decodePairing rejects foreign or broken codes', () => {
   assert.equal(decodePairing(encodePairing({ ...code, port: 0 })), null)
   assert.equal(decodePairing(encodePairing({ ...code, key: 'AAAA' })), null)
   assert.equal(decodePairing('kandleos:' + btoa(JSON.stringify({ ...code, addrs: 'x' }))), null)
+  // Only what the PC itself puts in a code (an IP or a VPN host name): a path or fragment could move the port (08.12. audit).
+  for (const addr of ['evil.example/x#', 'a b', '', 'h?x', 'x@y']) assert.equal(decodePairing(encodePairing({ ...code, addrs: [addr] })), null, addr)
+  for (const addr of ['192.168.1.20', 'pc.tail1234.ts.net', 'fd7a:115c::1']) assert.ok(decodePairing(encodePairing({ ...code, addrs: [addr] })), addr)
 })
 
 test('an envelope opens with the same key and a newer counter', async () => {

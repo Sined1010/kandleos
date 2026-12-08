@@ -58,14 +58,15 @@ export function createLinkClient(deps: LinkDeps) {
     return null
   }
 
-  async function callNow(op: string, args?: unknown, timeoutMs?: number): Promise<unknown> {
+  /** `via`: ask only these addresses (learn); the one that answers goes in front like any other. */
+  async function callNow(op: string, args?: unknown, timeoutMs?: number, via?: string[]): Promise<unknown> {
     const p = await deps.load()
     if (!p) throw new Error('not-paired')
     const ctr = nextCtr(p.lastCtr)
     // Saved before sending: the app never uses a counter twice, even if it dies mid-request (the background check may
     // reuse one, see send).
     await deps.save({ ...p, lastCtr: ctr })
-    const got = await send(p.addrs, p.port, fromB64url(p.key)!, p.deviceId, ctr, { op, args }, timeoutMs)
+    const got = await send(via ?? p.addrs, p.port, fromB64url(p.key)!, p.deviceId, ctr, { op, args }, timeoutMs)
     if (!got) throw new Error('offline')
     // Sealed with our own key, so it really is our PC saying it removed this phone.
     if (got.body.error === 'removed') {
@@ -75,7 +76,7 @@ export function createLinkClient(deps: LinkDeps) {
     if (got.addr !== p.addrs[0]) {
       // Read again: while a long call ran, the phone may have been unpaired or paired with another PC.
       const now = await deps.load()
-      if (now?.deviceId === p.deviceId) await deps.save({ ...now, addrs: [got.addr, ...now.addrs.filter((a) => a !== got.addr)] })
+      if (now?.deviceId === p.deviceId) await deps.save({ ...now, addrs: [got.addr, ...now.addrs.filter((a) => a !== got.addr)].slice(0, 8) })
     }
     if (typeof got.body.error === 'string') throw new Error(got.body.error)
     return got.body.res
@@ -83,6 +84,11 @@ export function createLinkClient(deps: LinkDeps) {
 
   // One call at a time: two at once would read the same counter, and the PC drops the later one as a replay.
   let queue: Promise<unknown> = Promise.resolve()
+  const queued = (fn: () => Promise<unknown>) => {
+    const run = queue.then(fn)
+    queue = run.catch(() => {})
+    return run
+  }
 
   return {
     async pair(code: PairingCode, name: string): Promise<{ pairing: Pairing; keys: SourceKeys }> {
@@ -104,10 +110,9 @@ export function createLinkClient(deps: LinkDeps) {
     },
 
     /** `timeoutMs` per address: a forecast takes the PC far longer than a hello. */
-    call(op: string, args?: unknown, timeoutMs?: number): Promise<unknown> {
-      const run = queue.then(() => callNow(op, args, timeoutMs))
-      queue = run.catch(() => {})
-      return run
-    }
+    call: (op: string, args?: unknown, timeoutMs?: number): Promise<unknown> => queued(() => callNow(op, args, timeoutMs)),
+
+    /** New addresses of the paired PC (from an unchecked code): kept only if one answers sealed with the device key. */
+    learn: (addrs: string[]): Promise<unknown> => queued(() => callNow('hello', undefined, undefined, addrs))
   }
 }

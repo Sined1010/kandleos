@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { agentsTicker, analysisLage, bridgeLlm, serverUrlFor, MODEL_RE, modelNames, serverRoot, SERVER_URL_RE, checkAgentsConfig, decisionOf, doneFromBridge, keyEnvFor, parseDecision, parseStructured, stageOf, structuredFromBridge } from './agents.ts'
+import { agentsTicker, analysisLage, bridgeLlm, serverUrlFor, MODEL_RE, modelNames, serverRoot, SERVER_URL_RE, checkAgentsConfig, decisionOf, hideSecrets, doneFromBridge, keyEnvFor, parseDecision, parseStructured, stageOf, structuredFromBridge } from './agents.ts'
 
 // Shapes as TradingAgents 0.7.1 renders them (agents/schemas.py), German body text, English labels.
 const DECISION = `**Rating**: Overweight
@@ -219,4 +219,17 @@ test('bridgeLlm blanks TradingAgents routing from the user environment or a .env
   assert.equal(bridgeLlm('anthropic', {}).env.TRADINGAGENTS_LLM_BACKEND_URL, '')
   assert.equal(bridgeLlm('ollama', { ollamaUrl: 'http://localhost:11434' }).env.TRADINGAGENTS_LLM_BACKEND_URL, '')
   assert.equal(bridgeLlm('lmstudio', {}).env.TRADINGAGENTS_LLM_BACKEND_URL, 'http://localhost:1234/v1')
+})
+
+// The error text goes to every paired phone (agents.job); a library may quote the key it was given (08.12. audit).
+test('hideSecrets blanks every key, token or secret of the bridge environment in a text, nothing else', () => {
+  const env = { OPENAI_API_KEY: 'sk-abcdef123456', FRED_API_KEY: 'fred-0987654321', HF_TOKEN: 'hf_tokentoken', PATH: '/usr/bin', SHORT_KEY: 'abc', EMPTY_KEY: '' }
+  assert.equal(
+    hideSecrets('401 sk-abcdef123456 / sk-abcdef123456 fred-0987654321 hf_tokentoken in /usr/bin abc', env),
+    '401 *** / *** *** *** in /usr/bin abc'
+  )
+})
+
+test('hideSecrets blanks a longer secret whole even when a shorter one is part of it', () => {
+  assert.equal(hideSecrets('x sk-abcdef123456-tail y', { A_KEY: 'sk-abcdef123456', B_KEY: 'sk-abcdef123456-tail' }), 'x *** y')
 })

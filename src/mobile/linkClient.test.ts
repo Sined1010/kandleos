@@ -161,3 +161,25 @@ test('a reply stamped for this op is the answer; an unstamped one (PC 1.0.1) sti
   assert.deepEqual(await client(fakePc(['10.0.0.1'], stamped('keys')).http).c.call('keys'), { pcNow: 1 })
   assert.deepEqual(await client(fakePc(['10.0.0.1']).http).c.call('keys'), { pcNow: 1 })
 })
+
+// A code for the already paired PC is unchecked (anyone can make one): its addresses count only once they answer sealed (08.12. audit).
+test('learn asks only the new addresses; the one that answers sealed goes in front, the old ones all stay', async () => {
+  const pc = fakePc(['10.0.0.9'])
+  const { c, stored } = client(pc.http)
+  await c.learn(['10.0.0.9', '10.0.0.8'])
+  assert.deepEqual(pc.calls, ['http://10.0.0.9:47321/k'])
+  assert.deepEqual(stored()!.addrs, ['10.0.0.9', '10.0.0.1', '10.0.0.2'])
+})
+
+test('learn keeps addresses that do not answer sealed out of the pairing', async () => {
+  const { c, stored } = client(fakePc(['10.0.0.1', 'evil.example'], async () => ({ forged: true })).http)
+  await assert.rejects(c.learn(['evil.example']), /offline/)
+  assert.deepEqual(stored()!.addrs, ['10.0.0.1', '10.0.0.2'])
+})
+
+test('the address list stays at 8 at most, the one that just answered first', async () => {
+  const many = { ...paired, addrs: ['10.0.0.1', '10.0.0.2', '10.0.0.3', '10.0.0.4', '10.0.0.5', '10.0.0.6', '10.0.0.7', '10.0.0.8'] }
+  const { c, stored } = client(fakePc(['10.0.0.9']).http, many)
+  await c.learn(['10.0.0.9'])
+  assert.deepEqual(stored()!.addrs, ['10.0.0.9', ...many.addrs.slice(0, 7)])
+})

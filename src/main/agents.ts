@@ -11,6 +11,7 @@ import {
   ANALYSTS,
   bridgeLlm,
   doneFromBridge,
+  hideSecrets,
   keyEnvFor,
   MODEL_RE,
   modelNames,
@@ -416,7 +417,7 @@ async function runChecked(req: AgentsRequest, onEvent: (e: AgentsEvent) => void,
           try {
             const msg = JSON.parse(line)
             if (msg.event === 'done') done = doneFromBridge(msg)
-            else if (msg.event === 'error') error = msg.message
+            else if (msg.event === 'error') error = typeof msg.message === 'string' ? msg.message : ''
             else if (msg.event === 'step' || msg.event === 'tool') onEvent(msg)
           } catch {
             // Not one of ours: a library printing to stdout.
@@ -432,7 +433,7 @@ async function runChecked(req: AgentsRequest, onEvent: (e: AgentsEvent) => void,
         current = null
         if (done) resolve(done)
         else if (signal || child.killed) reject(new Error(t('Abgebrochen')))
-        else reject(new Error(error || stderr.slice(-8).join('\n') || t('Analyse beendet mit Code {code}', { code: String(code) })))
+        else reject(new Error(hideSecrets(error || stderr.slice(-8).join('\n'), env) || t('Analyse beendet mit Code {code}', { code: String(code) })))
       })
       child.stdin.end(
         JSON.stringify({

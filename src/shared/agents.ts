@@ -185,6 +185,19 @@ export function keyEnvFor(name: string): string | null {
   return PROVIDERS.find((p) => p.id === name)?.keyEnv ?? null
 }
 
+/** Blanks the values of key-, token- and secret-like variables of `env` in `text` (bridge errors reach every paired phone).
+ *  shortcut: whole values only, not a quoted part of one; a provider that echoes half a key slips through. */
+export function hideSecrets(text: string, env: Record<string, string | undefined>): string {
+  const secrets = Object.entries(env)
+    // Short values would blank ordinary words of the message.
+    .filter(([name, value]) => value && value.length >= 8 && /KEY|TOKEN|SECRET|PASSWORD/i.test(name))
+    .map(([, value]) => value!)
+    // Longest first: a shorter secret inside a longer one must not leave the rest of it visible.
+    .sort((a, b) => b.length - a.length)
+  for (const value of secrets) text = text.replaceAll(value, '***')
+  return text
+}
+
 export const ANALYSTS = [
   ['market', msg('Markt & Technik')],
   ['social', msg('Stimmung')],

@@ -32,6 +32,19 @@ if [ "${1:-}" = "--update" ]; then
   fi
   echo "Suche die neueste Version auf GitHub …"
   curl -fsSL --proto '=https' "$RELEASE/SHA256SUMS.txt" -o "$TMP/SHA256SUMS.txt"
+  # Only a checksum file signed with the release key (SECURITY.md) counts; anyone able to upload to the release
+  # without that key must not get code run here. No ssh-keygen or no signature: refuse, never update unchecked.
+  if ! command -v ssh-keygen >/dev/null; then
+    echo "Zum Prüfen der Signatur fehlt ssh-keygen (Paket openssh-client). Update abgebrochen, an deiner Installation hat sich nichts geändert." >&2
+    exit 1
+  fi
+  echo 'kandleos-release ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFfp3oz6lfFxdn+S7RaZyecYIJ7oBQCL8YEcbpQiOtum' > "$TMP/allowed_signers"
+  if ! curl -fsSL --proto '=https' "$RELEASE/SHA256SUMS.txt.sig" -o "$TMP/SHA256SUMS.txt.sig" ||
+    ! ssh-keygen -Y verify -f "$TMP/allowed_signers" -I kandleos-release -n file -s "$TMP/SHA256SUMS.txt.sig" \
+      < "$TMP/SHA256SUMS.txt" >/dev/null 2>&1; then
+    echo "Die Signatur des Releases fehlt oder stimmt nicht (oder ssh-keygen ist älter als OpenSSH 8.1). Update abgebrochen, an deiner Installation hat sich nichts geändert." >&2
+    exit 1
+  fi
   # Only a well-formed release file name is used in the download URL and as a path.
   LINE="$(grep -E '^[0-9a-f]{64}  KandleOS-[0-9]+\.[0-9]+\.[0-9]+-x64\.tar\.gz$' "$TMP/SHA256SUMS.txt" | head -n 1)" || true
   if [ -z "$LINE" ]; then

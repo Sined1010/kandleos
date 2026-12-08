@@ -88,10 +88,9 @@ export async function hello(): Promise<void> {
 /** Scanned or pasted code: a new pairing, or for the PC already paired just its new addresses. */
 export async function pairWith(code: PairingCode): Promise<void> {
   const p = await load()
-  // The known PC's new addresses go in front of the old ones, never instead: a link with this PC's id and wrong
-  // addresses (anyone can send one) must not cut the phone off. Only answers sealed with the device key count anyway.
-  // The address that answered last always stays; the port is fixed (LINK_PORT), a link cannot change it.
-  if (p?.pcId === code.pc) await save({ ...p, addrs: [...new Set([...code.addrs.slice(0, 7), ...p.addrs])].slice(0, 8) })
+  // The known PC's new addresses: anyone can make a code with this PC's id, so one is kept only once it answers sealed
+  // with the device key, and then in front of the old ones, never instead. None answering is no error: hello() reports.
+  if (p?.pcId === code.pc) await client.learn(code.addrs.slice(0, 8)).catch(() => {})
   else {
     pairingGen++
     const { keys } = await client.pair(code, deviceName())

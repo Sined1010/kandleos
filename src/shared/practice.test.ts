@@ -43,6 +43,14 @@ test('parsePracticeLine accepts the three kinds and rejects broken ones', () => 
   assert.deepEqual(parsePracticeLine({ ...good, extra: 1 }), good)
 })
 
+test('parsePracticeLine refuses a symbol or currency that is no ticker or currency code (CSV export, 08.12. audit)', () => {
+  for (const p of [{ symbol: '=HYPERLINK("x")' }, { symbol: '+1' }, { symbol: 'aapl' }, { currency: '@SUM(A1)' }, { currency: 'EURO' }]) {
+    assert.equal(parsePracticeLine(op(2, p)), null, JSON.stringify(p))
+  }
+  assert.equal(parsePracticeLine({ v: 1, at: 1, reset: { id: 'r', start: 1, currency: '=1+1' } }), null)
+  for (const s of ['SAP.DE', '^GSPC', 'EURUSD=X', 'BTCUSDT']) assert.ok(parsePracticeLine(op(2, { symbol: s })), s)
+})
+
 test('exitMoney counts direction, factor, rate and the fee', () => {
   assert.equal(exitMoney(open(), exit({ fee: 1 })), 19)
   assert.equal(exitMoney(open({ type: 'short' }), exit({ fee: 1 })), -21)

@@ -40,6 +40,8 @@ test('a field the app would trip over at start is refused (it would show only an
     { symbol: 5 },
     { watchlist: [1] },
     { names: [] },
+    // ChartTabs shows a name as text; an object there throws on every render (foreign backup, 08.12. audit)
+    { names: { AAPL: {} } },
     { sync: 'x' }
   ])
     assert.equal(storeShapeOk(state, 8), false, JSON.stringify(state))

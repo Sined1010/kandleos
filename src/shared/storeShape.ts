@@ -20,7 +20,7 @@ const RULES: Record<string, (v: unknown) => boolean> = {
   tabs: (v) => objs(v) && v.every((t) => str(t.symbol)),
   drawings: (v) => isObj(v) && Object.values(v).every(objs),
   charts: objs,
-  names: isObj,
+  names: (v) => isObj(v) && Object.values(v).every(str), // shown as text in the tabs: an object there throws
   forecastView: isObj,
   forecastRun: isObj,
   agentsConfig: isObj,

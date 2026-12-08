@@ -1,7 +1,7 @@
 // Paper trading: booking lines (reset / open / exit / after / forecast) kept in a JSONL file by main, and the ledger derived from them.
 // Pure functions; the file layer does the JSON.parse and the appending.
 import { PATTERN_LEN, type PatternId } from './patterns.ts'
-import { TF_SECONDS, type Timeframe } from './types.ts'
+import { SYMBOL_RE, TF_SECONDS, type Timeframe } from './types.ts'
 
 export const PRACTICE_FORMAT = 1
 
@@ -44,9 +44,12 @@ const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinit
 const pos = (v: unknown): v is number => num(v) && v > 0
 const nonNeg = (v: unknown): v is number => num(v) && v >= 0
 const str = (v: unknown): v is string => typeof v === 'string' && v !== ''
+// Both reach the journal CSV as text: a ticker or a currency code, never a spreadsheet formula.
+const sym = (v: unknown): v is string => typeof v === 'string' && SYMBOL_RE.test(v)
+const cur = (v: unknown): v is string => typeof v === 'string' && /^[A-Z]{3}$/.test(v)
 
 function parseReset(r: unknown): ResetRec | null {
-  if (!isObj(r) || !str(r.id) || !nonNeg(r.start) || !str(r.currency)) return null
+  if (!isObj(r) || !str(r.id) || !nonNeg(r.start) || !cur(r.currency)) return null
   return { id: r.id, start: r.start, currency: r.currency }
 }
 
@@ -65,7 +68,7 @@ function parseCtx(v: unknown): EntryCtx | undefined {
 }
 
 function parseOpen(r: unknown): OpenRec | null {
-  if (!isObj(r) || !str(r.id) || !str(r.symbol) || !str(r.currency)) return null
+  if (!isObj(r) || !str(r.id) || !sym(r.symbol) || !cur(r.currency)) return null
   if (typeof r.tf !== 'string' || !Object.hasOwn(TF_SECONDS, r.tf)) return null
   if (r.type !== 'long' && r.type !== 'short') return null
   if (!num(r.time) || !pos(r.price) || !pos(r.qty) || !num(r.stop) || !num(r.target)) return null
