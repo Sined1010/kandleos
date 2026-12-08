@@ -35,8 +35,8 @@ electronFuses:
 electronDownload:
   unsafelyDisableChecksums: false
   checksums:
-    electron-v44.11.3-win32-x64.zip: 97fca9b8e9b90cdc88c1efd44160ca4b89b15101721d93c8befcbeb35b93fb59
-    electron-v44.11.3-linux-x64.zip: f2390c1e7803e5f4d59d46a92fd7067d0b13c237d0dec886b00e63d0078078d4
+    electron-v44.12.1-win32-x64.zip: e7c7e1232325701a3f942257cb1cd8f6d7bddd79b045fd381e6f64940084a2e0
+    electron-v44.12.1-linux-x64.zip: 97c7a35af97228bdfedb7ccd312b197854618e9567b14b91a12f2b2b6c0e2037
 
 win:
   target: nsis
