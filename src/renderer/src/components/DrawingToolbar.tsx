@@ -31,6 +31,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { IDLE, ON } from './barLook'
 import { Menu } from './Menu'
 import { CLICKS } from '../../../shared/drawings'
 import { msg, t } from '../../../shared/i18n'
@@ -288,7 +289,7 @@ export default function DrawingToolbar() {
           {...hint(t('Magnet'), t('Rastet nah an Hoch, Tief, Eröffnung und Schluss ein · Strg gedrückt: frei setzen'))}
           aria-label={t('Magnet')}
           aria-pressed={magnet}
-          className={`${act} ${magnet ? 'bg-cyan-500/15 text-cyan-200 ring-1 ring-cyan-500' : 'text-muted hover:bg-line hover:text-white'}`}
+          className={`${act} ${magnet ? ON : IDLE}`}
         >
           <Magnet size={size} />
         </button>

@@ -1,5 +1,6 @@
 import { Magnet, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { t } from '../shared/i18n'
+import { ON } from '../renderer/src/components/barLook'
 import { deleteWithNote, stepBack, TOOLS, useCanStep } from '../renderer/src/components/DrawingToolbar'
 import { drawingsKey, useStore } from '../renderer/src/store/useStore'
 import { ask } from './MessageBox'
@@ -46,7 +47,7 @@ export default function DrawTools() {
         <button
           onClick={() => setMagnet(!magnet)}
           aria-pressed={magnet}
-          className={`flex min-h-11 items-center gap-1 rounded-lg px-3 text-xs ${magnet ? 'text-cyan-200 ring-1 ring-cyan-500' : 'text-muted'}`}
+          className={`flex min-h-11 items-center gap-1 rounded-lg px-3 text-xs ${magnet ? ON : 'text-muted'}`}
         >
           <Magnet size={14} />
           {t('Magnet')}
