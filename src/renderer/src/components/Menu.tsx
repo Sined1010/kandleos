@@ -144,7 +144,8 @@ export function Menu(props: {
           if (r === '-') return <div key={key} role="separator" className="my-1 h-px bg-line" />
           if ('heading' in r)
             return (
-              <div key={key} aria-hidden className="truncate px-3 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+              // First row: as much room above as below. Further down more above, so it belongs to the rows below it.
+              <div key={key} aria-hidden className="truncate px-3 pb-2 pt-1 not-first:pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted">
                 {r.heading}
               </div>
             )

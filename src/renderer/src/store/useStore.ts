@@ -19,7 +19,7 @@ import { armBox, settlePairs } from '../../../shared/boxAlarm'
 import type { BoxDrawing } from '../lib/positionBox'
 import { cleanPositionPrefs, type PositionPrefs } from '../lib/fx'
 import { lineNow } from '../lib/lineAlarms'
-import { cleanLast, remember, type LastTools } from '../lib/toolGroups'
+import { cleanLast, remember, type BarMode, type LastTools } from '../lib/toolGroups'
 import { pushStep, recordStep, runStep, type Dir, type History } from '../lib/undo'
 import { historyKey, replayOf, shownDrawings, withShown, type ReplayTab } from '../lib/replay'
 import { addForecast, patchForecast, revealForecasts, settleAtEnd, type ForecastOutcome, type ReplayForecast } from '../lib/replayForecast'
@@ -289,9 +289,12 @@ interface State extends PositionPrefs {
   magnet: boolean
   /** PC drawing bar shows tool names (lib/toolGroups.ts). Per device. */
   toolbarWide: boolean
+  /** PC drawing bar opens over the chart on hover (with toolbarWide off). Per device, not synced. */
+  toolbarAuto: boolean
   /** Last used tool per drawing-bar group, shown on the group's button. Per device. */
   toolLast: LastTools
-  setToolbarWide: (on: boolean) => void
+  /** Sets both bar flags at once, so never both are on (lib/toolGroups.ts barMode). */
+  setToolbarMode: (mode: BarMode) => void
   /** The box's position card folded to its header row. Per device. */
   posCompact: boolean
   setMagnet: (on: boolean) => void
@@ -806,8 +809,9 @@ export const useStore = create<State>()(
       instantAlarms: false,
       magnet: true,
       toolbarWide: false,
+      toolbarAuto: false,
       toolLast: {},
-      setToolbarWide: (toolbarWide) => set({ toolbarWide }),
+      setToolbarMode: (mode) => set({ toolbarWide: mode === 'open', toolbarAuto: mode === 'auto' }),
       posCompact: false,
       posAccount: null,
       posCurrency: null,
@@ -1023,6 +1027,7 @@ export const useStore = create<State>()(
         instantAlarms,
         magnet,
         toolbarWide,
+        toolbarAuto,
         toolLast,
         posCompact,
         posAccount,
@@ -1087,6 +1092,7 @@ export const useStore = create<State>()(
         instantAlarms,
         magnet,
         toolbarWide,
+        toolbarAuto,
         toolLast,
         posCompact,
         posAccount,

@@ -1765,19 +1765,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
                 <span>
                   <span className="font-semibold text-white">{symbol}</span> · {tfLabel(timeframe)}
                 </span>
-                {/* In replay the live quote and market state belong to the chart's future; hidden but keeping
-                    their room, so the replay chip after them does not jump on start. Status as quiet text after the
-                    price, a thin line, then Replay: the only button in this line. */}
-                <span
-                  // Frozen at its width when replay starts: the hidden live quote keeps updating and must not push the
-                  // chip around. Left out of a chart picture (snap-gone), where the empty room would only be a gap.
-                  ref={(el) => {
-                    if (!el) return
-                    if (!replayOn) return void ((el.style.width = ''), (el.style.flexWrap = ''), (el.style.overflow = ''))
-                    if (!el.style.width) (el.style.width = `${el.getBoundingClientRect().width}px`), (el.style.flexWrap = 'nowrap'), (el.style.overflow = 'hidden')
-                  }}
-                  className={`inline-flex flex-wrap items-center gap-2 ${replayOn ? 'snap-gone invisible' : ''}`}
-                >
+                {/* Status as quiet text after the price, a thin line, then Replay: the only button in this line. In
+                    replay the live quote and market state belong to the chart's future: gone, the chip moves up. */}
+                <span className={`${replayOn ? 'hidden' : 'inline-flex'} flex-wrap items-center gap-2`}>
                   <QuoteChip quote={quote} currency={currency} />
                   <MarketBadge symbol={symbol} timeZone={exchangeZone} ext={quote?.ext?.phase} sep={!!quote} />
                 </span>

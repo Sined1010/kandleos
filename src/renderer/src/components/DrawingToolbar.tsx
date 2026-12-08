@@ -4,6 +4,7 @@ import {
   AudioWaveform,
   ChartNoAxesColumnIncreasing,
   ChartNoAxesGantt,
+  ChevronRight,
   Columns2,
   Columns4,
   Fan,
@@ -13,6 +14,7 @@ import {
   MousePointer2,
   MoveUpRight,
   PanelLeftClose,
+  PanelLeftDashed,
   PanelLeftOpen,
   RectangleHorizontal,
   Ruler,
@@ -30,7 +32,7 @@ import {
   X,
   type LucideIcon
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IDLE, ON } from './barLook'
 import { Menu } from './Menu'
 import { CLICKS } from '../../../shared/drawings'
@@ -39,7 +41,7 @@ import { ask } from '../../../mobile/MessageBox'
 import { hideNotice, notice } from '../../../mobile/Notice'
 import { IS_MOBILE } from '../lib/platform'
 import { lockedBack } from '../lib/practice'
-import { BAR, GROUPS, groupOf, hintDetail, shownTool, type GroupId, type Slot } from '../lib/toolGroups'
+import { BAR, barMode, GROUPS, groupOf, hintDetail, shownTool, type BarMode, type GroupId, type Slot } from '../lib/toolGroups'
 import { isTop } from '../lib/undo'
 import { historyKey, replayOf, shownDrawings, useStore, type Tool } from '../store/useStore'
 
@@ -96,6 +98,17 @@ const NAME: Record<Tool, string> = {
 /** Shorter names where the full one does not fit the bar with names; the list keeps the full name. */
 const BAR_NAME: Partial<Record<Tool, string>> = { abc: msg('Elliott ABC'), wxy: msg('W-X-Y'), wxyxz: msg('W-X-Y-X-Z') }
 const ICON = Object.fromEntries(TOOLS.map(([id, Icon, label]) => [id, { Icon, label }])) as Record<Tool, { Icon: LucideIcon; label: string }>
+/** The bar's modes in its menu, with the icon its button shows. */
+const MODES: [BarMode, LucideIcon, string][] = [
+  ['closed', PanelLeftClose, msg('Immer zu')],
+  ['auto', PanelLeftDashed, msg('Automatisch aufklappen')],
+  ['open', PanelLeftOpen, msg('Immer offen')]
+]
+// Bar widths (w-11, w-[168px]); "auto" opens after a short rest on it and closes soon after leaving.
+const NARROW = 44
+const WIDE = 168
+const OPEN_MS = 300
+const CLOSE_MS = 150
 const clicks = (id: Exclude<Tool, 'cursor'>): string => (CLICKS[id] === 1 ? t('1 Klick') : t('{n} Klicks', { n: CLICKS[id] }))
 
 /** Stepped back in replay, a change to a box with a practice trade is refused with a note (lib/practice.ts lockedBack). */
@@ -143,14 +156,17 @@ type Tip = { top: number; left: number; text: string; more?: string }
 /**
  * PC drawing bar: single tools and groups (lib/toolGroups.ts) on top, the actions pinned at the bottom, so all of it
  * fits a 600 px window. A group's button picks its last used tool; its corner triangle or a right-click opens the list.
- * With names on (toolbarWide) the same buttons get their labels.
+ * With names on (toolbarWide) the same buttons get their labels. "Auto" (toolbarAuto) keeps the narrow bar's room and
+ * slides open over the chart, names beside the unmoved icons, while the mouse rests on it.
  */
 export default function DrawingToolbar() {
   const tool = useStore((s) => s.tool)
   const setTool = useStore((s) => s.setTool)
   const last = useStore((s) => s.toolLast)
   const wide = useStore((s) => s.toolbarWide)
-  const setWide = useStore((s) => s.setToolbarWide)
+  const mode = useStore((s) => barMode(s.toolbarWide, s.toolbarAuto))
+  const setMode = useStore((s) => s.setToolbarMode)
+  const auto = mode === 'auto'
   const selectedId = useStore((s) => s.selectedId)
   const count = useStore((s) => shownDrawings(s)?.length ?? 0)
   const symbol = useStore((s) => s.symbol)
@@ -168,33 +184,106 @@ export default function DrawingToolbar() {
   const [list, setList] = useState<{ group: GroupId; top: number } | null>(null)
   const [tip, setTip] = useState<Tip | null>(null)
   const timer = useRef(0)
+  /** The mode menu's top, while it is open. */
+  const [modeAt, setModeAt] = useState<number | null>(null)
+  const modeBtn = useRef<HTMLButtonElement>(null)
+  // "auto": the bar lies over the chart, opened (names beside the icons) while the mouse rests on it.
+  const [opened, setOpened] = useState(false)
+  const expanded = auto && opened
+  const openRef = useRef(expanded)
+  openRef.current = expanded
+  const slide = useRef(0)
+  /** Last pointer position over the bar or a list of it (their backdrops are inside the nav); null once it left. */
+  const pointer = useRef<{ x: number; y: number } | null>(null)
+  // A list (or the mode menu) keeps the bar as it is: no opening or closing under it.
+  const busy = !!list || modeAt !== null
+  // Over the chart (z-[45], above its cards, below the windows) only while open or sliding shut. Closed it stays
+  // flat like the other modes, so another menu's backdrop still covers it and a click there only closes that menu.
+  const [lifted, setLifted] = useState(false)
+  const lower = useRef(0)
+  useLayoutEffect(() => {
+    clearTimeout(lower.current)
+    if (expanded) setLifted(true)
+    else lower.current = window.setTimeout(() => setLifted(false), CLOSE_MS + 50)
+  }, [expanded])
+  /** A menu or window of another part is open: the bar does not open over it. */
+  const othersOpen = () => [...document.querySelectorAll('[role=menu], [role=dialog]')].some((el) => !navRef.current?.contains(el))
+  // A mode picked in the menu remounts its button (other layout); focus goes back to the new one.
+  const modePicked = useRef(false)
+  useEffect(() => {
+    if (modePicked.current) (modePicked.current = false), modeBtn.current?.focus()
+  }, [mode])
 
   useEffect(() => {
-    if (!list) return
+    if (!list && modeAt === null) return
     // A list or hint measured at its button would no longer line up with it. (Keys: Menu.)
-    const onResize = () => (setList(null), setTip(null))
+    const onResize = () => (setList(null), setModeAt(null), setTip(null))
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
-  }, [list])
-  useEffect(() => () => clearTimeout(timer.current), [])
+  }, [list, modeAt])
+  useEffect(() => () => (clearTimeout(timer.current), clearTimeout(slide.current), clearTimeout(lower.current)), [])
+  const openSoon = () => {
+    clearTimeout(slide.current)
+    // Another menu or window open: try again while the mouse stays (leaving clears the timer).
+    slide.current = window.setTimeout(() => (othersOpen() ? openSoon() : setOpened(true)), OPEN_MS)
+  }
+  const closeSoon = () => {
+    clearTimeout(slide.current)
+    slide.current = window.setTimeout(() => (setOpened(false), setTip(null)), CLOSE_MS)
+  }
+  useEffect(() => {
+    // A list just closed: the bar follows the mouse as if it had moved there. pointerleave/-enter cannot tell, the
+    // list's backdrop covered the window from inside the bar.
+    if (busy || !auto) return
+    const p = pointer.current
+    const r = navRef.current?.getBoundingClientRect()
+    const over = !!p && !!r && p.x >= r.left && p.x < r.left + (expanded ? WIDE : NARROW) && p.y >= r.top && p.y < r.bottom
+    if (expanded && !over) closeSoon()
+    else if (!expanded && over) openSoon()
+  }, [busy]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** The bar's right edge at its settled width, not the one sliding right now. */
+  const barRight = () => (navRef.current?.getBoundingClientRect().left ?? 0) + (wide || openRef.current ? WIDE : NARROW)
+  const slideProps = auto
+    ? {
+        onPointerEnter: (e: React.PointerEvent) => {
+          // Mouse and touchpad only, not while dragging; a touch screen or pen keeps the icons.
+          if (busy || e.pointerType !== 'mouse' || e.buttons) return
+          clearTimeout(slide.current)
+          if (!opened) openSoon()
+        },
+        onPointerLeave: () => {
+          // With a list open this can only be the mouse leaving the window: remembered for when the list closes.
+          pointer.current = null
+          if (busy) return
+          clearTimeout(slide.current)
+          if (opened) closeSoon()
+        },
+        onPointerMove: (e: React.PointerEvent) => void (e.pointerType === 'mouse' && (pointer.current = { x: e.clientX, y: e.clientY }))
+      }
+    : {}
 
   const isTrade = (id: Tool) => replayOn && (id === 'long' || id === 'short')
   const hintOf = (id: Tool) => (isTrade(id) ? `${t(ICON[id].label)} · ${t('Im Replay: setzt einen Übungs-Trade')}` : t(ICON[id].label))
   /** The grey line under a tool's name in its hint (also read out, aria-description). */
   const detailOf = (id: Tool) =>
     [hintDetail(t(ICON[id].label), t(NAME[id])), isTrade(id) && t('Im Replay: setzt einen Übungs-Trade')].filter(Boolean).join(' · ')
-  /** Own hint after 200 ms instead of the slow system tooltip; positioned fixed, as the bar may scroll. */
+  /**
+   * Own hint after 200 ms instead of the slow system tooltip; positioned fixed, as the bar may scroll. In "auto" only
+   * once the bar is open (it waits that long), so it never shows at the edge the bar is about to leave.
+   */
   const hint = (text: string, more?: string) => ({
     onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
       const r = e.currentTarget.getBoundingClientRect()
       clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => setTip({ top: r.top + r.height / 2, left: (navRef.current?.getBoundingClientRect().right ?? r.right) + 8, text, more }), 200)
+      const show = () => (!auto || openRef.current) && setTip({ top: r.top + r.height / 2, left: barRight() + 8, text, more })
+      timer.current = window.setTimeout(show, auto && !openRef.current ? OPEN_MS + 100 : 200)
     },
     onPointerLeave: () => (clearTimeout(timer.current), setTip(null)),
     onPointerDown: () => (clearTimeout(timer.current), setTip(null))
   })
   const openList = (group: GroupId, el: HTMLElement) => {
     clearTimeout(timer.current)
+    clearTimeout(slide.current)
     setTip(null)
     const box = el.closest<HTMLElement>('[data-slot]')!
     opener.current = box.querySelector('button')
@@ -222,13 +311,9 @@ export default function DrawingToolbar() {
     const more = group ? t('▸ Rechtsklick: weitere Werkzeuge') : undefined
     const look = on ? 'bg-brand text-white shadow-glow' : 'text-muted hover:bg-line hover:text-white'
     const detail = detailOf(id)
-    return (
-      <div
-        key={i}
-        data-slot={group ?? ''}
-        className="relative shrink-0"
-        onContextMenu={group ? (e) => (e.preventDefault(), openList(group, e.currentTarget)) : undefined}
-      >
+    const menu = group ? (e: React.MouseEvent<HTMLElement>) => (e.preventDefault(), openList(group, e.currentTarget)) : undefined
+    const buttons = (
+      <>
         <button
           onClick={() => setTool(id)}
           aria-label={t(NAME[id])}
@@ -260,9 +345,29 @@ export default function DrawingToolbar() {
                 : 'absolute bottom-0 right-0 flex h-3 w-3 items-end justify-end p-px'
             }
           >
-            {wide ? '▸' : <span aria-hidden className={`h-0 w-0 border-b-[5px] border-l-[5px] border-l-transparent ${on ? 'border-b-white' : 'border-b-muted'}`} />}
+            {wide ? <ChevronRight size={14} /> : <span aria-hidden className={`h-0 w-0 border-b-[5px] border-l-[5px] border-l-transparent ${on ? 'border-b-white' : 'border-b-muted'}`} />}
           </button>
         )}
+      </>
+    )
+    if (!auto)
+      return (
+        <div key={i} data-slot={group ?? ''} className="relative shrink-0" onContextMenu={menu}>
+          {buttons}
+        </div>
+      )
+    // "auto": the icon button as in the narrow bar, the name beside it at its final width, revealed as the bar opens.
+    return (
+      <div key={i} data-slot={group ?? ''} className="flex shrink-0 items-center gap-2" onContextMenu={menu}>
+        <div className="relative shrink-0">{buttons}</div>
+        <span
+          aria-hidden
+          onClick={() => setTool(id)}
+          className={`flex w-[118px] shrink-0 flex-col text-[12.5px] leading-tight ${on ? 'text-white' : 'text-slate-300 hover:text-white'}`}
+        >
+          <span className="truncate">{t(BAR_NAME[id] ?? NAME[id])}</span>
+          {label && <span className="truncate text-[10px] text-muted">{t(label)}</span>}
+        </span>
       </div>
     )
   }
@@ -270,19 +375,57 @@ export default function DrawingToolbar() {
   const act = `flex ${wide ? 'h-8 w-7' : 'h-8 w-8'} shrink-0 items-center justify-center rounded-lg transition`
   const size = wide ? 16 : 17
   const open = list && GROUPS.find((g) => g.id === list.group)!
-  return (
+  const ModeIcon = MODES.find(([m]) => m === mode)![1]
+  const modeName = t(MODES.find(([m]) => m === mode)![2])
+  const modeButton = (
+    <button
+      ref={modeBtn}
+      onClick={(e) => {
+        clearTimeout(timer.current)
+        clearTimeout(slide.current)
+        setTip(null)
+        setModeAt(e.currentTarget.getBoundingClientRect().top)
+      }}
+      {...hint(t('Zeichenwerkzeuge'), modeName)}
+      aria-label={t('Zeichenwerkzeuge')}
+      aria-description={modeName}
+      aria-haspopup="menu"
+      aria-expanded={modeAt !== null}
+      className={
+        wide
+          ? 'flex h-8 shrink-0 items-center gap-2.5 rounded-lg pl-2 text-left text-[12.5px] text-slate-300 hover:bg-line hover:text-white'
+          : `${act} text-muted hover:bg-line hover:text-white`
+      }
+    >
+      <ModeIcon size={size} className={wide ? 'shrink-0 text-muted' : undefined} />
+      {wide && t('Zeichenwerkzeuge')}
+    </button>
+  )
+  // In "auto" the separators keep the narrow bar's place (centred in its 44 px) while the bar is left-aligned.
+  const line = `my-0.5 h-px shrink-0 bg-line ${wide ? 'mx-1' : auto ? 'ml-1 w-6' : 'w-6'}`
+  const bar = (
     // Fits a 600 px window. With less room (app zoom) only the tools scroll; the actions below stay in view.
+    // "auto": over the chart while open (lifted), widened by `width` only: a transform would move the fixed lists.
     <nav
       ref={navRef}
-      className={`flex shrink-0 flex-col gap-0.5 border-r border-line bg-panel py-2 ${wide ? 'w-[168px] items-stretch px-1.5' : 'w-11 items-center'}`}
+      {...slideProps}
+      className={`flex shrink-0 flex-col gap-0.5 border-r border-line bg-panel py-2 ${
+        wide
+          ? 'w-[168px] items-stretch px-1.5'
+          : auto
+            ? `absolute inset-y-0 left-0 items-stretch overflow-hidden pl-1.5 transition-[width] duration-150 motion-reduce:transition-none ${lifted ? 'z-[45]' : ''} ${expanded ? 'w-[168px] shadow-xl shadow-black/40' : 'w-11'}`
+            : 'w-11 items-center'
+      }`}
     >
       <div
         onScroll={() => (setList(null), setTip(null))}
-        className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto ${wide ? 'items-stretch' : 'items-center'}`}
+        // "auto" closed: no scrollbar, it would cover the icons' right edge in 44 px (the wheel still scrolls); open it
+        // shows at the bar's edge.
+        className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto ${wide || auto ? 'items-stretch' : 'items-center'} ${auto ? `overflow-x-hidden ${expanded ? '' : '[scrollbar-width:none]'}` : ''}`}
       >
-        {BAR.map((s, i) => (s === '|' ? <div key={i} className={`my-0.5 h-px shrink-0 bg-line ${wide ? 'mx-1' : 'w-6'}`} /> : slot(s, i)))}
+        {BAR.map((s, i) => (s === '|' ? <div key={i} className={line} /> : slot(s, i)))}
       </div>
-      <div className={`my-0.5 h-px shrink-0 bg-line ${wide ? 'mx-1' : 'w-6'}`} />
+      <div className={line} />
       <div className={`flex shrink-0 ${wide ? 'justify-between' : 'flex-col gap-0.5'}`}>
         <button
           onClick={() => setMagnet(!magnet)}
@@ -330,17 +473,30 @@ export default function DrawingToolbar() {
         >
           <Trash2 size={size} />
         </button>
-        {!wide && (
-          <button onClick={() => setWide(true)} {...hint(t('Namen zeigen'))} aria-label={t('Namen zeigen')} className={`${act} text-muted hover:bg-line hover:text-white`}>
-            <PanelLeftOpen size={size} />
-          </button>
-        )}
+        {!wide && modeButton}
       </div>
-      {wide && (
-        <button onClick={() => setWide(false)} className="flex h-8 shrink-0 items-center gap-2.5 rounded-lg pl-2 text-left text-[12.5px] text-slate-300 hover:bg-line hover:text-white">
-          <PanelLeftClose size={16} className="shrink-0 text-muted" />
-          {t('Namen ausblenden')}
-        </button>
+      {wide && modeButton}
+      {modeAt !== null && (
+        <Menu
+          label={t('Zeichenwerkzeuge')}
+          className="fixed z-50"
+          style={{ top: modeAt, left: barRight() + 8 }}
+          opener={modeBtn.current}
+          backdrop={{ className: 'fixed inset-0 z-40' }}
+          rows={[
+            { heading: t('Zeichenwerkzeuge') },
+            ...MODES.map(([m, icon, label]) => ({ label: t(label), icon, chosen: mode === m, run: () => {
+                if (m === mode) return
+                // A new mode starts closed and from no remembered mouse position (it may be from another mode).
+                setOpened(false)
+                pointer.current = null
+                modePicked.current = true
+                setMode(m)
+              }
+            }))
+          ]}
+          onClose={() => setModeAt(null)}
+        />
       )}
       {open && (
         // Fixed inside the bar (not a portal): it stays in the chart's full-screen element. Keyed by group, so a
@@ -349,7 +505,7 @@ export default function DrawingToolbar() {
           key={open.id}
           label={t(open.label)}
           className="fixed z-50"
-          style={{ top: list.top, left: (navRef.current?.getBoundingClientRect().right ?? 44) + 8 }}
+          style={{ top: list.top, left: barRight() + 8 }}
           opener={opener.current}
           backdrop={{ className: 'fixed inset-0 z-40', onContextMenu: (e) => reopenAt(e.clientX, e.clientY) }}
           rows={[
@@ -383,4 +539,6 @@ export default function DrawingToolbar() {
       )}
     </nav>
   )
+  // "auto" keeps the narrow bar's room in the row; the bar itself lies over the chart.
+  return auto ? <div className="relative w-11 shrink-0">{bar}</div> : bar
 }

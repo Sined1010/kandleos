@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BAR, cleanLast, GROUPS, groupOf, hintDetail, remember, shownTool } from './toolGroups.ts'
+import { BAR, barMode, cleanLast, GROUPS, groupOf, hintDetail, remember, shownTool } from './toolGroups.ts'
 import { CLICKS } from '../../../shared/drawings.ts'
 import type { Tool } from '../store/useStore.ts'
 
@@ -50,4 +50,11 @@ test('remember keeps the last tool of its group only', () => {
   assert.equal(remember(l, 'text'), l)
   assert.equal(remember(l, 'ray'), l)
   assert.deepEqual(remember(l, 'short'), { lines: 'ray', trade: 'short' })
+})
+
+test('barMode: names win over auto, both off is closed', () => {
+  assert.equal(barMode(false, false), 'closed')
+  assert.equal(barMode(false, true), 'auto')
+  assert.equal(barMode(true, false), 'open')
+  assert.equal(barMode(true, true), 'open')
 })

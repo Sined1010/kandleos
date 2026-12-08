@@ -16,6 +16,11 @@ export const GROUPS: { id: GroupId; label: string; tools: Tool[] }[] = [
   { id: 'trade', label: msg('Messen & Handeln'), tools: ['measure', 'long', 'short'] }
 ]
 
+/** How the bar shows: icons only, names on hover (over the chart), or always with names. */
+export type BarMode = 'closed' | 'auto' | 'open'
+/** From the two stored flags (toolbarWide, toolbarAuto); names win, should both ever be set. */
+export const barMode = (wide: boolean, auto: boolean): BarMode => (wide ? 'open' : auto ? 'auto' : 'closed')
+
 export type Slot = { tool: Tool } | { group: GroupId }
 /** The bar from top to bottom; '|' is a divider. */
 export const BAR: (Slot | '|')[] = [
