@@ -269,7 +269,8 @@ export default function JournalModal({ onClose }: { onClose: () => void }): Reac
                 key={p}
                 aria-pressed={period === p}
                 disabled={p === 'round' && !hasRound}
-                title={p === 'round' && !hasRound ? t('Gibt es erst für neue Übungs-Trades') : undefined}
+                data-hint={p === 'round' && !hasRound ? t('Gibt es erst für neue Übungs-Trades') : undefined}
+                aria-description={p === 'round' && !hasRound ? t('Gibt es erst für neue Übungs-Trades') : undefined}
                 onClick={() => setPeriod(p)}
                 className={chip(period === p)}
               >
@@ -310,12 +311,12 @@ export default function JournalModal({ onClose }: { onClose: () => void }): Reac
           ) : (
             <>
               {v.hidden > 0 && (
-                <p className="mb-3 text-xs text-amber-500" title={t('Sie liegen im laufenden Replay noch in der Zukunft und sind nach dem Replay wieder da.')}>
+                <p className="mb-3 text-xs text-amber-500" data-hint="" data-hint-detail={t('Sie liegen im laufenden Replay noch in der Zukunft und sind nach dem Replay wieder da.')}>
                   {t(plural(HIDDEN, v.hidden), { n: v.hidden })}
                 </p>
               )}
               {v.fcHidden > 0 && (
-                <p className="mb-3 text-xs text-amber-500" title={t('Sie liegen im laufenden Replay noch in der Zukunft und sind nach dem Replay wieder da.')}>
+                <p className="mb-3 text-xs text-amber-500" data-hint="" data-hint-detail={t('Sie liegen im laufenden Replay noch in der Zukunft und sind nach dem Replay wieder da.')}>
                   {t(plural(HIDDEN_FC, v.fcHidden), { n: v.fcHidden })}
                 </p>
               )}

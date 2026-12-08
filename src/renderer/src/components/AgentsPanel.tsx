@@ -89,7 +89,8 @@ function ChronosBox({ chronos, decision, analysis }: { chronos: ChronosSnapshot 
   return (
     <div
       className="mx-3 mt-2 space-y-0.5 rounded-lg bg-bg p-2 ring-1 ring-line"
-      title={t('Vom Programm berechnet, nicht von einem Sprachmodell: Passt die Einschätzung der Agenten zur täglichen Chronos-2-Prognose? Nur der Markt-Analyst hat diese Prognose samt Rückblick gesehen.')}
+      data-hint={t('Abgleich mit Chronos-2')}
+      data-hint-detail={t('Vom Programm berechnet, nicht von einem Sprachmodell: Passt die Einschätzung der Agenten zur täglichen Chronos-2-Prognose? Nur der Markt-Analyst hat diese Prognose samt Rückblick gesehen.')}
     >
       <p className="font-semibold text-slate-200">{t('Abgleich mit Chronos-2')}</p>
       <p>
@@ -324,7 +325,7 @@ export default function AgentsPanel({ open, setupOpen, symbol, price, onClose, o
         <span className="truncate text-muted">{t('mit TradingAgents · {symbol}', { symbol })}</span>
         {/* Setting up and keys stay on the PC; the phone only starts runs. */}
         {!IS_MOBILE && (
-          <button onClick={onSetup} className="ml-auto rounded p-1 text-muted hover:bg-line hover:text-white" title={t('Einrichten')} aria-label={t('Umfassende Analyse einrichten')}>
+          <button onClick={onSetup} className="ml-auto rounded p-1 text-muted hover:bg-line hover:text-white" data-hint={t('Einrichten')} aria-label={t('Umfassende Analyse einrichten')}>
             <Settings2 size={15} />
           </button>
         )}
@@ -366,7 +367,7 @@ export default function AgentsPanel({ open, setupOpen, symbol, price, onClose, o
                 </li>
               ))}
             </ol>
-            <p className="mt-3 truncate text-muted" title={running.tool}>
+            <p className="mt-3 truncate text-muted" data-hint={running.tool}>
               {running.node || t('Starte …')}
               {running.tool && ` · ${running.tool}`}
             </p>

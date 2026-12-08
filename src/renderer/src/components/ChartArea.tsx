@@ -174,6 +174,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
   // Pre-market and after-hours candles exist only for intraday stock charts.
   const extendable = !isCrypto(symbol) && TF_SECONDS[timeframe] < 86400
   const extended = extendedHours && extendable
+  const extDetail = extendable
+    ? t('Vorbörse und Nachbörse (US-Aktien, 10:00–15:30 und 22:00–02:00 deutscher Zeit) als Kerzen zeigen, grau hinterlegt')
+    : t('Vor-/Nachbörse gibt es nur bei Aktien und Kerzen unter einem Tag')
   // Bar replay (PC only): running in this tab, or waiting for the start.
   const replayOn = useStore((s) => !IS_MOBILE && !!replayOf(s))
   const replayPick = useStore((s) => !IS_MOBILE && s.replayPick)
@@ -1643,6 +1646,16 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           ? t('Lade Modell {pct} %', { pct: fc.pct })
           : t('Rechne …')
         : t('KI-Prognose')
+  const fcDetail =
+    data.length && data.length < FORECAST_MIN_BARS
+      ? t('Zu wenige Kerzen für eine Prognose: {n} von mindestens {min}. Eine kürzere Kerzengröße wählen.', {
+          n: data.length,
+          min: FORECAST_MIN_BARS
+        })
+      : t(
+          'Statistische Prognose der nächsten {n} Kerzen mit Chronos-2, lokal berechnet: Median (gestrichelt) mit Fächer aus 50/80/90 %-Bereichen, Werte beim Überfahren, dazu ein Rückblick auf die Treffsicherheit. Keine Anlageberatung.',
+          { n: forecastSteps(timeframe, data.length, maxSteps) }
+        ) + (fc.state === 'idle' ? ' ' + t('Beim ersten Mal wird das Modell geladen (ca. 480 MB).') : '')
   const settingsMenu = fcMenu && (
     <ForecastSettings
       symbol={symbol}
@@ -1698,7 +1711,7 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
               width: api.chart.priceScale('right').width(),
               height: api.chart.timeScale().height()
             }}
-            title={t('Währung der Kurse')}
+            data-hint={t('Währung der Kurse')}
           >
             {MINOR_UNITS[currency] ?? currency}
           </span>
@@ -1804,17 +1817,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
               onClick={toggleForecast}
               aria-label={fcLabel}
               disabled={fc.state === 'loading' || data.length < FORECAST_MIN_BARS}
-              title={
-                data.length && data.length < FORECAST_MIN_BARS
-                  ? t('Zu wenige Kerzen für eine Prognose: {n} von mindestens {min}. Eine kürzere Kerzengröße wählen.', {
-                      n: data.length,
-                      min: FORECAST_MIN_BARS
-                    })
-                  : t(
-                      'Statistische Prognose der nächsten {n} Kerzen mit Chronos-2, lokal berechnet: Median (gestrichelt) mit Fächer aus 50/80/90 %-Bereichen, Werte beim Überfahren, dazu ein Rückblick auf die Treffsicherheit. Keine Anlageberatung.',
-                      { n: forecastSteps(timeframe, data.length, maxSteps) }
-                    ) + (fc.state === 'idle' ? ' ' + t('Beim ersten Mal wird das Modell geladen (ca. 480 MB).') : '')
-              }
+              data-hint={fcLabel}
+              data-hint-detail={fcDetail}
+              aria-description={fcDetail}
               className={`inline-flex items-center gap-1.5 rounded-l-lg px-3 py-1.5 text-sm font-semibold transition disabled:opacity-40 ${
                 fc.state === 'shown'
                   ? 'bg-panel/90 text-slate-200 ring-1 ring-accent/60 backdrop-blur hover:bg-line'
@@ -1828,7 +1833,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
               onClick={() => setFcMenu((o) => !o)}
               aria-expanded={fcMenu}
               aria-haspopup="dialog"
-              title={t('Prognose-Anzeige: Linie oder Kerzen, Bereiche, Rückblick – und die umfassende Analyse mit TradingAgents')}
+              data-hint={t('Prognose-Anzeige einstellen')}
+              data-hint-detail={t('Prognose-Anzeige: Linie oder Kerzen, Bereiche, Rückblick – und die umfassende Analyse mit TradingAgents')}
+              aria-description={t('Prognose-Anzeige: Linie oder Kerzen, Bereiche, Rückblick – und die umfassende Analyse mit TradingAgents')}
               aria-label={t('Prognose-Anzeige einstellen')}
               className={`rounded-r-lg border-l border-white/20 px-2 transition ${
                 fc.state === 'shown'
@@ -1945,7 +1952,8 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
             <button
               key={r.id}
               onClick={() => setRange(r.id)}
-              title={t('{title} ({tf}-Kerzen)', { title: t(r.title), tf: tfLabel(r.tf) })}
+              data-hint={t('{title} ({tf}-Kerzen)', { title: t(r.title), tf: tfLabel(r.tf) })}
+              aria-description={t('{title} ({tf}-Kerzen)', { title: t(r.title), tf: tfLabel(r.tf) })}
               aria-pressed={range === r.id}
               className={`rounded-md px-2 py-0.5 text-xs ${range === r.id ? 'bg-brand text-white shadow-glow' : 'text-muted hover:bg-line hover:text-white'}`}
             >
@@ -1958,11 +1966,9 @@ export default function ChartArea({ full = false }: { full?: boolean }) {
           disabled={!extendable}
           aria-pressed={extendedHours}
           aria-label={t('Vor-/Nachbörse')}
-          title={
-            extendable
-              ? t('Vorbörse und Nachbörse (US-Aktien, 10:00–15:30 und 22:00–02:00 deutscher Zeit) als Kerzen zeigen, grau hinterlegt')
-              : t('Vor-/Nachbörse gibt es nur bei Aktien und Kerzen unter einem Tag')
-          }
+          data-hint={t('Vor-/Nachbörse')}
+          data-hint-detail={extDetail}
+          aria-description={extDetail}
           className={`ml-auto flex items-center gap-1 rounded-md px-2 py-0.5 text-xs disabled:opacity-40 ${
             extended ? 'bg-brand text-white shadow-glow' : 'text-muted enabled:hover:bg-line enabled:hover:text-white'
           }`}

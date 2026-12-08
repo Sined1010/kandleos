@@ -203,12 +203,12 @@ export default function PracticeCard(p: {
           {p.until !== undefined ? (
             <span className="flex items-center gap-1 rounded border border-dashed border-violet-400 px-1.5 py-0.5 tabular-nums text-violet-200">
               {t('bis {date}', { date: p.dateLabel(p.until) })}
-              <button disabled={p.back} aria-label={t('Ende entfernen')} title={t('Ende entfernen')} onClick={p.onNoEnd} className="text-muted enabled:hover:text-white disabled:opacity-40">
+              <button disabled={p.back} aria-label={t('Ende entfernen')} data-hint={t('Ende entfernen')} onClick={p.onNoEnd} className="text-muted enabled:hover:text-white disabled:opacity-40">
                 <X size={12} />
               </button>
             </span>
           ) : (
-            <button disabled={p.back} onClick={p.onEnd} title={t('Ende setzen')} aria-label={`${t('ohne Ende')} · ${t('Ende setzen')}`} className={end}>
+            <button disabled={p.back} onClick={p.onEnd} data-hint={t('Ende setzen')} aria-label={`${t('ohne Ende')} · ${t('Ende setzen')}`} className={end}>
               {t('ohne Ende')}
             </button>
           )}

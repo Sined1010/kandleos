@@ -131,6 +131,7 @@ export function Menu(props: {
         role="menu"
         aria-label={label}
         data-kbd={nav.kbd || undefined}
+        data-hint-beside
         tabIndex={-1}
         onPointerLeave={idle}
         // Over a heading, a line, the footer or a disabled entry (no pointer events) the same: the grey row and
@@ -161,7 +162,8 @@ export function Menu(props: {
               role={r.on !== undefined ? 'menuitemcheckbox' : r.chosen !== undefined ? 'menuitemradio' : 'menuitem'}
               aria-checked={r.on ?? r.chosen}
               disabled={off}
-              title={r.title}
+              // The label is on the row: the hint adds only the longer text, beside the menu, and waits like list rows.
+              {...(r.title && { 'data-hint': '', 'data-hint-detail': r.title, 'data-hint-slow': '', 'aria-description': r.title })}
               onFocus={() => setNav((v) => (v.at === i ? v : { ...v, at: i }))}
               onPointerMove={(e) => {
                 if (off) return

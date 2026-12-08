@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import MessageBox from '../../mobile/MessageBox'
 import Notice from '../../mobile/Notice'
 import AboutModal from './components/AboutModal'
+import { HintLayer } from './components/BarHint'
 import ChartArea from './components/ChartArea'
 import ChartBoundary from './components/ChartBoundary'
 import ChartTabs from './components/ChartTabs'
@@ -74,33 +75,36 @@ export default function App() {
   return (
     // Keyed by language: a switch redraws the whole window, so every text, number and chart label follows it.
     <div key={language} className="flex h-full select-none flex-col bg-bg text-sm text-slate-300">
-      <TopBar onOpenSettings={() => (setSettingsFocus(undefined), setSettingsOpen(true))} />
-      <div className="flex min-h-0 flex-1">
-        {/* The chart with its tabs and drawing tools; this is what the fullscreen mode shows. */}
-        <div id={FULLSCREEN_ID} className="flex min-w-0 flex-1 bg-bg">
-          <DrawingToolbar />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <ChartTabs />
-            <main className="relative min-h-0 flex-1">
-              {/* Keyed by tab: switching tabs starts the chart afresh, so no forecast or panel of one tab
-                  carries over to another. */}
-              <ChartBoundary key={activeTab}>
-                <ChartArea />
-              </ChartBoundary>
-              {/* In the chart's box, so it centres on the chart and shows in fullscreen. */}
-              <Notice raised={replayBar} />
-            </main>
+      {/* One hint for the whole window (the drawing toolbar keeps its own): elements carry `data-hint` instead of `title`. */}
+      <HintLayer>
+        <TopBar onOpenSettings={() => (setSettingsFocus(undefined), setSettingsOpen(true))} />
+        <div className="flex min-h-0 flex-1">
+          {/* The chart with its tabs and drawing tools; this is what the fullscreen mode shows. */}
+          <div id={FULLSCREEN_ID} className="flex min-w-0 flex-1 bg-bg">
+            <DrawingToolbar />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <ChartTabs />
+              <main className="relative min-h-0 flex-1">
+                {/* Keyed by tab: switching tabs starts the chart afresh, so no forecast or panel of one tab
+                    carries over to another. */}
+                <ChartBoundary key={activeTab}>
+                  <ChartArea />
+                </ChartBoundary>
+                {/* In the chart's box, so it centres on the chart and shows in fullscreen. */}
+                <Notice raised={replayBar} />
+              </main>
+            </div>
+            {/* Questions in KandleOS style; in here so they also show in fullscreen. */}
+            <MessageBox />
           </div>
-          {/* Questions in KandleOS style; in here so they also show in fullscreen. */}
-          <MessageBox />
+          <Watchlist />
         </div>
-        <Watchlist />
-      </div>
-      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} focus={settingsFocus} onOpenAbout={() => setAboutOpen(true)} />}
-      {/* First start, and once for users from before the stock source choice. */}
-      {(!disclaimerAccepted || !stockSource) && <WelcomeModal onOpenAbout={() => setAboutOpen(true)} />}
-      {aboutOpen && <AboutModal onClose={() => setAboutOpen(false)} />}
-      {journalOpen && <JournalModal onClose={closeJournal} />}
+        {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} focus={settingsFocus} onOpenAbout={() => setAboutOpen(true)} />}
+        {/* First start, and once for users from before the stock source choice. */}
+        {(!disclaimerAccepted || !stockSource) && <WelcomeModal onOpenAbout={() => setAboutOpen(true)} />}
+        {aboutOpen && <AboutModal onClose={() => setAboutOpen(false)} />}
+        {journalOpen && <JournalModal onClose={closeJournal} />}
+      </HintLayer>
     </div>
   )
 }

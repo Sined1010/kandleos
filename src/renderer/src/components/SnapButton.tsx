@@ -46,7 +46,7 @@ export default function SnapButton({ symbol, timeframe, replayBar, chart, area }
         onClick={() => setMenu((o) => !o)}
         aria-expanded={menu}
         aria-haspopup="menu"
-        title={t('Chart als Bild')}
+        data-hint={t('Chart als Bild')}
         aria-label={t('Chart als Bild')}
         className="rounded-md px-1.5 py-0.5 text-muted hover:bg-line hover:text-white"
       >

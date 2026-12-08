@@ -35,7 +35,6 @@ import { insertTarget, type WatchSort } from '../lib/watchlist'
 import { Menu, type MenuEntry, type MenuRow } from './Menu'
 import { MAX_TABS, replayOf, useQuotes, useStore, type Folder } from '../store/useStore'
 import AlarmsModal from './AlarmsModal'
-import { useBarHint } from './BarHint'
 import { IDLE, ON } from './barLook'
 import { useUnseen } from './EventsButton'
 import EventsPanel from './EventsPanel'
@@ -154,7 +153,6 @@ export default function Watchlist() {
     chosen: sort === value,
     run: () => useStore.getState().setWatchlistSort(value)
   })
-  const hint = useBarHint()
   const sortBtn = useRef<HTMLButtonElement>(null)
   const newFolder = () => {
     // A new folder shows up among the tiles, so leave an open folder.
@@ -181,8 +179,6 @@ export default function Watchlist() {
     setOpenId(null)
   }
   const asideRef = useRef<HTMLElement>(null)
-  // Hints of rows and folders open left of the watchlist, so they cover no other row.
-  const listHint = useBarHint({ beside: asideRef })
   // Whether the last click or focus was in the watchlist: Backspace elsewhere belongs to the chart (deletes a drawing).
   const inside = useRef(false)
   useEffect(() => {
@@ -242,11 +238,9 @@ export default function Watchlist() {
 
   return (
     <aside ref={asideRef} className="flex w-64 shrink-0 flex-col border-l border-line bg-panel">
-      {hint.tip}
-      {listHint.tip}
       {/* One row, as tall as the chart tabs beside it: tabs in normal case and the folder view as one switch leave room
           for buttons as big as the top bar's, even with a two-digit Events number. min-h, so an overflow still wraps. */}
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-y-1 border-b border-line px-2" {...hint.handlers}>
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-y-1 border-b border-line px-2">
         <span className="flex items-center gap-0.5">
           {sideTabs.map(([tab, label]) => (
             <button
@@ -320,7 +314,10 @@ export default function Watchlist() {
         </div>
       )}
       {side === 'practice' && <PracticePanel />}
-      <div className={`flex-1 overflow-y-auto pb-6 ${side !== 'watchlist' ? 'hidden' : ''}`} {...listHint.handlers}>
+      <div className={`flex-1 overflow-y-auto pb-6 ${side !== 'watchlist' ? 'hidden' : ''}`}
+        // Hints of rows and folders open left of the watchlist, so they cover no other row.
+        data-hint-beside
+      >
         {(view === 'list' || !open) && <PinnedSection tiles={view !== 'list'} onMenu={setMenu} menuAt={menu ?? moveMenu} />}
         {(view === 'list' ? folders : open ? [open] : []).map((f) => (
           <FolderSection
@@ -708,9 +705,9 @@ function FolderSection(props: SectionProps) {
                   }}
                 >
                   <span className="flex items-center gap-1.5">
-                    <MarketDot symbol={s} timeZone={q?.timezone} hint />
+                    <MarketDot symbol={s} timeZone={q?.timezone} />
                     <span className="truncate font-medium text-white">{names[s] ?? s}</span>
-                    <AlarmMark symbol={s} hint />
+                    <AlarmMark symbol={s} />
                   </span>
                   {names[s] && <span className="block truncate text-[10px] text-muted">{s}</span>}
                 </span>
@@ -834,7 +831,7 @@ function RowChange({ symbol, q: live, tiles }: { symbol: string; q?: Quote; tile
   )
 }
 
-/** Hint marks for the list's hints (useBarHint beside the watchlist); rows and folder names wait longer. */
+/** Hint marks for the list's hints (BarHint, beside the watchlist); rows and folder names wait longer. */
 const hintAttrs = (h: Hint) => ({ 'data-hint': h.name, 'data-hint-detail': h.detail, 'data-hint-slow': '' })
 
 /** A row or tile: grey under the mouse and while its menu is open, calm purple when it is the chart's symbol. */
@@ -926,9 +923,9 @@ function PinnedRow(props: { symbol: string; tiles: boolean; onMenu: (row: RowAt)
     >
       <span className="min-w-0">
         <span className="flex items-center gap-1.5">
-          <MarketDot symbol={s} timeZone={q?.timezone} hint />
+          <MarketDot symbol={s} timeZone={q?.timezone} />
           <span className="truncate font-medium text-white">{name ?? s}</span>
-          <AlarmMark symbol={s} hint />
+          <AlarmMark symbol={s} />
         </span>
         {name && <span className="block truncate text-[10px] text-muted">{s}</span>}
       </span>

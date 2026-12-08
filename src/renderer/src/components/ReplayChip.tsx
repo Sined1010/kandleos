@@ -31,7 +31,9 @@ export default function ReplayChip() {
         onClick={startOrEnd}
         aria-pressed={active}
         aria-label={t('Replay')}
-        title={t('Replay: an einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen')}
+        data-hint=""
+        data-hint-detail={t('Replay: an einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen')}
+        aria-description={t('Replay: an einen Zeitpunkt in der Vergangenheit springen und Kerze für Kerze weiterlaufen lassen')}
         className={`inline-flex items-center gap-1 rounded-l-md py-0.5 pl-1.5 pr-1 ${active ? '' : 'hover:text-white'}`}
       >
         <Rewind size={12} />
@@ -43,7 +45,7 @@ export default function ReplayChip() {
         aria-expanded={menu}
         aria-haspopup="menu"
         aria-label={t('Replay-Menü')}
-        title={t('Replay-Menü')}
+        data-hint={t('Replay-Menü')}
         className={`inline-flex items-center rounded-r-md pl-0.5 pr-1 ${active ? 'border-l border-white/25' : 'border-l border-indigo-500/35 hover:text-white'}`}
       >
         <ChevronDown size={12} />

@@ -65,7 +65,7 @@ function KeyField({ name, label, hint, stored, onSaved }: {
           <button
             type="button"
             onClick={() => save('')}
-            title={t('Key entfernen')}
+            data-hint={t('Key entfernen')}
             aria-label={t('{label} entfernen', { label })}
             className="rounded-lg px-2 text-muted ring-1 ring-line hover:text-down"
           >
@@ -200,7 +200,7 @@ export default function AgentsSetup({ onClose }: { onClose: () => void }) {
                 style={setup.share !== undefined ? { width: `${Math.round(setup.share * 100)}%` } : undefined}
               />
             </div>
-            <p className="mt-1 truncate text-[11px] text-muted" title={setup.message}>
+            <p className="mt-1 truncate text-[11px] text-muted" data-hint={setup.message}>
               {setup.message}
             </p>
           </div>

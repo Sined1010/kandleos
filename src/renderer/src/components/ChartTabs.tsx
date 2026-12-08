@@ -53,7 +53,7 @@ export default function ChartTabs() {
             role="tab"
             tabIndex={0}
             aria-selected={on}
-            title={`${tab.symbol} · ${tfLabel(tab.timeframe)}`}
+            data-hint={`${tab.symbol} · ${tfLabel(tab.timeframe)}`}
             onClick={() => selectTab(tab.id)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && selectTab(tab.id)}
             className={`group -mb-px flex h-7 min-w-0 max-w-52 cursor-pointer items-center gap-1.5 rounded-t-lg border border-b-0 pl-3 pr-1.5 text-xs outline-none focus-visible:ring-1 focus-visible:ring-accent ${
@@ -69,7 +69,7 @@ export default function ChartTabs() {
                   void closeTabAsked(tab.id)
                 }}
                 aria-label={t('{name} schließen', { name })}
-                title={t('Tab schließen')}
+                data-hint={t('Tab schließen')}
                 className={`shrink-0 rounded p-0.5 text-muted hover:bg-line hover:text-white ${on ? '' : 'opacity-0 group-hover:opacity-100'}`}
               >
                 <X size={12} />
@@ -81,7 +81,9 @@ export default function ChartTabs() {
       <button
         onClick={addTab}
         disabled={full}
-        title={full ? t('Höchstens {max} Charts gleichzeitig', { max: MAX_TABS }) : t('Neuer Chart-Tab')}
+        data-hint={t('Neuer Chart-Tab')}
+        data-hint-detail={full ? t('Höchstens {max} Charts gleichzeitig', { max: MAX_TABS }) : undefined}
+        aria-description={full ? t('Höchstens {max} Charts gleichzeitig', { max: MAX_TABS }) : undefined}
         aria-label={t('Neuer Chart-Tab')}
         className="mb-1 rounded p-1 text-muted enabled:hover:bg-line enabled:hover:text-white disabled:opacity-30"
       >

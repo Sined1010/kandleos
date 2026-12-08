@@ -42,7 +42,8 @@ function NumberField({ id, label, field, ok, empty, grouped, info }: { id: strin
             onClick={() => setShowInfo(!showInfo)}
             aria-label={`${t('Erklärung')}: ${label}`}
             aria-expanded={showInfo}
-            title={info}
+            data-hint={label}
+            data-hint-detail={info}
             className={`flex items-center justify-center rounded ${IS_MOBILE ? 'h-9 w-9' : 'p-0.5'} ${showInfo ? 'text-white' : 'text-muted hover:text-white'}`}
           >
             <Info size={IS_MOBILE ? 16 : 12} />

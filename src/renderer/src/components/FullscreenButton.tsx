@@ -41,7 +41,7 @@ export default function FullscreenButton() {
     <button
       onClick={toggleFullscreen}
       aria-pressed={full}
-      title={label}
+      data-hint={label}
       aria-label={label}
       className="ml-1 rounded-md px-1.5 py-0.5 text-muted hover:bg-line hover:text-white"
     >

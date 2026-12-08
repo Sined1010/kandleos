@@ -42,6 +42,7 @@ export default function SavedCharts() {
     <div className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
+        aria-haspopup="dialog"
         aria-expanded={open}
         // With icons only (top bar short of room) the linked chart's name is hidden, so the hint carries it.
         aria-label={linked ? `${t('Chart-Stände')}: ${linked.name}` : t('Chart-Stände')}
@@ -61,7 +62,7 @@ export default function SavedCharts() {
         <>
           {/* Above the chart's forecast button (z-30), which the menu reaches across. */}
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div data-menu data-esc className="absolute left-0 top-full max-xl:left-auto max-xl:right-0 z-50 mt-1 w-80 rounded-lg border border-line bg-panel/95 p-2 text-sm shadow-2xl shadow-black/50 backdrop-blur">
+          <div role="dialog" aria-label={t('Chart-Stände')} data-menu data-esc className="absolute left-0 top-full max-xl:left-auto max-xl:right-0 z-50 mt-1 w-80 rounded-lg border border-line bg-panel/95 p-2 text-sm shadow-2xl shadow-black/50 backdrop-blur">
             <SavedChartsPanel onDone={() => setOpen(false)} onSaveAs={() => setSaving(true)} />
           </div>
         </>
@@ -246,7 +247,7 @@ function ChartList({ onDone }: { onDone: () => void }) {
                       <button
                         onClick={() => setRenaming(c.id)}
                         className={`rounded text-muted hover:text-white ${IS_MOBILE ? 'flex h-11 w-11 items-center justify-center active:bg-line' : 'p-0.5'}`}
-                        title={t('Umbenennen')}
+                        data-hint={t('Umbenennen')}
                         aria-label={t('{name} umbenennen', { name: c.name })}
                       >
                         <Pencil size={IS_MOBILE ? 18 : 12} />
@@ -256,7 +257,7 @@ function ChartList({ onDone }: { onDone: () => void }) {
                           (await ask(t('Chart-Stand „{name}“ löschen?', { name: c.name }), t('Löschen'), { danger: true })) && deleteChart(c.id)
                         }
                         className={`rounded text-muted hover:text-down ${IS_MOBILE ? 'flex h-11 w-11 items-center justify-center active:bg-line' : 'p-0.5'}`}
-                        title={t('Löschen')}
+                        data-hint={t('Löschen')}
                         aria-label={t('{name} löschen', { name: c.name })}
                       >
                         <Trash2 size={IS_MOBILE ? 18 : 12} />

@@ -130,7 +130,7 @@ export default function PositionCard({ type, setup, size, loading = false, setti
   const panel = `max-w-full rounded-lg bg-panel/90 text-xs text-slate-200 shadow-glow ring-1 ring-accent/40 backdrop-blur ${IS_MOBILE ? 'px-3 py-2.5' : 'px-3.5 py-3'}`
   const frame = `${panel} ${IS_MOBILE ? 'w-[calc(100vw-16px)]' : 'w-[560px]'}`
   const gear = (
-    <button onClick={() => onSettings(true)} aria-label={t('Positionsgröße')} title={t('Positionsgröße')} className={`flex items-center justify-center rounded ${IS_MOBILE ? 'h-9 w-9' : 'h-6 w-6'} text-muted hover:bg-line hover:text-white`}>
+    <button onClick={() => onSettings(true)} aria-label={t('Positionsgröße')} data-hint={t('Positionsgröße')} className={`flex items-center justify-center rounded ${IS_MOBILE ? 'h-9 w-9' : 'h-6 w-6'} text-muted hover:bg-line hover:text-white`}>
       <Settings size={IS_MOBILE ? 18 : 14} />
     </button>
   )
@@ -147,7 +147,7 @@ export default function PositionCard({ type, setup, size, loading = false, setti
       <div className={`${panel} ${IS_MOBILE ? 'max-h-[50vh] w-[calc(100vw-16px)] overflow-y-auto' : 'w-80'}`}>
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="text-[13px] font-bold">{t('Positionsgröße')}</span>
-          <button onClick={() => onSettings(false)} aria-label={t('Schließen')} title={t('Schließen')} className={`flex items-center justify-center rounded px-1 ${IS_MOBILE ? 'h-9 min-w-9' : 'py-0.5'} text-muted hover:bg-line hover:text-white`}>
+          <button onClick={() => onSettings(false)} aria-label={t('Schließen')} data-hint={t('Schließen')} className={`flex items-center justify-center rounded px-1 ${IS_MOBILE ? 'h-9 min-w-9' : 'py-0.5'} text-muted hover:bg-line hover:text-white`}>
             <X size={IS_MOBILE ? 18 : 14} />
           </button>
         </div>
@@ -216,7 +216,7 @@ export default function PositionCard({ type, setup, size, loading = false, setti
         <button
           onClick={() => useStore.setState({ posCompact: !compact })}
           aria-label={compact ? t('Aufklappen') : t('Zuklappen')}
-          title={compact ? t('Aufklappen') : t('Zuklappen')}
+          data-hint={compact ? t('Aufklappen') : t('Zuklappen')}
           aria-expanded={!compact}
           className={`-ml-1 flex items-center justify-center rounded ${IS_MOBILE ? 'h-9 w-9' : 'h-6 w-6'} text-muted hover:bg-line hover:text-white`}
         >

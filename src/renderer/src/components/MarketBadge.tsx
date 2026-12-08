@@ -81,7 +81,7 @@ export default function MarketBadge({ symbol, timeZone, plain, ext, sep }: { sym
       <>
         {/* Only with a price before it; drawn here so it goes away with the badge (unknown trading hours). */}
         {sep && <span aria-hidden>·</span>}
-        <span title={d.title} className="pointer-events-auto inline-flex items-center gap-1.5">
+        <span data-hint={d.label} data-hint-detail={d.title} className="pointer-events-auto inline-flex items-center gap-1.5">
           <span className={`h-2 w-2 rounded-full ${d.dot}`} aria-hidden />
           <span className={label ? 'text-slate-300' : 'sr-only'}>{d.label}</span>
           {d.detail && <span>{d.detail}</span>}
@@ -89,7 +89,7 @@ export default function MarketBadge({ symbol, timeZone, plain, ext, sep }: { sym
       </>
     )
   return (
-    <span title={d.title} className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 font-medium text-slate-200">
+    <span data-hint={d.label} data-hint-detail={d.title} className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 font-medium text-slate-200">
       <span className={`h-2 w-2 rounded-full ${d.dot}`} aria-hidden />
       {d.label}
       {d.detail && <span className="truncate font-normal text-muted">· {d.detail}</span>}
@@ -97,16 +97,18 @@ export default function MarketBadge({ symbol, timeZone, plain, ext, sep }: { sym
   )
 }
 
-/** Small status dot for list rows; the tooltip spells the status out (`hint`: as the PC watchlist's own hint instead). */
-export function MarketDot({ symbol, timeZone, hint }: { symbol: string; timeZone?: string; hint?: boolean }) {
+/** Small status dot for list rows; its hint spells the status out. */
+export function MarketDot({ symbol, timeZone }: { symbol: string; timeZone?: string }) {
   useTick()
   const d = describe(symbol, timeZone)
   if (!d) return null
   const name = `${d.label}${d.detail ? ` · ${d.detail}` : ''}`
   return (
     <span
-      {...(hint ? { 'data-hint': name, 'data-hint-detail': d.title } : { title: `${name}\n${d.title}` })}
+      data-hint={name}
+      data-hint-detail={d.title}
       aria-label={d.label}
+      aria-description={d.title}
       className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${d.dot}`}
     />
   )
@@ -136,13 +138,13 @@ export function QuoteChip({ quote, currency }: { quote?: Quote; currency?: strin
   const color = (pct: number) => (pct >= 0 ? 'text-up' : 'text-down')
   return (
     <span className="pointer-events-auto inline-flex items-center gap-2 tabular-nums">
-      <span title={t('Regulärer Kurs und Veränderung zum Vortag')}>
+      <span data-hint={t('Regulärer Kurs und Veränderung zum Vortag')}>
         <span className="font-medium text-slate-200">{formatPrice(quote.price)}</span>
         {currency && <span className="ml-1 text-[10px] font-semibold text-muted">{currency}</span>}{' '}
         <span className={color(quote.changePct)}>{formatChange(quote.changePct)}</span>
       </span>
       {quote.ext && (
-        <span className="inline-flex items-center gap-1" title={extTitle(quote.ext)}>
+        <span className="inline-flex items-center gap-1" data-hint={extTitle(quote.ext)}>
           <ExtIcon phase={quote.ext.phase} size={12} />
           <span className="text-muted">{t(EXT_LABEL[quote.ext.phase])}</span>
           <span className="font-medium text-slate-200">{formatPrice(quote.ext.price)}</span>

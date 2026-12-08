@@ -27,6 +27,7 @@ export default function CompanyInfoButton({ symbol }: { symbol: string }) {
     <div className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
+        aria-haspopup="dialog"
         aria-expanded={open}
         data-hint={t('Infos zum Unternehmen')}
         aria-label={t('Infos zum Unternehmen')}

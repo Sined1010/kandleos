@@ -78,19 +78,19 @@ export default function ReplayBar(p: {
             value={date}
             onChange={(e) => setDate(e.target.value)}
             aria-label={t('Startzeitpunkt')}
-            title={t('Startzeitpunkt')}
+            data-hint={t('Startzeitpunkt')}
             className="rounded bg-bg px-1.5 py-0.5 text-slate-200 ring-1 ring-line [color-scheme:dark] focus:outline-none focus:ring-accent"
           />
-          <button type="submit" title={t('Starten')} aria-label={t('Starten')} className="rounded bg-brand px-2 py-0.5 font-semibold text-white hover:brightness-110">
+          <button type="submit" aria-label={t('Starten')} className="rounded bg-brand px-2 py-0.5 font-semibold text-white hover:brightness-110">
             {t('Starten')}
           </button>
         </form>
       ) : (
         <>
-          <button onClick={p.onPlay} disabled={p.ahead === 'end'} title={p.playing ? t('Anhalten') : t('Abspielen')} aria-label={p.playing ? t('Anhalten') : t('Abspielen')} className={btn}>
+          <button onClick={p.onPlay} disabled={p.ahead === 'end'} data-hint={p.playing ? t('Anhalten') : t('Abspielen')} aria-label={p.playing ? t('Anhalten') : t('Abspielen')} className={btn}>
             {p.playing ? <Pause size={14} /> : <Play size={14} />}
           </button>
-          <button onClick={p.onNext} disabled={p.ahead === 'end'} title={t('Eine Kerze weiter')} aria-label={t('Eine Kerze weiter')} className={btn}>
+          <button onClick={p.onNext} disabled={p.ahead === 'end'} data-hint={t('Eine Kerze weiter')} aria-label={t('Eine Kerze weiter')} className={btn}>
             <SkipForward size={14} />
           </button>
           <div className="flex items-center gap-0.5 border-l border-line pl-1.5">
@@ -99,7 +99,7 @@ export default function ReplayBar(p: {
                 key={n}
                 onClick={() => p.onSpeed(n)}
                 aria-pressed={p.speed === n}
-                title={t('Tempo {n}×', { n })}
+                data-hint={t('Tempo {n}×', { n })}
                 aria-label={t('Tempo {n}×', { n })}
                 className={`rounded px-1.5 py-0.5 tabular-nums ${p.speed === n ? 'bg-brand text-white' : 'text-muted hover:bg-line hover:text-white'}`}
               >
@@ -119,17 +119,17 @@ export default function ReplayBar(p: {
               })}
             </span>
           )}
-          <button onClick={openPractice} title={t('Übungs-Trades zeigen')} className="border-l border-line pl-1.5 tabular-nums hover:text-white">
+          <button onClick={openPractice} data-hint={t('Übungs-Trades zeigen')} aria-description={t('Übungs-Trades zeigen')} className="border-l border-line pl-1.5 tabular-nums hover:text-white">
             {t('Übungskonto {amount}', { amount: money(balance, cur) })} <span style={{ color: resultColor(pct, signedPct(pct)) }}>{signedPct(pct)}</span>
           </button>
           {/* Only once no candle is left ahead, so the bar rarely changes width. */}
           {p.ahead && <span className="border-l border-line pl-1.5 text-muted">{t(AHEAD[p.ahead])}</span>}
-          <button onClick={p.onHelp} title={t('Tastenkürzel')} aria-label={t('Tastenkürzel')} className={btn}>
+          <button onClick={p.onHelp} data-hint={t('Tastenkürzel')} aria-label={t('Tastenkürzel')} className={btn}>
             <CircleQuestionMark size={14} />
           </button>
         </>
       )}
-      <button onClick={p.onExit} title={exit} aria-label={exit} className={btn}>
+      <button onClick={p.onExit} data-hint={exit} aria-label={exit} className={btn}>
         <X size={14} />
       </button>
     </div>
@@ -156,7 +156,7 @@ function ReplaySettings(): React.JSX.Element {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={t('Replay-Einstellungen')}
+        data-hint={t('Replay-Einstellungen')}
         aria-label={t('Replay-Einstellungen')}
         className={`relative flex items-center gap-0.5 ${btn}`}
       >
@@ -207,7 +207,7 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }): React.JSX.El
     >
       <div className="mb-2 flex items-center justify-between">
         <span className="text-sm font-semibold text-white">{t('Tastenkürzel')}</span>
-        <button onClick={onClose} title={t('Schließen')} aria-label={t('Schließen')} className="text-muted hover:text-white">
+        <button onClick={onClose} data-hint={t('Schließen')} aria-label={t('Schließen')} className="text-muted hover:text-white">
           <X size={16} />
         </button>
       </div>

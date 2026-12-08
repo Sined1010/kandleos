@@ -147,7 +147,7 @@ export default function SymbolSearch({
             compact ? 'inset-x-0' : '-left-8 w-96'
           }`}
         >
-          <div role="group" aria-label={t('Art der Werte')} title="Alt + ← / →" className="flex gap-1 border-b border-line p-1.5">
+          <div role="group" aria-label={t('Art der Werte')} data-hint={t('Art der Werte')} data-hint-detail="Alt + ← / →" aria-description="Alt + ← / →" className="flex gap-1 border-b border-line p-1.5">
             {FILTERS.map(([id, label]) => (
               <button
                 key={id}
@@ -184,7 +184,7 @@ export default function SymbolSearch({
                 <span className={`shrink-0 font-medium text-white ${compact ? 'flex-1' : 'w-20'}`}>{r.symbol}</span>
                 <span className={`truncate text-slate-300 ${compact ? 'order-last w-full' : 'flex-1'}`}>{r.name}</span>
                 {/* Long names ("Chicago Mercantile Exchange") are cut so the instrument's name keeps its room. */}
-                <span className="max-w-24 shrink-0 truncate text-[10px] uppercase text-muted" title={r.exchange}>
+                <span className="max-w-24 shrink-0 truncate text-[10px] uppercase text-muted" data-hint={r.exchange} data-hint-slow>
                   {r.exchange}
                 </span>
                 {r.kind && (

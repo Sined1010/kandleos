@@ -8,7 +8,7 @@ import type { FeedStatus } from '../services/marketData'
 import { useQuotes, useStore, type Indicators } from '../store/useStore'
 import AlarmsModal from './AlarmsModal'
 import { IDLE, ON } from './barLook'
-import { useBarHint } from './BarHint'
+import { hideHint } from './BarHint'
 import CompanyInfoButton from './CompanyInfo'
 import Logo from './Logo'
 import { Menu, type MenuRow } from './Menu'
@@ -85,23 +85,20 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
   const indicatorCount = useStore((s) => indicatorsOn(s.indicators))
   const [menuOpen, setMenuOpen] = useState(false)
   const [alarmsOpen, setAlarmsOpen] = useState(false)
-  const hint = useBarHint()
   const bar = useBarFit()
   // A hint of the company button must not outlive it.
-  useEffect(() => hint.close(), [symbol, hint.close])
+  useEffect(() => hideHint(), [symbol])
   const alarmDetail = t('Kurs-Alarme für {symbol}', { symbol })
   const indicatorDetail = t('Indikatoren, Setups und Kerzenmuster')
 
   return (
     <>
-    {/* Beside the bar, not in it (both fixed): the hint coming and going, and the alarm list's live price,
-        need not make the bar measure itself again. */}
-    {hint.tip}
+    {/* Beside the bar, not in it (fixed): the alarm list's live price need not make the bar measure itself again. */}
     {alarmsOpen && <AlarmsModal symbol={symbol} onClose={() => setAlarmsOpen(false)} />}
     {/* Too narrow (window, zoom, long texts): first compact, then icons only (useBarFit; `in-data-compact:` /
         `in-data-icons:` here and in Logo, WatchStar, SavedCharts, UpdateBadge); below 1024 px the candle sizes also
         move into the dropdown (`max-lg:`). */}
-    <header ref={bar} className="relative flex h-12 shrink-0 items-center gap-2 border-b border-line bg-panel px-3" {...hint.handlers}>
+    <header ref={bar} className="relative flex h-12 shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
       <Logo />
       {/* Hairline in the icon's gradient under the bar. */}
       <div className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-brand opacity-40" />
@@ -137,6 +134,7 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
       <div className="relative">
         <button
           onClick={() => setMenuOpen((o) => !o)}
+          aria-haspopup="dialog"
           aria-expanded={menuOpen}
           aria-label={indicatorCount ? `${t('Indikatoren')} (${indicatorCount})` : t('Indikatoren')}
           data-hint={t('Indikatoren')}
@@ -305,7 +303,6 @@ function AddToWatchlist({ symbol }: { symbol: string }) {
     <div ref={wrap} className="relative">
       <WatchStar
         on={inWatchlist}
-        hint
         expanded={inWatchlist ? undefined : open}
         onClick={() => (inWatchlist ? void removeFromWatchlist(symbol) : setOpen((o) => !o))}
         title={inWatchlist ? t('Aus Watchlist löschen') : t('{symbol} zur Watchlist hinzufügen', { symbol })}
@@ -357,7 +354,7 @@ function NumberField(p: { label: string; title: string; min: number; max: number
   return (
     <input
       type="number"
-      title={p.title}
+      data-hint={p.title}
       aria-label={p.label}
       min={p.min}
       max={p.max}
@@ -436,7 +433,7 @@ export function IndicatorMenu({ onClose }: { onClose: () => void }) {
     <>
       <div className="fixed inset-0 z-10" onClick={onClose} />
       {/* Scrolls instead of running off a small window or phone screen; above the forecast button (z-30). */}
-      <div data-esc className="absolute left-0 top-full z-40 mt-1 max-h-[calc(100dvh-7rem)] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-line bg-panel/95 backdrop-blur p-2 shadow-2xl shadow-black/50">
+      <div role="dialog" aria-label={t('Indikatoren')} data-esc className="absolute left-0 top-full z-40 mt-1 max-h-[calc(100dvh-7rem)] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-line bg-panel/95 backdrop-blur p-2 shadow-2xl shadow-black/50">
         <div className={HEAD}>{t('Indikatoren')}</div>
         <div className={SUBHEAD}>{t('Setups')}</div>
         {SETUPS.map((s) => (
@@ -455,7 +452,7 @@ export function IndicatorMenu({ onClose }: { onClose: () => void }) {
                 onClick={() => setInfo((o) => (o === s.id ? null : s.id))}
                 aria-label={t('Was bedeutet das?')}
                 aria-expanded={info === s.id}
-                title={t('Was bedeutet das?')}
+                data-hint={t('Was bedeutet das?')}
                 className="rounded p-0.5 text-muted hover:text-white"
               >
                 <Info size={14} />
@@ -489,7 +486,7 @@ export function IndicatorMenu({ onClose }: { onClose: () => void }) {
               onClick={() => setInfo((o) => (o === 'patterns' ? null : 'patterns'))}
               aria-label={t('Was bedeutet das?')}
               aria-expanded={info === 'patterns'}
-              title={t('Was bedeutet das?')}
+              data-hint={t('Was bedeutet das?')}
               className="rounded p-0.5 text-muted hover:text-white"
             >
               <Info size={14} />

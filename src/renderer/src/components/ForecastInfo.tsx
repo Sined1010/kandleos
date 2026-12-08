@@ -147,7 +147,7 @@ export function ForecastSummary({ result, intraday, showCheck, symbol, timeframe
         {worse && <TriangleAlert size={13} className="shrink-0 text-orange-400" />}
         <span className="flex-1">{t(HEADLINE[trend(up)])}</span>
         <span
-          title={t('Wahrscheinlichkeit für einen höheren Kurs: {p}', { p: chance(up) })}
+          data-hint={t('Wahrscheinlichkeit für einen höheren Kurs: {p}', { p: chance(up) })}
           className="inline-flex shrink-0 items-center gap-0.5 tabular-nums text-slate-300"
         >
           {t('Chance')}
@@ -200,7 +200,8 @@ export function ForecastSummary({ result, intraday, showCheck, symbol, timeframe
             <span>{t('Keine Anlageberatung')}</span>
             <button
               onClick={() => setHelp(true)}
-              title={t('Begriffe und Einstellungen erklärt')}
+              data-hint={t('Begriffe und Einstellungen erklärt')}
+              aria-description={t('Begriffe und Einstellungen erklärt')}
               className="inline-flex items-center gap-1 rounded px-1 py-0.5 hover:bg-line hover:text-white"
             >
               <Info size={13} />
@@ -239,7 +240,7 @@ export function ForecastCheck({ check, total, scale }: {
     )
   if (!check)
     return (
-      <div className="mt-1 text-muted" title={t('Für einen Rückblick muss vor dem Prognosezeitraum noch genug Historie liegen.')}>
+      <div className="mt-1 text-muted" data-hint="" data-hint-detail={t('Für einen Rückblick muss vor dem Prognosezeitraum noch genug Historie liegen.')}>
         {t('Rückblick: zu wenig Historie')}
       </div>
     )
@@ -259,7 +260,7 @@ export function ForecastCheck({ check, total, scale }: {
       ? ''
       : '\n' + t('Bereiche angepasst: Die Unsicherheitsbereiche sind um den Faktor {f} gestreckt (über 1) oder gestaucht (unter 1), damit im Rückblick 80 % der echten Kurse im 80 %-Bereich lagen. Die Werte oben gelten für das Modell ohne Anpassung.', { f: scale.toLocaleString(locale(), { maximumFractionDigits: 2 }) }))
   return (
-    <div className="pointer-events-auto mt-1 w-fit text-muted" title={title}>
+    <div className="pointer-events-auto mt-1 w-fit text-muted" data-hint="" data-hint-detail={title}>
       <span className="text-slate-300">{t('Rückblick:')}</span>{' '}
       {t('Ø Abweichung {error} · im 80 %-Bereich {in80} · Richtung {hits}/{runs} richtig', {
         error: pct(check.error),
@@ -520,7 +521,7 @@ export function ForecastSettings({ symbol, onClose, onOpenAnalysis, onSetup }: {
                 </span>
                 <button
                   onClick={() => setHelp(true)}
-                  title={t('Begriffe und Einstellungen erklärt')}
+                  data-hint={t('Begriffe und Einstellungen erklärt')}
                   aria-label={t('Begriffe und Einstellungen erklärt')}
                   className="shrink-0 rounded p-0.5 text-muted hover:bg-line hover:text-white"
                 >

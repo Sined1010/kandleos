@@ -9,15 +9,14 @@ import { useStore } from '../store/useStore'
  * The text's max-width animates to 0 (5em is a little more than the word, so it is never cut), and the name
  * beside it follows.
  */
-export default function WatchStar(p: { on: boolean; onClick(): void; title: string; small?: boolean; hint?: boolean; expanded?: boolean }) {
+export default function WatchStar(p: { on: boolean; onClick(): void; title: string; small?: boolean; expanded?: boolean }) {
   return (
     <button
       onClick={p.onClick}
-      // PC top bar: its own hint (BarHint) instead of the system tooltip.
-      title={p.hint ? undefined : p.title}
-      data-hint={p.hint ? p.title : undefined}
+      data-hint={p.title}
       aria-label={p.title}
       aria-pressed={p.on}
+      aria-haspopup={p.expanded === undefined ? undefined : 'menu'}
       aria-expanded={p.expanded}
       className={`flex shrink-0 items-center rounded-lg font-medium text-accent ring-1 transition-[padding,box-shadow,background-color] duration-200 ease-out motion-reduce:transition-none ${
         p.small ? 'h-8 text-xs' : 'h-6 text-xs'

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { tipLeft, tipLeftOf, tipTop } from './tipPlace.ts'
+import { tipBeside, tipLeft, tipTop, tipUnder } from './tipPlace.ts'
 
 test('tipLeft keeps a hint under its button while it fits', () => {
   assert.equal(tipLeft(100, 200, 1430), 100)
@@ -15,12 +15,28 @@ test('tipLeft keeps the margin on the left, also for a hint wider than the windo
   assert.equal(tipLeft(50, 2000, 1430), 8)
 })
 
-test('tipLeftOf puts a hint left of the pane with a gap', () => {
-  assert.equal(tipLeftOf(1174, 220), 948)
+test('tipUnder puts a hint below its element with a gap', () => {
+  assert.equal(tipUnder(100, 130, 40, 832), 136)
 })
 
-test('tipLeftOf keeps the margin when the hint is wider than the room', () => {
-  assert.equal(tipLeftOf(100, 220), 8)
+test('tipUnder puts a hint above its element when there is no room below (replay bar)', () => {
+  assert.equal(tipUnder(790, 820, 40, 832), 744)
+})
+
+test('tipUnder keeps the margin at the top when neither side has room', () => {
+  assert.equal(tipUnder(20, 800, 100, 832), 8)
+})
+
+test('tipBeside puts a hint left of the pane with a gap (watchlist)', () => {
+  assert.equal(tipBeside(1174, 1430, 220, 1430), 948)
+})
+
+test('tipBeside puts a hint right of the pane when the left has no room (menu at the left edge)', () => {
+  assert.equal(tipBeside(50, 250, 220, 1430), 256)
+})
+
+test('tipBeside keeps the margin when neither side has room', () => {
+  assert.equal(tipBeside(100, 1300, 220, 1430), 8)
 })
 
 test('tipTop stays at the element while it fits', () => {

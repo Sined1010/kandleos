@@ -41,7 +41,7 @@ function Band({ label, value, target }: { label: string; value: number; target: 
       </div>
       <div className="relative mt-0.5 h-1.5 rounded bg-line">
         <div className="absolute inset-y-0 left-0 rounded bg-accent" style={{ width: `${Math.min(100, value * 100)}%` }} />
-        <div className="absolute -inset-y-1 w-0.5 bg-slate-200" style={{ left: `${target * 100}%` }} title={t('Soll: {p}', { p: pct(target) })} />
+        <div className="absolute -inset-y-1 w-0.5 bg-slate-200" style={{ left: `${target * 100}%` }} data-hint={t('Soll: {p}', { p: pct(target) })} />
       </div>
     </div>
   )

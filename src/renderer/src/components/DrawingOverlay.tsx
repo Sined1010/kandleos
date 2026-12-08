@@ -1596,7 +1596,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
                   <button
                     key={name}
                     aria-label={name}
-                    title={name}
+                    data-hint={name}
                     aria-pressed={active}
                     onClick={() => updateDrawing({ ...styled, color: color ?? undefined })}
                     className={`${swatch} ${active ? 'ring-2 ring-white' : 'hover:ring-1 hover:ring-slate-400'}`}
@@ -1646,7 +1646,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
                       return (
                         <>
                           {button('entry')}
-                          <span className="flex items-center gap-0.5 rounded-md border border-violet-900 p-0.5" title={t('Der erste Treffer schaltet den anderen ab')}>
+                          <span className="flex items-center gap-0.5 rounded-md border border-violet-900 p-0.5" data-hint="" data-hint-detail={t('Der erste Treffer schaltet den anderen ab')}>
                             {button('target')}
                             <span className="px-0.5 text-violet-300">{t('oder')}</span>
                             {button('stop')}
@@ -1658,11 +1658,12 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
                 )}
                 {alarmsOf(styled.id).length > 0 && styled.alarmUntil !== undefined && (
                   <span
-                    title={styled.type === 'long' || styled.type === 'short' ? t('Zum Ändern den rechten Rand der Box ziehen') : t('Zum Ändern das violette Quadrat ziehen')}
+                    data-hint=""
+                    data-hint-detail={styled.type === 'long' || styled.type === 'short' ? t('Zum Ändern den rechten Rand der Box ziehen') : t('Zum Ändern das violette Quadrat ziehen')}
                     className="flex cursor-help items-center gap-1 rounded border border-dashed border-violet-400 px-1.5 py-0.5 tabular-nums text-violet-200"
                   >
                     {t('bis {date}', { date: dateLabel(styled.alarmUntil) })}
-                    <button aria-label={t('Ende entfernen')} title={t('Ende entfernen')} onClick={() => setAlarmUntil(styled.id, undefined)} className="text-muted hover:text-white">
+                    <button aria-label={t('Ende entfernen')} data-hint={t('Ende entfernen')} onClick={() => setAlarmUntil(styled.id, undefined)} className="text-muted hover:text-white">
                       ✕
                     </button>
                   </span>
@@ -1674,7 +1675,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
                 {styled.alarmUntil === undefined && alarmsOf(styled.id).some(isArmed) && (
                   <button
                     onClick={() => limitAlarms(styled)}
-                    title={t('Ende setzen')}
+                    data-hint={t('Ende setzen')}
                     aria-label={`${t('ohne Ende')} · ${t('Ende setzen')}`}
                     className={`rounded border border-dashed border-violet-400 ${IS_MOBILE ? 'px-2 py-1.5 text-sm' : 'px-1.5 py-0.5'} text-violet-200 hover:border-solid hover:bg-violet-500/25`}
                   >
@@ -1692,7 +1693,8 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
                     <button
                       key={n}
                       aria-pressed={active}
-                      title={t('Textgröße')}
+                      data-hint={t('Textgröße')}
+                      aria-label={`${t('Textgröße')} ${n}`}
                       onClick={() => updateDrawing({ ...styled, size: n === TEXT_SIZE ? undefined : n })}
                       className={`${IS_MOBILE ? 'min-w-9 py-1.5 text-sm' : 'min-w-6 py-0.5'} rounded px-1 tabular-nums ${active ? 'bg-brand text-white' : 'text-muted hover:bg-line hover:text-white'}`}
                     >
