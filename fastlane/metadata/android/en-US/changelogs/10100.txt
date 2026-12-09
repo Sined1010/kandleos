@@ -1,0 +1,8 @@
+- Share a chart with drawings, legend and an AI note in the footer
+- Undo and redo for drawings
+- Position size in the long/short box, with fees and currency
+- AI forecast between 40 and 60 % shows "no clear direction"
+- Analysis notification no longer contains the verdict
+- Menus slide up, buttons light up when tapped, new start screen
+- Pairing codes are checked more strictly
+- Syncs with a PC on 1.0.x or 1.1.0
