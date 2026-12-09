@@ -1011,6 +1011,7 @@ export const EN: Record<string, string> = {
   'Ohne Chronos analysieren': 'Analyze without Chronos',
   'Am Handy nicht verfügbar': 'Not available on the phone',
   'Mehr': 'More',
+  'Menü': 'Menu',
   'Anzeigename': 'Display name',
   'Ordner „{name}“ mit allen Werten löschen?': 'Delete folder “{name}” with all its symbols?',
   'Aktien, ETF oder Krypto suchen': 'Search stocks, ETFs or crypto',
@@ -1396,6 +1397,7 @@ export const EN: Record<string, string> = {
   'Risiko reicht nicht für 1 Stück': 'Risk is not enough for 1 unit',
   'Kapital reicht nicht für 1 Stück': 'Capital too small for 1 unit',
   'Bleibt auf diesem Gerät (und in „Daten sichern“). Wird nicht mit dem Handy abgeglichen und nicht in Chart-Stände gespeichert.': 'Stays on this device (and in “Back up data”). Not synced with the phone and not saved in chart snapshots.',
+  'Bleibt auf diesem Gerät. Wird nicht mit dem PC abgeglichen und nicht in Chart-Stände gespeichert.': 'Stays on this device. Not synced with the PC and not saved in chart snapshots.',
 
   // Bar replay (PC)
   Replay: 'Replay',

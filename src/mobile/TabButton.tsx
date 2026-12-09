@@ -55,6 +55,8 @@ export default function TabButton() {
       {list && (
         <ActionMenu
           title={t('Tabs')}
+          // Opened by a long press, which buzzed already.
+          quiet
           onClose={() => setList(false)}
           items={[
             ...tabs.map((tab) => ({

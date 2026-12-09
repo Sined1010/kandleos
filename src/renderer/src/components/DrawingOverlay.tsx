@@ -39,6 +39,7 @@ import { magnetMode, snapPoint, type SnapKind } from '../lib/magnet'
 import { THEME } from '../lib/theme'
 import { IS_MOBILE } from '../lib/platform'
 import { mainPanePoint, onChartTap, TAP } from '../lib/chartTap'
+import { keyboardDrop } from '../lib/keyboardDrop'
 import { LINE_REACH, nearestPoint, pickAt, pillLeft } from '../lib/linePick'
 import { aimAt, pinchRange, type PinchStart } from '../lib/touchAim'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
@@ -196,9 +197,41 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
   const [alarmHint, setAlarmHint] = useState('')
   // The box's position size fields, opened by the card's gear in place of the card.
   const [posOpen, setPosOpen] = useState(false)
+  // Phone: a field in the bar under the selection has the keyboard; the bar then drops onto it (keyboardDrop).
+  const [typing, setTyping] = useState(false)
+  const [drop, setDrop] = useState(0)
+  const barRef = useRef<HTMLDivElement>(null)
+  // The drop the page shows (a resize before React commits must not add a pending one twice).
+  const shownDrop = useRef(0)
+  useEffect(() => void (shownDrop.current = drop), [drop])
+  // The viewport's height without the keyboard: taken whenever no field has the focus, so a turned phone or a split
+  // screen counts as the new full height.
+  const fullHeight = useRef(window.innerHeight)
+  useEffect(() => {
+    if (!IS_MOBILE) return
+    const note = () => {
+      if (!document.activeElement?.matches('input, textarea, select')) fullHeight.current = window.innerHeight
+    }
+    window.addEventListener('resize', note)
+    return () => window.removeEventListener('resize', note)
+  }, [])
+  useEffect(() => {
+    if (!typing) return void setDrop(0)
+    // The keyboard opens after the focus and shrinks the viewport: placed again on every resize.
+    const fit = () => {
+      // The bar went away with the field focused (no blur then).
+      if (!barRef.current?.contains(document.activeElement)) return setTyping(false)
+      const bottom = barRef.current.getBoundingClientRect().bottom
+      setDrop(keyboardDrop(shownDrop.current, bottom, window.innerHeight, fullHeight.current))
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [typing])
   useEffect(() => {
     setAlarmHint('')
     setPosOpen(false)
+    setTyping(false)
   }, [selectedId])
   const svgRef = useRef<SVGSVGElement>(null)
   // Clicked points of the drawing in progress, plus the point under the mouse for the preview.
@@ -388,7 +421,8 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     [...(svgRef.current?.querySelectorAll<SVGElement>(`[data-${attr}]`) ?? [])].map((el) => ({
       key: el.dataset[attr]!,
       x: Number(el.dataset.x),
-      y: Number(el.dataset.y)
+      y: Number(el.dataset.y),
+      edge: el.dataset.edge === undefined ? undefined : Number(el.dataset.edge)
     }))
   /** Phone: a clock in finger reach selects its drawing and shows the value. */
   const tapClock = (x: number, y: number) => {
@@ -1256,12 +1290,13 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
     // The clock sits on each alarmed line where it is now (a horizontal line keeps its tag on the price axis).
     const nowX = toX(now)
     // A box's clocks sit just right of its right edge, where nothing else is drawn (left of it lie the newest bars with
-    // their pattern pills, and the handles); clear of the entry's handle there, on the phone of its touch circle. While
-    // that edge is off the chart they stay at the chart's right side.
+    // their pattern pills, and the handles); clear of the entry's handle there. On the phone a selected box has
+    // finger-sized grips, so its clocks keep clear of those; unselected they sit as close as on the PC. While that edge
+    // is off the chart they stay at the chart's right side.
     const boxRight = boxD ? toX(d.points[3].time) : null
     const boxLeft = boxD ? toX(d.points[0].time) : null
     // Without an end its dashed lines run on past a right edge scrolled off to the left: the clock stays on them.
-    const boxClock = boxRight === null ? null : Math.min(boxRight + (IS_MOBILE ? LINE_REACH + 12 : 16), width - 12)
+    const boxClock = boxRight === null ? null : Math.min(boxRight + (IS_MOBILE && selected ? LINE_REACH + 12 : 16), width - 12)
     const clockX = !boxD ? nowX : boxLeft === null || boxClock === null || boxLeft > width ? null : until === undefined ? Math.max(12, boxClock) : boxClock
     const clocks =
       d.type === 'hline' || clockX === null || clockX < 0 || clockX > width
@@ -1269,7 +1304,9 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
         : lines.flatMap((l) => {
             const price = clockAt(l.k, now, until)
             const y = price === null ? null : toY(price)
-            return y === null ? [] : [{ key: `${d.id}|${l.part}`, x: clockX, y, price: price! }]
+            // edge: taps at or left of the box's edge are for the box; a clock pressed against it (at the chart's side)
+            // keeps its whole reach.
+            return y === null ? [] : [{ key: `${d.id}|${l.part}`, x: clockX, y, price: price!, edge: boxRight !== null && clockX - boxRight >= 8 ? boxRight : undefined }]
           })
     return (
       <g key={`al-${d.id}`}>
@@ -1350,6 +1387,7 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
                 data-clock={c.key}
                 data-x={c.x}
                 data-y={c.y}
+                data-edge={c.edge}
                 // Phone: picked by distance (chartTap), so the clock never blocks panning.
                 style={{ pointerEvents: IS_MOBILE ? 'none' : 'all', cursor: 'pointer' }}
                 onClick={() => {
@@ -1551,9 +1589,15 @@ export default function DrawingOverlay({ chart, series, data, timeZone, replayTi
       {styled && (
         // Bottom centre like the click hint, which only shows while a tool is active. Own mousedown, so the
         // chart underneath does not clear the selection. One column: the box's card sits above the bar whatever its height.
+        // Phone z-20: above the price tags on the axis (mobile/PriceTag.tsx, z-10), which come later in the page. The PC
+        // keeps z-10, under the TopBar's dropdowns (z-20).
+        // Dropped onto the keyboard it goes over the drawing tools (z-30) too.
         <div
-          ref={IS_MOBILE ? undefined : noticeAbove}
-          className={`snap-hide pointer-events-none absolute ${bottomBar} left-1/2 z-10 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1.5 ${styled.type === 'long' || styled.type === 'short' ? 'w-max' : ''}`}
+          ref={IS_MOBILE ? barRef : noticeAbove}
+          onFocus={IS_MOBILE ? (e) => (e.target as HTMLElement).matches('input, select') && setTyping(true) : undefined}
+          onBlur={IS_MOBILE ? (e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setTyping(false) : undefined}
+          style={drop ? { transform: `translateY(${drop}px)` } : undefined}
+          className={`snap-hide pointer-events-none absolute ${bottomBar} left-1/2 ${IS_MOBILE ? (drop ? 'z-40' : 'z-20') : 'z-10'} flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1.5 ${styled.type === 'long' || styled.type === 'short' ? 'w-max' : ''}`}
         >
           {/* A practice box shows its trade instead: the calculator's units and risk no longer change it. */}
           {(styled.type === 'long' || styled.type === 'short') && !practiceOfBox(styled.id) && (

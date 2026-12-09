@@ -6,6 +6,10 @@ import { parseDecimal } from '../lib/format'
 import { IS_MOBILE } from '../lib/platform'
 import { useStore } from '../store/useStore'
 
+// Phone: finger-sized fields (44 px high) and larger text; the PC keeps its compact look.
+const labelLook = IS_MOBILE ? 'text-sm text-muted' : 'text-xs text-muted'
+const box = IS_MOBILE ? 'min-h-11 text-sm' : 'text-xs'
+
 // Plain digits with "," or "." as separator; no grouping, so shown text parses back to the same number.
 const show = (n: number | null) => (n == null ? '' : new Intl.NumberFormat(locale(), { useGrouping: false, maximumFractionDigits: 6 }).format(n))
 
@@ -33,7 +37,7 @@ function NumberField({ id, label, field, ok, empty, grouped, info }: { id: strin
     <>
     <div className="mb-2 flex items-center justify-between gap-2">
       <span className="flex items-center gap-1">
-        <label htmlFor={id} className="text-xs text-muted">
+        <label htmlFor={id} className={labelLook}>
           {label}
         </label>
         {info && (
@@ -57,7 +61,7 @@ function NumberField({ id, label, field, ok, empty, grouped, info }: { id: strin
         value={text}
         onChange={(e) => change(e.target.value)}
         aria-invalid={bad}
-        className={`w-28 rounded-lg bg-bg px-2 py-1 text-right text-xs outline-none ring-1 ${bad ? 'ring-down' : 'ring-line focus:ring-accent'}`}
+        className={`${IS_MOBILE ? 'w-32' : 'w-28'} ${box} rounded-lg bg-bg px-2 py-1 text-right outline-none ring-1 ${bad ? 'ring-down' : 'ring-line focus:ring-accent'}`}
       />
     </div>
     {showInfo && <p className="mb-2 text-xs text-muted">{info}</p>}
@@ -73,14 +77,14 @@ export default function PositionSettings() {
     <>
       <NumberField id="pos-account" label={t('Gesamtkapital')} field="posAccount" ok={(n) => n > 0} empty={null} grouped info={t('Trag hier das Geld ein, das du zum Handeln zur Verfügung hast. Zusammen mit dem Risiko je Trade bestimmt es die Positionsgröße. Leer lassen = aus.')} />
       <div className="mb-2 flex items-center justify-between gap-2">
-        <label htmlFor="pos-currency" className="text-xs text-muted">
+        <label htmlFor="pos-currency" className={labelLook}>
           {t('Währung')}
         </label>
         <select
           id="pos-currency"
           value={accountCurrency(stored, language)}
           onChange={(e) => useStore.setState({ posCurrency: e.target.value as AccountCurrency })}
-          className="rounded-lg bg-bg px-2 py-1 text-xs outline-none ring-1 ring-line focus:ring-accent"
+          className={`${box} rounded-lg bg-bg px-2 py-1 outline-none ring-1 ring-line focus:ring-accent`}
         >
           {ACCOUNT_CURRENCIES.map((c) => (
             <option key={c} value={c}>
@@ -93,17 +97,20 @@ export default function PositionSettings() {
       <NumberField id="pos-fee" label={t('Gebühr je Order')} field="posFee" ok={(n) => n >= 0} empty={0} />
       {/* Only practice trades use it, and replay is PC only. */}
       {!IS_MOBILE && <NumberField id="pos-spread" label={t('Spread (%)')} field="posSpread" ok={(n) => n >= 0 && n <= 10} empty={0} />}
-      <label className="mb-2 flex cursor-pointer items-start gap-2 text-xs text-muted">
+      <label className={`mb-2 flex cursor-pointer gap-2 ${IS_MOBILE ? 'min-h-11 items-center text-sm' : 'items-start text-xs'} text-muted`}>
         <input
           type="checkbox"
           checked={fractional}
           onChange={(e) => useStore.setState({ posFractional: e.target.checked })}
-          className="mt-0.5 accent-accent"
+          className={IS_MOBILE ? 'h-5 w-5 accent-accent' : 'mt-0.5 accent-accent'}
         />
         <span>{t('Bruchstücke erlaubt')}</span>
       </label>
       <p className="text-xs text-muted">
-        {t('Bleibt auf diesem Gerät (und in „Daten sichern“). Wird nicht mit dem Handy abgeglichen und nicht in Chart-Stände gespeichert.')}
+        {/* The phone has no backup of its own and is the one side of the sync. */}
+        {IS_MOBILE
+          ? t('Bleibt auf diesem Gerät. Wird nicht mit dem PC abgeglichen und nicht in Chart-Stände gespeichert.')
+          : t('Bleibt auf diesem Gerät (und in „Daten sichern“). Wird nicht mit dem Handy abgeglichen und nicht in Chart-Stände gespeichert.')}
       </p>
     </>
   )

@@ -16,6 +16,16 @@ body,
 ::-webkit-scrollbar {
   display: none;
 }
+/* A box that is easily cut short (the position settings with the keyboard open) keeps a slim bar in sight, so it
+   shows there is more to scroll. Only drawn while the content overflows. */
+.scroll-hint::-webkit-scrollbar {
+  display: block;
+  width: 4px;
+}
+.scroll-hint::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-brand-from) 60%, var(--color-line));
+  border-radius: 4px;
+}
 input,
 textarea {
   user-select: text;
@@ -95,4 +105,33 @@ textarea {
 }
 .mobile-page label {
   padding-block: 4px;
+}
+/* A tapped button flashes grey and fades out (the WebView's own tap flash is off, see above). Every button, also those in
+   windows mounted on the body (this file is phone-only). A button whose look is a smaller chip inside a finger-sized tap
+   area marks the chip with data-flash: the chip flashes, not the bigger box. In the base layer, so a button's own
+   position class (absolute, fixed) still wins over the relative here. */
+@layer base {
+  button,
+  [data-flash] {
+    position: relative;
+  }
+  button::after,
+  [data-flash]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: rgb(255 255 255 / 0.12);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 350ms ease-out;
+  }
+  button:has(> [data-flash])::after {
+    display: none;
+  }
+  button:active:not(:disabled):not([aria-disabled='true'])::after,
+  button:active:not(:disabled):not([aria-disabled='true']) > [data-flash]::after {
+    opacity: 1;
+    transition: none;
+  }
 }

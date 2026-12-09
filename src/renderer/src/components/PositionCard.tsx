@@ -144,7 +144,7 @@ export default function PositionCard({ type, setup, size, loading = false, setti
 
   if (settings)
     return (
-      <div className={`${panel} ${IS_MOBILE ? 'max-h-[50vh] w-[calc(100vw-16px)] overflow-y-auto' : 'w-80'}`}>
+      <div className={`${panel} w-80 ${IS_MOBILE ? 'scroll-hint max-h-[50vh] overflow-y-auto' : ''}`}>
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="text-[13px] font-bold">{t('Positionsgröße')}</span>
           <button onClick={() => onSettings(false)} aria-label={t('Schließen')} data-hint={t('Schließen')} className={`flex items-center justify-center rounded px-1 ${IS_MOBILE ? 'h-9 min-w-9' : 'py-0.5'} text-muted hover:bg-line hover:text-white`}>

@@ -34,7 +34,8 @@ import type { SheetPos } from './sheetSnap'
 import { useBack } from './useBack'
 import { useLongPress } from './useLongPress'
 
-type Menu = { title: string; items: ActionItem[] }
+// quiet: opened by a long press, which already buzzed (useLongPress).
+type Menu = { title: string; items: ActionItem[]; quiet?: boolean }
 /** Where a dragged row would land: before `before` in folder `folder` (null = at the end). */
 type Drop = { folder: string; before: string | null }
 
@@ -93,6 +94,7 @@ export default function WatchSheet({ pos, onPos, extraItems }: { pos: SheetPos; 
   const rowMenu = (symbol: string, folderId: string, pinned?: boolean): Menu => {
     const others = folders.filter((f) => f.id !== folderId)
     return {
+      quiet: true,
       title: s.names[symbol] ?? symbol,
       items: [
         { label: t('Öffnen'), onPick: () => open(symbol) },
@@ -141,6 +143,7 @@ export default function WatchSheet({ pos, onPos, extraItems }: { pos: SheetPos; 
   }
 
   const folderMenu = (id: string, name: string): Menu => ({
+    quiet: true,
     title: name,
     items: [
       {
@@ -205,7 +208,7 @@ export default function WatchSheet({ pos, onPos, extraItems }: { pos: SheetPos; 
               {/* <button>s, so the sheet ignores their taps; 36 px look, 44 px to tap. */}
               {pos !== 'low' && ordering && (
                 <button type="button" onClick={() => setOrdering(false)} className="ml-auto flex h-11 items-center">
-                  <span className="rounded-[10px] bg-brand px-4 py-2 text-sm font-semibold text-white">{t('Fertig')}</span>
+                  <span data-flash className="rounded-[10px] bg-brand px-4 py-2 text-sm font-semibold text-white">{t('Fertig')}</span>
                 </button>
               )}
               {pos !== 'low' && !ordering && (
@@ -304,7 +307,8 @@ export default function WatchSheet({ pos, onPos, extraItems }: { pos: SheetPos; 
           )}
         </div>
       </Sheet>
-      {menu && <ActionMenu title={menu.title} items={menu.items} onClose={() => setMenu(null)} />}
+      {/* Keyed: a menu opened from a menu ("Verschieben nach …") slides up anew. */}
+      {menu && <ActionMenu key={menu.title} title={menu.title} items={menu.items} quiet={menu.quiet} onClose={() => setMenu(null)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
       {info && (
         <Layer id="info" title={s.names[info] ?? info} onClose={() => setInfo(null)}>
@@ -320,6 +324,7 @@ function HeadButton(p: { onClick(): void; label: string; on?: boolean; children:
   return (
     <button type="button" onClick={p.onClick} aria-label={p.label} aria-pressed={p.on} className="flex h-11 w-11 items-center justify-center">
       <span
+        data-flash
         className={`flex h-9 w-9 items-center justify-center rounded-[10px] ring-1 ring-line ${p.on ? ON : 'text-muted'}`}
       >
         {p.children}
@@ -449,7 +454,7 @@ function Names({ symbol, big }: { symbol: string; big?: boolean }) {
       {dot}
       <ExtIcon phase={ext.phase} size={11} />
       <span className="text-slate-200">{formatPrice(ext.price)}</span>
-      <span className={ext.changePct >= 0 ? 'text-up' : 'text-down'}>{formatChange(ext.changePct)}</span>
+      <span className={ext.changePct >= 0 ? 'text-up' : 'text-down-soft'}>{formatChange(ext.changePct)}</span>
     </span>
   ) : (
     name && (

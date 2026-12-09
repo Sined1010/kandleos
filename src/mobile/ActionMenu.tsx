@@ -1,11 +1,13 @@
-import { X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Haptics, ImpactStyle } from '@capacitor/haptics'
+import { X, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { t } from '../shared/i18n'
 import { createBackdrop } from './pressLogic'
 import { useBack } from './useBack'
 
 export interface ActionItem {
   label: string
+  icon?: LucideIcon
   danger?: boolean
   disabled?: boolean
   onPick(): void
@@ -15,10 +17,18 @@ export interface ActionItem {
   onRemove?(): void
 }
 
-/** A menu sliding up from the bottom: the phone's stand-in for right-click menus. Swiping it down closes it. */
-export default function ActionMenu({ title, items, onClose }: { title: string; items: ActionItem[]; onClose(): void }) {
+/**
+ * A menu sliding up from the bottom: the phone's stand-in for right-click menus. Swiping it down closes it.
+ * `aside`: small text at the right of the title; `quiet`: no buzz on opening (a long press opened it and buzzed already).
+ */
+export default function ActionMenu({ title, aside, items, quiet, onClose }: { title: string; aside?: string; items: ActionItem[]; quiet?: boolean; onClose(): void }) {
   useBack('action-menu', true, onClose)
+  useEffect(() => {
+    if (!quiet) void Haptics.impact({ style: ImpactStyle.Light }).catch(() => {})
+  }, [])
   const [dy, setDy] = useState(0) // how far the finger pulled the menu down
+  // The slide-up has run (or a pull cut it short): from then on only the inline transform moves the menu.
+  const [risen, setRisen] = useState(false)
   const drag = useRef<{ y: number; t: number; on: boolean } | null>(null)
   const [backdrop] = useState(createBackdrop)
   const end = () => {
@@ -27,12 +37,13 @@ export default function ActionMenu({ title, items, onClose }: { title: string; i
   }
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50"
+      className="fade-in fixed inset-0 z-50 flex flex-col justify-end bg-black/50"
       onPointerDown={(e) => backdrop.down(e.target === e.currentTarget)}
       onClick={(e) => backdrop.click(e.target === e.currentTarget) && onClose()}
     >
       <div
-        className="touch-none rounded-t-2xl border-t border-line bg-panel pb-[max(env(safe-area-inset-bottom),12px)] pt-2 shadow-2xl"
+        className={`${risen ? '' : 'sheet-up'} touch-none rounded-t-2xl border-t border-line bg-panel pb-[max(env(safe-area-inset-bottom),12px)] pt-2 shadow-2xl`}
+        onAnimationEnd={(e) => e.target === e.currentTarget && setRisen(true)}
         style={{ transform: `translateY(${dy}px)`, transition: drag.current?.on ? 'none' : 'transform 180ms ease-out' }}
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => (drag.current = { y: e.clientY, t: e.timeStamp, on: false })}
@@ -44,6 +55,7 @@ export default function ActionMenu({ title, items, onClose }: { title: string; i
           if (!d.on && down < 6) return
           if (!d.on) {
             d.on = true
+            setRisen(true)
             e.currentTarget.setPointerCapture(e.pointerId)
           }
           setDy(Math.max(0, down))
@@ -63,7 +75,10 @@ export default function ActionMenu({ title, items, onClose }: { title: string; i
         aria-label={title}
       >
         <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-brand opacity-60" />
-        <p className="truncate px-5 pb-2 text-xs uppercase tracking-wider text-muted">{title}</p>
+        <div className="flex items-baseline gap-3 px-5 pb-2 text-xs text-muted">
+          <p className="min-w-0 flex-1 truncate uppercase tracking-wider">{title}</p>
+          {aside && <span className="shrink-0 font-semibold">{aside}</span>}
+        </div>
         {items.map((item, i) => (
           <div key={`${i}:${item.label}`}>
           {item.section && (
@@ -77,10 +92,11 @@ export default function ActionMenu({ title, items, onClose }: { title: string; i
                 onClose()
                 item.onPick()
               }}
-              className={`flex min-h-12 min-w-0 flex-1 items-center px-5 text-left text-base active:bg-bg disabled:opacity-40 ${
+              className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 px-5 text-left text-base active:bg-bg disabled:opacity-40 ${
                 item.danger ? 'text-down' : 'text-white'
               }`}
             >
+              {item.icon && <item.icon size={18} aria-hidden className={`shrink-0 ${item.danger ? '' : 'text-muted'}`} />}
               <span className="truncate">{item.label}</span>
             </button>
             {item.onRemove && (

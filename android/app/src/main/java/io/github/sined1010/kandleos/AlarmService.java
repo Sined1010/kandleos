@@ -22,7 +22,9 @@ import java.util.concurrent.TimeUnit;
  * ("KandleOS is watching n prices"). Ends itself when no alarm is left.
  */
 public class AlarmService extends Service {
-    private static final String CHANNEL = "watching";
+    // A new id: Android keeps a channel's settings once created, so the old one could not lose its launcher dot.
+    private static final String CHANNEL = "watching_quiet";
+    private static final String OLD_CHANNEL = "watching";
     private static final int ID = 1;
     private ScheduledExecutorService loop;
     /** The newest start; the loop stops the service only if no later one came in. */
@@ -44,6 +46,19 @@ public class AlarmService extends Service {
     public void onCreate() {
         super.onCreate();
         running = true;
+        // Once per service, not on every 15-second update of the notification.
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            try {
+                nm.deleteNotificationChannel(OLD_CHANNEL);
+            } catch (RuntimeException e) {
+                // Still showing a notification of an older version: it goes with the next start.
+            }
+            // Watching is no news: no dot on the app icon (fired alarms and analyses keep theirs).
+            NotificationChannel channel = new NotificationChannel(CHANNEL, getString(R.string.channel_watching), NotificationManager.IMPORTANCE_LOW);
+            channel.setShowBadge(false);
+            nm.createNotificationChannel(channel);
+        }
     }
 
     @Override
@@ -76,10 +91,6 @@ public class AlarmService extends Service {
     }
 
     private Notification watching(int n) {
-        if (Build.VERSION.SDK_INT >= 26) {
-            getSystemService(NotificationManager.class).createNotificationChannel(
-                    new NotificationChannel(CHANNEL, getString(R.string.channel_watching), NotificationManager.IMPORTANCE_LOW));
-        }
         return new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_alarm)
                 .setContentTitle(getResources().getQuantityString(R.plurals.watching_title, n, n))

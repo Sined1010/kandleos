@@ -1,4 +1,5 @@
 import { App as CapApp } from '@capacitor/app'
+import { Bell, Bookmark, Building2, Info, MonitorSmartphone, Newspaper, Settings, Share2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { t } from '../shared/i18n'
 import AboutModal from '../renderer/src/components/AboutModal'
@@ -164,11 +165,13 @@ export default function MobileApp() {
       {full && <div className="snap-hide"><FullscreenBar drawing={drawing} onDraw={toggleDraw} onExit={() => setFull(false)} /></div>}
       {menu && (
         <ActionMenu
-          title="KandleOS"
+          title={t('Menü')}
+          aside="KandleOS"
           onClose={() => setMenu(false)}
           items={[
             {
               label: unseen > 0 ? t('Events · {n} neu', { n: unseen }) : t('Events'),
+              icon: Newspaper,
               section: t('Chart'),
               // As the old header chip: switches Events on if needed and opens the sheet (switching off is in the sheet).
               onPick: () => {
@@ -176,24 +179,25 @@ export default function MobileApp() {
                 openEventsSheet()
               }
             },
-            { label: t('Chart-Stände'), onPick: () => setPage('charts') },
+            { label: t('Chart-Stände'), icon: Bookmark, onPick: () => setPage('charts') },
             {
               label: t('Kurs-Alarme'),
+              icon: Bell,
               onPick: () => {
                 setAlarmFor(symbol)
                 setPage('alarms')
               }
             },
-            { label: t('Infos zum Wert'), disabled: isCrypto(symbol), onPick: () => setPage('info') },
-            { label: t('Chart teilen'), onPick: () =>
+            { label: t('Infos zum Wert'), icon: Building2, disabled: isCrypto(symbol), onPick: () => setPage('info') },
+            { label: t('Chart teilen'), icon: Share2, onPick: () =>
                 void shareChart(document.querySelector('main')!, symbol, snapFooter(symbol, useStore.getState().timeframe, new Date(), undefined, useStore.getState().names[symbol])).catch(
                   // Closing the share menu is no error (@capacitor/share rejects it with this text).
                   (e: Error) => e.message !== 'Share canceled' && tell(t('Teilen hat nicht geklappt: {error}', { error: e.message }))
                 )
             },
-            { label: t('Mit PC koppeln'), section: t('App'), onPick: () => setPage('pc') },
-            { label: t('Einstellungen'), onPick: () => setSettings(true) },
-            { label: t('Über KandleOS'), onPick: () => setAbout(true) }
+            { label: t('Mit PC koppeln'), icon: MonitorSmartphone, section: t('App'), onPick: () => setPage('pc') },
+            { label: t('Einstellungen'), icon: Settings, onPick: () => setSettings(true) },
+            { label: t('Über KandleOS'), icon: Info, onPick: () => setAbout(true) }
           ]}
         />
       )}

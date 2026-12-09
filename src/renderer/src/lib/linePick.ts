@@ -17,8 +17,10 @@ export function nearestId(candidates: { id: string; hit: (width: number) => bool
 }
 
 /** The key of the point (a clock, a grip) nearest to (x, y) within `reach`, else null. */
-export function nearestPoint(clocks: { key: string; x: number; y: number }[], x: number, y: number, reach: number): string | null {
+export function nearestPoint(clocks: { key: string; x: number; y: number; edge?: number }[], x: number, y: number, reach: number): string | null {
   const near = clocks
+    // A box's clock sits just right of its edge: a tap on or left of the edge is for the box.
+    .filter((c) => c.edge === undefined || x > c.edge)
     .map((c) => ({ key: c.key, d: Math.hypot(c.x - x, c.y - y) }))
     .filter((c) => c.d <= reach)
     .sort((a, b) => a.d - b.d)[0]

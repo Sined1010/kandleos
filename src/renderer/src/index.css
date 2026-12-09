@@ -314,7 +314,24 @@ input[type='number']::-webkit-inner-spin-button {
   12%, 75% { opacity: 1; transform: none; }
   100% { opacity: 0; }
 }
+/* Phone: menus from the bottom slide up (mobile/ActionMenu.tsx). No fill mode: the inline translateY of a swipe
+   takes over once it has run. */
+.sheet-up {
+  animation: sheet-up 200ms ease-out;
+}
+.fade-in {
+  animation: fade-in 150ms ease-out;
+}
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
+  @keyframes sheet-up {
+    from { opacity: 0; }
+  }
   @keyframes note-in {
     from { opacity: 0; }
   }
