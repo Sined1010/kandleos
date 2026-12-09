@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/08937b61-0954-4af9-a7fc-89ec120ba1f5
 
 
 
-![KandleOS with Bitcoin on daily candles: a Chronos-2 forecast with adjusted uncertainty ranges and the values of one forecast step, EMA 20/50/200, RSI, the daily flow of BTC onto and off exchanges, Fibonacci and trend line drawings, a price alarm, three chart tabs and the watchlist with pinned values and folders](docs/screenshot.webp)
+![KandleOS with Avalanche on daily candles: a Chronos-2 forecast leaning down with its uncertainty ranges and the values of one forecast step, a Bullish Engulfing pattern, EMA 20/50/200, RSI, a falling trend line, a horizontal line with a price alarm, the Replay button, three chart tabs and the watchlist with a pinned value and folders](docs/screenshot.webp)
 
 ## Why KandleOS?
 
@@ -29,6 +29,8 @@ https://github.com/user-attachments/assets/08937b61-0954-4af9-a7fc-89ec120ba1f5
 - **An AI forecast that tells you how good it is:** instead of a single target price you get uncertainty ranges,
   a backtest on past data and a comparison against simply assuming "the price stays the same". If that simple
   guess would have been closer, KandleOS says so
+- **Practice without risk (PC):** replay the past candle by candle, trade it on a practice account and see in the
+  journal what worked, including how often the AI forecast was right
 - **Watchlist folders:** as many as you like, shown as a list or as tiles, with drag & drop, your own names and sorting by daily change
 - **See what insiders do:** board members' buys and sells (BaFin, Finnhub) right at their candle, and for BTC and ETH how many coins move onto and off exchanges each day, off until you switch them on
 - **Free and open source (GPL-3.0):** without ads or paid features
@@ -44,9 +46,15 @@ https://github.com/user-attachments/assets/08937b61-0954-4af9-a7fc-89ec120ba1f5
 - **Candlestick patterns (off by default):** eleven textbook patterns such as hammer, engulfing and morning star on the last
   finished candles, each with a count of how often the price then moved the suggested way for this symbol,
   compared with the same situations without the pattern
-- **Drawing tools:** trend line, ray, horizontal/vertical line, channel, rectangle, anchored VWAP, text, Fibonacci retracement, extension, fan and time zones, Elliott waves (impulse, correction, triangle, W-X-Y, W-X-Y-X-Z), sine wave, measure, long and short position (entry, target and stop with risk/reward). Each drawing can get its own color, text comes in five sizes, and a magnet snaps points to the candles' high, low, open or close. On the PC the bar groups related tools (a right-click lists them) and can show their names
+- **Drawing tools:** trend line, ray, horizontal/vertical line, channel, rectangle, anchored VWAP, text, Fibonacci retracement, extension, fan and time zones, Elliott waves (impulse, correction, triangle, W-X-Y, W-X-Y-X-Z), sine wave, measure, long and short position (entry, target and stop with risk/reward, and a position size calculator from your total capital and risk). Each drawing can get its own color, text comes in five sizes, and a magnet snaps points to the candles' high, low, open or close. On the PC the bar groups related tools (a right-click lists them) and can show their names, and Ctrl+Z / Ctrl+Y undo and redo changes to drawings
 - **Alarms at your drawings:** a trend line, ray, horizontal line, channel, rectangle or Fibonacci level can carry an alarm
   that fires once when the price touches it. Long/short positions watch target and stop as a pair, waiting for the entry first if needed
+- **Bar replay (PC):** go back to any point in the past and play the candles one at a time or automatically. Draw as usual,
+  and check the AI forecast and candlestick patterns against what really followed
+- **Practice account and journal (PC):** in replay, a long or short box places a practice trade sized by the position
+  calculator, and can be closed in parts. The journal shows win rate and profit factor, compares trades made with and against
+  the AI forecast or the trend and by the candlestick pattern at entry, and exports to CSV
+- **Chart as an image:** copy or save the chart on the PC, or share it from the phone. AI content in the picture is labeled as such
 - **Saved charts:** save a symbol with its candle size and drawings under a name and load it again later, grouped by symbol and searchable
 - **Watchlist:** folders, a list or folder view with tiles, drag & drop, "Move to …", renaming, market status and a right-click menu.
   The daily change shows as a colored pill, ⏰ marks symbols with an active alarm, each folder shows its average change,
@@ -64,7 +72,7 @@ https://github.com/user-attachments/assets/08937b61-0954-4af9-a7fc-89ec120ba1f5
 - **Exchange flows for BTC and ETH:** how many coins moved onto and off exchanges each day (estimates by Coin Metrics),
   as bars below the chart with the exchanges' holdings as an optional line, and the unusual days (largest in 90 days) in the
   Events tab. Coins moving onto an exchange are not sales; the numbers arrive a day later
-- **Back up your data:** export watchlist, drawings, saved charts, settings, saved analyses and the forecast archive to one file. API keys go in only if you choose, encrypted with a password
+- **Back up your data:** export watchlist, drawings, saved charts, settings, saved analyses, the forecast archive and your practice trades to one file. API keys go in only if you choose, encrypted with a password
 - **Android app** with price alarms (in the app, in the background every 15 minutes, or as instant alarms every 15 seconds)
 - **Pair your phone with your PC:** watchlist, drawings, saved charts and alarms stay in sync, alarms also show up on the PC,
   and the phone gets the AI forecast, its quality check and the TradingAgents analysis computed by your PC. Directly over
@@ -164,8 +172,8 @@ otherwise in a file readable only by you).
 
 ## Privacy
 
-KandleOS collects no usage data and sends nothing to its author (no telemetry). Watchlist, drawings, settings and the
-forecast archive stay on your computer (`%APPDATA%\kandleos` on Windows, `~/.config/kandleos` on Linux). To load prices the app connects
+KandleOS collects no usage data and sends nothing to its author (no telemetry). Watchlist, drawings, settings, the
+forecast archive and your practice trades stay on your computer (`%APPDATA%\kandleos` on Windows, `~/.config/kandleos` on Linux). To load prices the app connects
 directly to the providers above, which see your IP address. The update check is off by default: if you turn it on,
 KandleOS asks GitHub once a day for the latest version number (or when you click **Check for updates** in About);
 nothing is downloaded or installed automatically. A paired phone talks to your PC directly over your local network or
