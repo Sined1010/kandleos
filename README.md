@@ -17,7 +17,7 @@ Local chart analysis for Windows, Linux and Android with a private AI price fore
 </p>
 
 
-https://github.com/user-attachments/assets/08937b61-0954-4af9-a7fc-89ec120ba1f5
+https://github.com/user-attachments/assets/190602e1-6977-4591-a630-35bef87aa1ed
 
 
 
@@ -37,46 +37,18 @@ https://github.com/user-attachments/assets/08937b61-0954-4af9-a7fc-89ec120ba1f5
 
 ## Features
 
-- **Charts:** volume, live prices and candle sizes from 1 minute to 12 months, plus pre- and post-market candles, with a price line
-  for the current pre-/post-market price on US stocks. Older candles load automatically as you scroll back (up to 10,000).
-  2h and 4h stock candles follow the exchange's session (e.g. 9:30 and 13:30 in New York), also across daylight saving changes.
-  Switching back to a chart you opened before shows it at once while fresh prices load
-- **Indicators:** SMA, EMA, triple EMA, Bollinger Bands, Squeeze, VWAP, Volume Profile (with POC and value area), Supertrend, RSI, MACD, Stochastic, ATR, ADX, with a legend in the chart showing their values.
-  The "Volatility breakout" setup switches on Bollinger Bands, Squeeze, Supertrend, ADX and ATR with one click and explains how to read them
-- **Candlestick patterns (off by default):** eleven textbook patterns such as hammer, engulfing and morning star on the last
-  finished candles, each with a count of how often the price then moved the suggested way for this symbol,
-  compared with the same situations without the pattern
-- **Drawing tools:** trend line, ray, horizontal/vertical line, channel, rectangle, anchored VWAP, text, Fibonacci retracement, extension, fan and time zones, Elliott waves (impulse, correction, triangle, W-X-Y, W-X-Y-X-Z), sine wave, measure, long and short position (entry, target and stop with risk/reward, and a position size calculator from your total capital and risk). Each drawing can get its own color, text comes in five sizes, and a magnet snaps points to the candles' high, low, open or close. On the PC the bar groups related tools (a right-click lists them) and can show their names, and Ctrl+Z / Ctrl+Y undo and redo changes to drawings
-- **Alarms at your drawings:** a trend line, ray, horizontal line, channel, rectangle or Fibonacci level can carry an alarm
-  that fires once when the price touches it. Long/short positions watch target and stop as a pair, waiting for the entry first if needed
-- **Bar replay (PC):** go back to any point in the past and play the candles one at a time or automatically. Draw as usual,
-  and check the AI forecast and candlestick patterns against what really followed
-- **Practice account and journal (PC):** in replay, a long or short box places a practice trade sized by the position
-  calculator, and can be closed in parts. The journal shows win rate and profit factor, compares trades made with and against
-  the AI forecast or the trend and by the candlestick pattern at entry, and exports to CSV
-- **Chart as an image:** copy or save the chart on the PC, or share it from the phone. AI content in the picture is labeled as such
-- **Saved charts:** save a symbol with its candle size and drawings under a name and load it again later, grouped by symbol and searchable
-- **Watchlist:** folders, a list or folder view with tiles, drag & drop, "Move to …", renaming, market status and a right-click menu.
-  The daily change shows as a colored pill, ⏰ marks symbols with an active alarm, each folder shows its average change,
-  and you can sort by your own order, strongest, weakest or name (per device, your saved order stays untouched)
-- **Tabs and search:** up to 3 chart tabs, full-screen mode (drawing works there too), symbol search by name, ticker, ISIN or WKN with filters for stocks, ETFs and crypto, company info with ISIN and WKN
-- **AI forecast ([Chronos-2](https://huggingface.co/amazon/chronos-2)):** runs locally on your CPU via ONNX. Shows a 50/80/90 % fan or forecast candles, a plain-language summary (direction, range, probability of a higher price) and a backtest so you can see how accurate past forecasts were
-- **Forecast quality:** up to 30 backtests per forecast (older candles are loaded for them) show how often the price stayed inside
-  the 90 % range and whether "higher price" calls were right. A local forecast archive evaluates your own forecasts once their time
-  has passed and keeps a running track record per symbol and candle size
-- **Optional in-depth analysis with [TradingAgents](https://github.com/TauricResearch/TradingAgents):** AI agents using your own API keys, or fully local with Ollama or LM Studio.
-  The market analyst gets the daily Chronos-2 forecast with its track record, and the report compares the agents' decision with it
-- **Insider deals in the chart:** buys and sells by board members (BaFin for German stocks, Finnhub for US stocks) as markers
-  at their candle and as a list in the Events tab, with clusters, the delay until publication and a short context per deal.
-  US stocks also list 8-K filings and company news. Off by default; the switch at the top of the Events tab turns them on
-- **Exchange flows for BTC and ETH:** how many coins moved onto and off exchanges each day (estimates by Coin Metrics),
-  as bars below the chart with the exchanges' holdings as an optional line, and the unusual days (largest in 90 days) in the
-  Events tab. Coins moving onto an exchange are not sales; the numbers arrive a day later
-- **Back up your data:** export watchlist, drawings, saved charts, settings, saved analyses, the forecast archive and your practice trades to one file. API keys go in only if you choose, encrypted with a password
-- **Android app** with price alarms (in the app, in the background every 15 minutes, or as instant alarms every 15 seconds)
-- **Pair your phone with your PC:** watchlist, drawings, saved charts and alarms stay in sync, alarms also show up on the PC,
-  and the phone gets the AI forecast, its quality check and the TradingAgents analysis computed by your PC. Directly over
-  your home network or VPN, end-to-end encrypted, with no server in between
+- **Charts:** candle sizes from 1 minute to 12 months, live prices, pre- and post-market, up to 10,000 candles of history
+- **Indicators:** SMA, EMA, Bollinger Bands, VWAP, Volume Profile, Supertrend, RSI, MACD, ADX and more, with their values in the chart
+- **Drawing tools:** trend lines, channels, Fibonacci, Elliott waves, text, and long/short positions with a position size calculator
+- **Alarms:** on a price or on a drawing, such as a trend line, a rectangle or a Fibonacci level
+- **AI forecast ([Chronos-2](https://huggingface.co/amazon/chronos-2)):** runs on your CPU and shows 50/80/90 % ranges. Backtests and an archive of your own forecasts show how often it was right
+- **Bar replay, practice account and journal (PC):** trade the past candle by candle, then check your win rate and profit factor
+- **Candlestick patterns:** eleven classic patterns, each with how often it worked for this symbol (off by default)
+- **Watchlist:** folders as a list or as tiles, drag & drop, sorting by daily change
+- **Events:** insider deals (BaFin, Finnhub), 8-K filings and news for US stocks, exchange flows for BTC and ETH (off by default)
+- **Search** by name, ticker, ISIN or WKN, up to 3 chart tabs, saved charts, chart as an image, backup to one file
+- **Optional [TradingAgents](https://github.com/TauricResearch/TradingAgents) analysis:** AI agents with your own API keys, or locally with Ollama or LM Studio
+- **Android app** with background alarms. Paired with your PC, it syncs watchlist, drawings and alarms end-to-end encrypted without a server, and gets the AI forecast from your PC
 - English and German interface
 
 ## Download and installation
@@ -128,7 +100,7 @@ signed with the same KandleOS key, so updates install over the previous version 
 TradingAgents analysis on the phone (your PC computes them, so it needs to be on):
 
 1. On the PC: **Settings → Pair a phone → Pair now**. On Windows, KandleOS asks once for admin rights to add its own
-   firewall rule (`KandleOS-Handy-Kopplung`: only KandleOS, only TCP port 47321, only from your local network).
+   firewall rule (only KandleOS, only TCP port 47321, only from your local network).
 2. On the phone: scan the QR code in the KandleOS app (**⋮ → Pair with PC**).
 
 Phone and PC must be on the same Wi-Fi, or connected through a VPN (set the PC's VPN address under **Advanced**).
